@@ -1,17 +1,19 @@
-import { ChangeDetectionStrategy, Component, effect, inject, resource } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, resource, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { type Role, type Settings, type Theme, THEMES } from '@rivecore/contracts';
 import { Alert, Field, InputDirective, LoadState } from '@rivecore/ui';
 import { FormState, protectUnsaved, TranslatePipe } from '@rivecore/web-core';
 import { ClinicApi } from '../clinic-api';
 import { ClinicStore } from '../clinic.store';
+import { PatientApi, PICTURE_TYPES } from '../patient-api';
+import { PrivateImage } from '../private-image';
 import { injectNotices, orNull, refill, toggle } from './shared';
 
 const THEME_LABEL: Record<Theme, string> = { teal: 'staff.theme.teal', indigo: 'staff.theme.indigo', forest: 'staff.theme.forest' };
 
 @Component({
   selector: 'rc-clinic-settings-page',
-  imports: [Alert, Field, InputDirective, LoadState, ReactiveFormsModule, TranslatePipe],
+  imports: [Alert, Field, InputDirective, LoadState, PrivateImage, ReactiveFormsModule, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './clinic.page.html',
   styles: `:host { display: block; max-inline-size: 60rem; }`,
@@ -33,6 +35,20 @@ export default class ClinicSettingsPage {
   protected readonly profileState = new FormState(this.profile);
   protected readonly security = this.fb.group({ idleMinutes: [30, [Validators.required, Validators.min(5), Validators.max(240)]], twoStepRoles: [[] as Role[]] });
   protected readonly securityState = new FormState(this.security);
+
+  private readonly files = inject(PatientApi);
+  protected readonly pictureTypes = PICTURE_TYPES;
+  protected readonly logoState = new FormState(this.fb.group({}));
+  protected readonly logoVersion = signal(0);
+  protected async logo(input: HTMLInputElement | null): Promise<void> {
+    const file = input?.files?.[0];
+    if (input && !file) return;
+    const saved = await this.logoState.submit(async () => this.files.setLogo(file ? await this.files.upload(file) : null));
+    if (input) input.value = '';
+    if (saved === undefined) return;
+    this.logoVersion.update((v) => v + 1);
+    this.notices.saved();
+  }
 
   constructor() {
     protectUnsaved(() => this.profile.dirty || this.security.dirty);

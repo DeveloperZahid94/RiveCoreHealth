@@ -15,6 +15,7 @@ import { SessionGuard } from './common/security/session-guard';
 import type { TokenService } from './common/security/tokens';
 import type { Env } from './config/env';
 import type { Database } from './infrastructure/database/db';
+import type { FileStore } from './infrastructure/files/file-store';
 import type { Mailer } from './infrastructure/mail/mailer';
 import { accountRoutes, authRoutes } from './modules/auth/auth.routes';
 import { SignIn, type SignInDeps } from './modules/auth/sign-in';
@@ -22,6 +23,7 @@ import { clinicRoutes } from './modules/clinic/clinic.routes';
 import { setupRoutes } from './modules/clinic/setup.routes';
 import { staffRoutes } from './modules/clinic/staff.routes';
 import { healthRoutes } from './modules/health/health.routes';
+import { patientRoutes } from './modules/patients/patient.routes';
 import { platformRoutes } from './modules/platform/platform.routes';
 
 export interface AppDeps {
@@ -29,10 +31,11 @@ export interface AppDeps {
   db: Database;
   tokens: TokenService;
   mailer: Mailer;
+  files: FileStore;
   logger: Logger;
 }
 
-export function createApp({ env, db, tokens, mailer, logger }: AppDeps) {
+export function createApp({ env, db, tokens, mailer, files, logger }: AppDeps) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', env.TRUST_PROXY);
@@ -90,7 +93,7 @@ export function createApp({ env, db, tokens, mailer, logger }: AppDeps) {
   api.use('/portal', authenticate(tokens, guard, 'patient'));
   api.use(compression(), express.json({ limit: '100kb' }));
   api.use(authRoutes('staff', staff, production), authRoutes('platform', platform, production));
-  api.use('/staff', accountRoutes('staff', staff, production), clinicRoutes(db), setupRoutes(db), staffRoutes(db, guard, staff));
+  api.use('/staff', accountRoutes('staff', staff, production), clinicRoutes(db), setupRoutes(db), staffRoutes(db, guard, staff), patientRoutes(db, files));
   api.use('/platform', accountRoutes('platform', platform, production), platformRoutes(db, guard, staff, platform));
 
   app.use(API_BASE, api);

@@ -12,6 +12,7 @@ Multi-tenant clinic management. `RiveCoreHealth_Docs/` is the reference: read `0
 - Another tenant's rows answer "not found". Errors are `RC4xx` SQLSTATEs with the machine code in `HINT`.
 - Money: decimal strings on the wire, `toMinor()` / `fromMinor()` in TypeScript, never floats.
 - No patient data in URLs, logs, job payloads, events or error messages. Synthetic data only.
+- Uploaded files go through `FileStore` and `cleanFile` in the API, and are served only after a database function allows it. A table that stores a patient id must be added to `app.patient_merge` and `app.patient_unmerge`.
 - One Angular app: `apps/web/src/app/{staff,portal,platform}` are separate lazy bundles and never import each other. Shared code goes in `libs/`.
 - Do not import Zod schemas in code the web app loads first (`libs/web/core`, `libs/web/ui`, `app.*`): it triples the first load.
 - UI: design tokens only (`libs/web/ui/src/styles/_tokens.scss`), text only from `en.json` files, WCAG 2.2 AA, 44 px targets. New shared component: add it to `/gallery`.

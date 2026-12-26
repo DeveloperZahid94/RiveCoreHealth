@@ -9,6 +9,7 @@ const PATHS = {
   check: 'm5 13 4 4L19 7',
   chart: 'M4 20h16M7 20v-7M12 20V5M17 20v-10',
   close: 'M6 6l12 12M18 6 6 18',
+  file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
   info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 11v5M12 8v-.5',
   layers: 'm12 3 9 5-9 5-9-5 9-5ZM3 13l9 5 9-5',
   list: 'M9 6h11M9 12h11M9 18h11M4 6h.5M4 12h.5M4 18h.5',

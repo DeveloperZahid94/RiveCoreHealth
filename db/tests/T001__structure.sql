@@ -64,7 +64,7 @@ BEGIN
     -- A clinic function cannot change the clinic's plan, status or limits.
     SELECT string_agg(a.attname, ', ') INTO v FROM pg_attribute a
     WHERE a.attrelid = 'core.tenants'::regclass AND a.attnum > 0 AND NOT a.attisdropped
-      AND a.attname NOT IN ('name', 'locale', 'theme', 'settings') AND has_column_privilege('rivecore_exec', a.attrelid, a.attnum, 'UPDATE');
+      AND a.attname NOT IN ('name', 'locale', 'theme', 'settings', 'logo_file_id') AND has_column_privilege('rivecore_exec', a.attrelid, a.attnum, 'UPDATE');
     IF v IS NOT NULL THEN RAISE EXCEPTION 'FAIL T-10: clinic functions can change tenants.%', v; END IF;
 
     SELECT string_agg(rolname, ', ') INTO v FROM pg_roles
@@ -95,7 +95,8 @@ BEGIN
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE c.relkind IN ('r','p') AND n.nspname = ANY (table_schemas)
       AND c.oid NOT IN ('core.user_roles'::regclass, 'core.user_branches'::regclass, 'core.branch_hours'::regclass, 'core.branch_holidays'::regclass,
-                        'clinic.practitioner_specialties'::regclass, 'clinic.practitioner_services'::regclass, 'clinic.schedules'::regclass)
+                        'clinic.practitioner_specialties'::regclass, 'clinic.practitioner_services'::regclass, 'clinic.schedules'::regclass,
+                        'patient.identifiers'::regclass, 'patient.contacts'::regclass, 'patient.restricted_to'::regclass)
       AND has_table_privilege('rivecore_exec', c.oid, 'DELETE,TRUNCATE');
     IF v IS NOT NULL THEN RAISE EXCEPTION 'FAIL D-6: functions could delete from: %', v; END IF;
 

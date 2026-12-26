@@ -7,9 +7,9 @@ Twelve phases in four milestones. Each milestone ends with something a real clin
 | Milestone | Phases | A clinic can… |
 |---|---|---|
 | **A. Front desk** | 0–4 | Be onboarded, set itself up, register patients, book and run its day |
-| **B. Clinical and money** | 5–6 | Run consultations, prescribe, invoice and take payments |
+| **B. Clinical and money** | 5–6 | Run consultations, prescribe, invoice, take payments and see how the business is doing |
 | **C. Pharmacy and dental** | 7–8 | Manage stock, dispense, sell, chart teeth and run treatment plans |
-| **D. Portal and launch** | 9–11 | Take online bookings, read reports, and go live with a pilot |
+| **D. Portal and launch** | 9–11 | Take online bookings, compare branches, and go live with a pilot |
 
 Durations below are rough estimates for a team of two to three developers working full time. They are for ordering and sizing, not commitments. Re-estimate at the end of each milestone.
 
@@ -21,14 +21,14 @@ Durations below are rough estimates for a team of two to three developers workin
 | 3 | Patients | 2–3 weeks |
 | 4 | Appointments and queue | 3–4 weeks |
 | 5 | Consultation and prescriptions | 3–4 weeks |
-| 6 | Billing and payments | 3 weeks |
+| 6 | Billing, payments and business reports | 3–4 weeks |
 | 7 | Inventory and pharmacy | 4–5 weeks |
 | 8 | Dental | 3 weeks |
 | 9 | Patient portal | 3 weeks |
 | 10 | Reports and platform completion | 2–3 weeks |
 | 11 | Hardening and pilot | 3–4 weeks |
 
-Billing comes before pharmacy and dental because both create invoice lines.
+Billing comes before pharmacy and dental because both create invoice lines. Reports arrive with the module they describe, not at the end.
 
 ## 9.2 Phases
 
@@ -87,6 +87,8 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 
 ### Phase 3: Patients
 
+**Status**: built 27 December 2026; all local checks pass, and search takes 180 ms or less with 100,000 synthetic patients. Open: CI on GitHub; registration in under 60 seconds has not been timed with a receptionist. Moved: signature image to Phase 5 and staff photo to Phase 9, with the screens that show them; removal of uploads nobody used to Phase 4, with the job queue; the screen that shows the access log stays in Phase 10 (every opening is recorded from now on). The "New" menu is one button until there is a second thing to create.
+
 **Builds** (PT-1 to PT-11)
 
 - Registration, MRN sequence, search with `pg_trgm`, duplicate warning.
@@ -106,6 +108,7 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 - Calendar: day by practitioner or room, week, drag to move.
 - Walk-ins, check-in, queue tokens, queue board, call next.
 - Realtime: outbox worker and Socket.IO.
+- Nightly job: remove uploaded files that no record uses after a day.
 - pg-boss; all email sent through it, with retries; reminder jobs; email adapter and provider choice; "call to remind" list for patients without email.
 - Series bookings. Recalls and the due list (AP-10). Day sheet, printable and emailed (AP-11).
 - Reception dashboard.
@@ -120,21 +123,25 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 - Template engine: definitions, versions, clinic copies.
 - Prescriptions, favourites, repeat, allergy check and override.
 - Sign and lock; addenda. One-writer rule on open visits.
+- Signature image of the practitioner.
 - Print layouts: prescription, visit summary, certificate, referral.
 - Clinical access log. Doctor dashboard.
+- Prescription report: most prescribed, per doctor, allergy warnings overridden (RP-7).
 - A minimal items list (name, form, strength) so prescriptions have medicines to choose before Phase 7.
 
 **Exit**: a signed visit cannot be changed by any API call; drafts survive a browser crash; end-to-end journey 3 passes.
 
-### Phase 6: Billing and payments
+### Phase 6: Billing, payments and business reports
 
-**Builds** (BL-1 to BL-8)
+**Builds** (BL-1 to BL-9, RP-3, RP-6, RP-8, the owner's part of RP-1)
 
 - Draft invoice from a visit; manual lines; taxes; discounts with permission.
 - Issue with gap-free numbers; immutability triggers.
 - Payments, part payments, allocations; credit notes; refunds.
 - Patient balance on the banner.
 - Invoice and receipt printing. Daily collection report.
+- Expenses. Finance reports: revenue, collections, outstanding, discounts and refunds, estimated profit. CSV export with audit.
+- Owner dashboard: today's appointments, revenue and collections.
 
 **Exit**: money tests pass (no float, rounding, concurrent payments with one key); end-to-end journey 6 passes. **Milestone B: a clinic can treat and get paid.**
 
@@ -149,6 +156,7 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 - Counter sale; prescription-only rules; patient returns.
 - Low-stock and expiry alerts; nightly ledger check.
 - Stock, expiry, movement and valuation reports. Pharmacist dashboard.
+- Pharmacy sales and margin (RP-4); issued but not collected and substitutions (RP-7); cost of goods in estimated profit; low stock and expiring items on the owner dashboard.
 - Dispensing labels and receipts. Controlled-medicine register (PH-10).
 
 **Exit**: the concurrency test (two dispenses of the last unit) yields one success; ledger and balances agree after a randomised test run; end-to-end journeys 5 and 7 pass.
@@ -169,6 +177,7 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 
 **Builds** (PP-1 to PP-9)
 
+- Staff photo for the booking page; "visible in portal" on documents.
 - Public clinic page; four-step booking; slot holds.
 - One-time-code sign-in with rate limits; account linking; dependents.
 - My appointments, cancel, reschedule; prescriptions, released documents, invoices.
@@ -179,9 +188,9 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 
 ### Phase 10: Reports and platform completion
 
-**Builds** (RP-1 to RP-6, SA-3, SA-5, SA-7 to SA-10, SA-12, NA-5)
+**Builds** (RP-2, RP-5, RP-9, SA-3, SA-5, SA-7 to SA-10, SA-12, NA-5)
 
-- Owner dashboard; appointment, finance, pharmacy and patient reports; CSV export with audit.
+- Appointment and patient reports; Advanced reports: branch comparison and trends.
 - Console: subscriptions and trial handling, usage, support access, announcements, category and pack management, medicine master, migrations, jobs, storage, platform audit, verified tenant deletion and restore.
 - Clinic audit and access-log screens.
 - Plan limits enforced everywhere.

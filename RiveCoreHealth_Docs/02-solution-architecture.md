@@ -213,7 +213,9 @@ Jobs are idempotent and carry only IDs. No patient data goes into job names, pay
 | Class | Examples | Storage | Access |
 |---|---|---|---|
 | Public | Clinic logo, practitioner photo for the booking page | Public path, content-hashed names | Anyone |
-| Private clinical | Patient documents, X-rays, signed consents, prescription PDFs | Private bucket, key includes tenant ID | Streamed by the API after `app.media_access` passes; short-lived signed links only for large images |
+| Private clinical | Patient documents, X-rays, signed consents, prescription PDFs | Private bucket, key includes tenant ID | Streamed by the API after the function of the record it belongs to (`app.document_open`) allows it; short-lived signed links only for large images |
+
+The API reaches files only through `FileStore`. Today that is a folder on the server (`FILES_DIR`), which must be encrypted at rest and backed up together with the database; object storage gets its own class when the hosting is chosen.
 
 Uploads are checked by magic bytes against an allow-list (PDF, JPEG, PNG, WebP, DICOM later), size-limited, images re-encoded, and counted against the plan's storage limit. Every clinical download is written to the access log.
 

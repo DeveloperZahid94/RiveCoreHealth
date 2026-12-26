@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, type ElementRef, inject, input, signal, viewChild } from '@angular/core';
+import { NgComponentOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, type ElementRef, inject, input, signal, type Type, viewChild } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AREA_AUTH, TranslatePipe } from '@rivecore/web-core';
@@ -21,7 +22,7 @@ const now = <T>(v: Live<T>): T => (typeof v === 'function' ? (v as () => T)() : 
 /** Frame of the staff and platform areas: side navigation, a drawer on small screens. Inputs come from route data. */
 @Component({
   selector: 'rc-shell',
-  imports: [Icon, IdleDialog, RouterLink, RouterLinkActive, RouterOutlet, TranslatePipe],
+  imports: [Icon, IdleDialog, NgComponentOutlet, RouterLink, RouterLinkActive, RouterOutlet, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(keydown.escape)': 'closeMenu()' },
   template: `
@@ -32,6 +33,7 @@ const now = <T>(v: Live<T>): T => (typeof v === 'function' ? (v as () => T)() : 
         <rc-icon [name]="open() ? 'close' : 'menu'" />
       </button>
       <strong>{{ 'app.name' | t }}</strong><span class="area">{{ areaNow() | t }}</span>
+      @if (tools(); as t) {<div class="tools"><ng-container *ngComponentOutlet="t" /></div>}
       @if (auth && auth.session(); as s) {
         <a class="rc-btn rc-btn-quiet person" [routerLink]="auth.base + '/account'" [attr.aria-label]="'app.account' | t: { name: s.user.fullName }">
           <rc-icon name="user" /><span>{{ s.user.fullName }}</span></a>
@@ -52,7 +54,9 @@ const now = <T>(v: Live<T>): T => (typeof v === 'function' ? (v as () => T)() : 
     :host { display: grid; grid-template: 'head head' auto 'nav main' 1fr / var(--rc-nav-width) minmax(0, 1fr); min-block-size: 100dvh; }
     header { grid-area: head; display: flex; align-items: center; gap: var(--rc-space-3); min-block-size: 56px; padding-inline: var(--rc-space-4); background: var(--rc-surface-raised); border-block-end: 1px solid var(--rc-border); }
     .area { overflow: hidden; color: var(--rc-text-muted); text-overflow: ellipsis; white-space: nowrap; }
+    .tools { flex: none; margin-inline-start: auto; }
     .person { margin-inline-start: auto; min-inline-size: 0; }
+    .tools + .person { margin-inline-start: 0; }
     .person span { overflow: hidden; max-inline-size: 16ch; text-overflow: ellipsis; white-space: nowrap; }
     header .rc-btn-icon { display: none; }
     nav { grid-area: nav; display: grid; align-content: start; gap: var(--rc-space-1); padding: var(--rc-space-3); background: var(--rc-surface-raised); border-inline-end: 1px solid var(--rc-border); }
@@ -81,6 +85,8 @@ export class Shell {
   /** A language-file key, or the clinic's own name. */
   readonly area = input<Live<string | undefined>>();
   readonly nav = input<Live<readonly NavItem[]>>([]);
+  /** The area's own buttons in the header, such as a search. */
+  readonly tools = input<Type<unknown>>();
   protected readonly areaNow = computed(() => now(this.area()) ?? '');
   protected readonly navNow = computed(() => now(this.nav()));
   protected readonly auth = inject(AREA_AUTH, { optional: true });

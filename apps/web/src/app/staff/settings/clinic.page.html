@@ -21,6 +21,17 @@
       </form>
     </section>
 
+    <section class="rc-card rc-stack" aria-labelledby="s-logo">
+      <h2 id="s-logo">{{ 'staff.clinic.logo' | t }}</h2>
+      <p class="rc-muted">{{ 'staff.clinic.logoText' | t }}</p>
+      @if (logoState.summary()) {<rc-alert>{{ logoState.summary() }}</rc-alert>}
+      <div class="rc-row">
+        <rc-private-image class="logo" path="logo" [version]="logoVersion()" [alt]="'staff.clinic.logoAlt' | t" empty="building" />
+        <rc-field [label]="'staff.clinic.logoChoose' | t" [hint]="'staff.clinic.logoHint' | t"><input rcInput #logoInput type="file" [accept]="pictureTypes" [disabled]="logoState.busy()" (change)="logo(logoInput)" /></rc-field>
+        <button type="button" class="rc-btn" [disabled]="logoState.busy()" (click)="logo(null)">{{ 'staff.clinic.logoRemove' | t }}</button>
+      </div>
+    </section>
+
     <section class="rc-card" aria-labelledby="s-security">
       <form class="rc-stack" [formGroup]="security" (ngSubmit)="saveSecurity(s)" novalidate>
         <h2 id="s-security">{{ 'staff.clinic.security' | t }}</h2>

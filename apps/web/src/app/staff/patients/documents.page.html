@@ -1,0 +1,95 @@
+@if (store.patient(); as p) {
+  <div class="rc-stack">
+    <section class="rc-stack" aria-labelledby="d-docs">
+      <div class="head">
+        <h2 id="d-docs">{{ 'staff.documents.title' | t }}</h2>
+        @if (store.manages()) {<button type="button" class="rc-btn rc-btn-primary" (click)="startAdd(fileInput)"><rc-icon name="plus" />{{ 'staff.documents.add' | t }}</button>}
+      </div>
+      <rc-load-state [of]="documents" />
+      @if (documents.hasValue()) {
+        @if (!p.clinical) {<p class="rc-muted">{{ 'staff.documents.clinicalHidden' | t }}</p>}
+        @if (documents.value().length) {
+          <div class="rc-table-wrap" tabindex="0" role="region" aria-labelledby="d-docs">
+            <table class="rc-table">
+              <thead><tr><th scope="col">{{ 'staff.documents.name' | t }}</th><th scope="col">{{ 'staff.documents.category' | t }}</th><th scope="col">{{ 'staff.documents.dated' | t }}</th><th scope="col">{{ 'staff.documents.addedBy' | t }}</th><th scope="col">{{ 'staff.action' | t }}</th></tr></thead>
+              <tbody>
+                @for (d of documents.value(); track d.id) {
+                  <tr><th scope="row">{{ d.title }}</th><td>{{ categoryLabel[d.category] | t }}</td><td>{{ d.dated | date: 'd MMM y' }}</td><td>{{ d.addedBy }}</td>
+                    <td><button type="button" class="rc-btn" [attr.aria-label]="'staff.openLabel' | t: { name: d.title }" (click)="view(d)">{{ 'staff.open' | t }}</button></td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {<p class="rc-muted">{{ 'staff.documents.none' | t }}</p>}
+      }
+    </section>
+
+    <section class="rc-stack" aria-labelledby="d-consents">
+      <div class="head">
+        <h2 id="d-consents">{{ 'staff.consents.title' | t }}</h2>
+        @if (store.manages()) {<button type="button" class="rc-btn" (click)="startConsent()"><rc-icon name="plus" />{{ 'staff.consents.add' | t }}</button>}
+      </div>
+      @if (p.consents.length) {
+        <div class="rc-table-wrap" tabindex="0" role="region" aria-labelledby="d-consents">
+          <table class="rc-table">
+            <thead><tr><th scope="col">{{ 'staff.consents.kind' | t }}</th><th scope="col">{{ 'staff.field.status' | t }}</th><th scope="col">{{ 'staff.consents.givenBy' | t }}</th><th scope="col">{{ 'staff.consents.form' | t }}</th><th scope="col">{{ 'staff.action' | t }}</th></tr></thead>
+            <tbody>
+              @for (c of p.consents; track c.id) {
+                <tr>
+                  <th scope="row">{{ consentLabel[c.kind] | t }}</th>
+                  <td>@if (c.withdrawnAt) {<span class="rc-badge">{{ 'staff.consents.withdrawnOn' | t: { date: (c.withdrawnAt | date: 'd MMM y') ?? '' } }}</span>} @else {<span class="rc-badge rc-badge-success"><rc-icon name="check" />{{ 'staff.consents.givenOn' | t: { date: (c.givenOn | date: 'd MMM y') ?? '' } }}</span>}</td>
+                  <td>{{ c.givenBy ?? ('staff.consents.patient' | t) }}</td><td>{{ c.document?.title }}</td>
+                  <td>@if (!c.withdrawnAt && store.manages()) {<button type="button" class="rc-btn" [attr.aria-label]="'staff.consents.withdrawLabel' | t: { name: (consentLabel[c.kind] | t) }" (click)="askWithdraw(c)">{{ 'staff.consents.withdraw' | t }}</button>}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {<p class="rc-muted">{{ 'staff.consents.none' | t }}</p>}
+    </section>
+  </div>
+}
+
+<rc-dialog #addDialog [heading]="'staff.documents.add' | t">
+  <form id="document-form" class="rc-stack" [formGroup]="document" (ngSubmit)="add()" novalidate>
+    @if (documentState.summary()) {<rc-alert [requestId]="documentState.requestId()">{{ documentState.summary() }}</rc-alert>}
+    <rc-field [label]="'staff.documents.file' | t" [hint]="'staff.documents.fileHint' | t: { mb: maxMb }" [error]="documentState.error('file')" [required]="true"><input rcInput #fileInput type="file" [accept]="fileTypes" (change)="choose(fileInput.files?.[0])" /></rc-field>
+    <rc-field [label]="'staff.documents.category' | t" [hint]="hides(document.controls.category.value) ? ('staff.documents.willHide' | t) : ''" [error]="documentState.error('category')" [required]="true"><select rcInput formControlName="category"><option value="">{{ 'staff.choose' | t }}</option>@for (c of categories; track c) {<option [value]="c">{{ categoryLabel[c] | t }}</option>}</select></rc-field>
+    <rc-field [label]="'staff.documents.name' | t" [error]="documentState.error('title')" [required]="true"><input rcInput formControlName="title" maxlength="160" autocomplete="off" /></rc-field>
+    <rc-field [label]="'staff.documents.dated' | t" [error]="documentState.error('dated')" [required]="true"><input rcInput type="date" formControlName="dated" /></rc-field>
+  </form>
+  <button rcDialogActions type="button" class="rc-btn" (click)="addDialog.close()">{{ 'staff.cancel' | t }}</button>
+  <button rcDialogActions type="submit" form="document-form" class="rc-btn rc-btn-primary" [disabled]="documentState.busy()" [attr.aria-busy]="documentState.busy()">{{ 'staff.save' | t }}</button>
+</rc-dialog>
+
+<rc-dialog #viewDialog [heading]="viewed()?.title ?? ''" (closed)="forget()">
+  @if (viewed(); as d) {
+    <div class="rc-stack">
+      @if (problem()) {<rc-alert>{{ problem() }}</rc-alert>}
+      @if (src()) {
+        @if (d.mime !== 'application/pdf') {<img class="preview" [src]="src()" [alt]="d.title" />}
+        <div class="rc-row"><a class="rc-btn" [href]="src()" target="_blank" rel="noopener">{{ 'staff.documents.newTab' | t }}</a><a class="rc-btn" [href]="src()" [download]="fileName()">{{ 'staff.documents.download' | t }}</a></div>
+      } @else if (!problem()) {<span class="rc-skeleton" role="status" [attr.aria-label]="'app.loading' | t"></span>}
+    </div>
+  }
+  @if (store.manages()) {<button rcDialogActions type="button" class="rc-btn rc-btn-danger" (click)="archive(viewed()!)">{{ 'staff.documents.remove' | t }}</button>}
+  <button rcDialogActions type="button" class="rc-btn" (click)="viewDialog.close()">{{ 'staff.close' | t }}</button>
+</rc-dialog>
+
+<rc-dialog #consentDialog [heading]="'staff.consents.add' | t">
+  <form id="consent-form" class="rc-stack" [formGroup]="consent" (ngSubmit)="give()" novalidate>
+    @if (consentState.summary()) {<rc-alert [requestId]="consentState.requestId()">{{ consentState.summary() }}</rc-alert>}
+    <rc-field [label]="'staff.consents.kind' | t"><select rcInput formControlName="kind">@for (k of consentKinds; track k) {<option [value]="k">{{ consentLabel[k] | t }}</option>}</select></rc-field>
+    <rc-field [label]="'staff.consents.date' | t" [error]="consentState.error('givenOn')" [required]="true"><input rcInput type="date" formControlName="givenOn" /></rc-field>
+    <rc-field [label]="'staff.consents.givenBy' | t" [hint]="'staff.consents.givenByHint' | t"><input rcInput formControlName="givenBy" maxlength="160" autocomplete="off" /></rc-field>
+    <rc-field [label]="'staff.consents.form' | t" [hint]="'staff.consents.formHint' | t"><select rcInput formControlName="documentId"><option value="">{{ 'staff.consents.noForm' | t }}</option>@for (d of forms(); track d.id) {<option [value]="d.id">{{ d.title }}</option>}</select></rc-field>
+  </form>
+  <button rcDialogActions type="button" class="rc-btn" (click)="consentDialog.close()">{{ 'staff.cancel' | t }}</button>
+  <button rcDialogActions type="submit" form="consent-form" class="rc-btn rc-btn-primary" [disabled]="consentState.busy()" [attr.aria-busy]="consentState.busy()">{{ 'staff.save' | t }}</button>
+</rc-dialog>
+
+<rc-dialog #withdrawDialog [heading]="'staff.consents.withdrawTitle' | t">
+  <p>{{ 'staff.consents.withdrawText' | t }}</p>
+  <button rcDialogActions type="button" class="rc-btn" (click)="withdrawDialog.close()">{{ 'staff.cancel' | t }}</button>
+  <button rcDialogActions type="button" class="rc-btn rc-btn-danger" (click)="withdraw()">{{ 'staff.consents.withdraw' | t }}</button>
+</rc-dialog>

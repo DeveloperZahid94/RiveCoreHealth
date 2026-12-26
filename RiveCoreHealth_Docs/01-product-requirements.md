@@ -23,7 +23,7 @@ The earlier baseline tried to cover hospitals (wards, beds, nursing, emergency, 
 | Consultation (EMR) and prescriptions | Custom roles per clinic | Full double-entry accounting |
 | Dental charting and treatment plans | Periodontal and orthodontic charts | HL7 FHIR server (data model stays FHIR-friendly) |
 | Inventory and pharmacy | Stock counts, automatic consumables per procedure | |
-| Billing and payments | Patient deposits, cashier shifts, expenses | |
+| Billing, payments and a simple expense record | Patient deposits, cashier shifts | |
 | Patient portal with online booking | Tenant custom domains | |
 | Reports, email notifications, audit | Native mobile apps | |
 | | SMS and WhatsApp messages | |
@@ -106,9 +106,9 @@ Each module has a feature code. Plans include modules; Super Admins can override
 | Dental | `dental` | Tooth chart, dental procedures, treatment plans |
 | Inventory | `inventory` | Items, batches, suppliers, purchasing, stock control |
 | Pharmacy | `pharmacy` | Dispensing, counter sales. Needs Inventory |
-| Billing | `billing` | Invoices, payments, refunds, credit notes |
+| Billing | `billing` | Invoices, payments, refunds, credit notes, expenses |
 | Patient portal | `portal` | Public clinic page, online booking, patient self-service |
-| Reports | `reports` | Dashboards, operational and financial reports, exports |
+| Advanced reports | `reports` | Branch comparison and trends over time. The basic reports (RP-1 to RP-8) are not a module: each comes with the module it describes, in every plan |
 
 ## 1.7 Functional requirements
 
@@ -165,7 +165,7 @@ Requirement IDs are used in the delivery plan and in test names.
 | PT-9 | Consents: record, link to a signed document, withdraw |
 | PT-10 | Patient timeline: visits, prescriptions, invoices, documents in date order |
 | PT-11 | Allergy and alert banner visible on every screen that shows the patient |
-| PT-12 | Restricted record: a patient (a public figure, a staff member) can be marked restricted. Only named staff and the owner can open the record; others see name and appointment only. Every open is flagged in the access log |
+| PT-12 | Restricted record: a patient (a public figure, a staff member) can be marked restricted. Only named staff and the owner can open the record; others see name, patient number and appointment only. Only an owner decides this. Every open is flagged in the access log |
 
 ### Appointments and queue (AP)
 
@@ -255,6 +255,7 @@ Requirement IDs are used in the delivery plan and in test names.
 | BL-6 | Outstanding balance per patient, visible at reception and on the patient banner |
 | BL-7 | Print and share invoice and receipt |
 | BL-8 | Daily collection report per cashier, method and branch |
+| BL-9 | Expenses: date, branch, category (rent, salaries, utilities, supplies, other), amount, payment method, note. Mistakes are reversed, not edited. A record for reporting, not accounting. Stock purchases are not entered here: their cost is counted when the item is sold |
 
 ### Patient portal (PP)
 
@@ -270,6 +271,9 @@ See [05-patient-portal.md](05-patient-portal.md).
 | RP-4 | Pharmacy and inventory: sales, margin, valuation, expiry |
 | RP-5 | Patients: new and returning, demographics |
 | RP-6 | All reports use the branch's local day. Export to CSV; exports are audited |
+| RP-7 | Prescriptions: most prescribed medicines, prescriptions per doctor, issued but not collected, substitutions, allergy warnings overridden. Counts only, no patient names; a doctor sees only their own |
+| RP-8 | Estimated profit per month and branch: revenue, less cost of goods sold, less expenses. Always labelled an estimate |
+| RP-9 | Advanced (module `reports`): compare branches side by side, trends across months |
 
 ### Notifications and audit (NA)
 
@@ -309,6 +313,7 @@ Checks use permission codes, never role names. v1 ships fixed roles; custom role
 | `billing.collect` | ✓ | ✓ | ✓ | | | ✓ | ✓ | | ✓ | |
 | `billing.discount` | ✓ | ✓ | ✓ | | | | | | | |
 | `billing.refund` | ✓ | ✓ | | | | | | | | |
+| `expense.manage` | ✓ | ✓ | branch | | | | | | | ✓ |
 | `report.operations` | ✓ | ✓ | ✓ | | | | | | | |
 | `report.own` | | | | ✓ | | | | | | |
 | `report.finance` | ✓ | ✓ | branch | | | | | | | ✓ |
@@ -319,6 +324,7 @@ Checks use permission codes, never role names. v1 ships fixed roles; custom role
 Key privacy lines:
 
 - Reception and cashiers see demographics, appointments and bills, never clinical notes.
+- Allergies and alerts are on the banner for everyone who sees the patient. Conditions, medication, histories and clinical documents (clinical, lab result, X-ray, referral) need `emr.view`. Nurses and doctors record allergies and the medical background; alerts are for everyone with `patient.manage`. Reception can scan a clinical paper in, and then no longer sees it.
 - A pharmacist sees prescriptions and allergies, not consultation notes.
 - An owner who is not a practitioner can read clinical records (they are the data controller) but cannot write or sign them.
 - Platform admins see no patient data without an approved support-access grant.
@@ -331,8 +337,10 @@ Plan names and prices are a business decision. The structure is fixed:
 |---|---|---|---|
 | Branches | 1 | 1 | Many |
 | Staff users | 5 | 15 | Per branch |
-| Modules | Core, Patients, Appointments, Consultation, Billing | Adds Dental, Inventory, Pharmacy, Portal | All, plus advanced reports |
+| Modules | Core, Patients, Appointments, Consultation, Billing | Adds Dental, Inventory, Pharmacy, Portal | All, plus Advanced reports |
 | Storage | Small | Medium | Large |
+
+Every plan includes the basic reports of its modules.
 
 Reaching a limit blocks only the action that would exceed it and tells the user why.
 

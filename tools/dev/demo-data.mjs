@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * npm run demo: a demo clinic with branches, staff, hours and prices, and a demo Super Admin.
+ * npm run demo: a demo clinic with branches, staff, hours, prices and invented patients, and a demo Super Admin.
  * The sign-in page offers these accounts in development. Run it again to repair their sign-in;
  * clinic data that is already there is left alone. Local databases only: the password is public.
  */
@@ -25,6 +25,33 @@ await db.connect();
 const one = async (sql, args = []) => Object.values((await db.query(sql, args)).rows[0] ?? {})[0];
 const call = (fn, ...args) => one(`SELECT ${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')})`, args);
 const as = (setting, id) => db.query('SELECT set_config($1, $2, true)', [setting, id]);
+
+/** Invented people. Added once, when the demo clinic has no patients. */
+async function addPatients() {
+  const tenant = await one(`SELECT id FROM core.tenants WHERE slug = 'demo'`);
+  if (await one('SELECT id FROM patient.patients WHERE tenant_id = $1 LIMIT 1', [tenant])) return 0;
+  await as('app.tenant_id', tenant);
+  const user = (email) => one('SELECT id FROM core.users WHERE tenant_id = $1 AND email = $2', [tenant, email]);
+  await as('app.user_id', await user('dentist@demo.test')); // may register and record clinical facts
+  const branchId = (await call('app.branch_list'))[0].id;
+  const people = [
+    ['Maria Lopez', 'female', '1990-05-01', [['allergy', 'Penicillin', 'Rash', 'severe'], ['condition', 'Asthma', 'Since childhood'], ['medication', 'Salbutamol inhaler', 'When needed']]],
+    ['Omar Hassan', 'male', '1958-11-23', [['condition', 'Type 2 diabetes', 'Since 2012'], ['condition', 'High blood pressure'], ['medication', 'Metformin 500 mg', 'Twice a day'], ['alert', 'Hard of hearing']]],
+    ['Lily Chen', 'female', '2019-08-14', 'none', [{ fullName: 'Wei Chen', relation: 'Father', phone: '+1 555 0203', guardian: true }]],
+    ['John Smith', 'male', '1975-02-28', [['allergy', 'Latex', 'Itching', 'mild'], ['social', 'Smokes', '10 a day']]],
+    ['Aisha Khan', 'female', '1984-07-09', 'none'],
+    ['Paul Dupont', 'male', '1949-01-30', [['alert', 'Needs a wheelchair'], ['surgery', 'Hip replacement', '2021'], ['medication', 'Warfarin', 'As directed']]],
+    ['Nora Okafor', 'female', '2001-12-05', []],
+    ['Lucas Silva', 'male', '2025-10-18', 'none', [{ fullName: 'Ana Silva', relation: 'Mother', phone: '+1 555 0208', guardian: true }]],
+  ];
+  for (const [i, [fullName, sex, birthDate, health, contacts = []]] of people.entries()) {
+    const { id } = await call('app.patient_save', null, null, { branchId, fullName, sex, birthDate, birthEstimated: false, phone: `+1 555 020${i + 1}`, email: `${fullName.toLowerCase().replace(' ', '.')}@patients.demo.test`, address: `${10 + i} Example Street`, contacts });
+    if (health === 'none') await call('app.no_known_allergies_set', id, true);
+    else for (const [kind, name, detail = null, severity = null] of health) await call('app.health_item_save', id, null, null, { kind, name, detail, severity });
+    if (i % 2 === 0) await call('app.consent_record', id, { kind: 'treatment', givenOn: '2026-12-01', givenBy: contacts[0]?.fullName ?? null, documentId: null });
+  }
+  return people.length;
+}
 
 /** The clinic, set up through the same functions the app uses. */
 async function addClinic() {
@@ -84,8 +111,9 @@ try {
   const { rowCount } = await db.query(
     `UPDATE auth.accounts SET password_hash = $2, password_changed_at = now(), failed_count = 0, locked_until = NULL, totp_secret = NULL, totp_confirmed_at = NULL
       WHERE admin_id = $3 OR user_id IN (${users})`, [staff, hash, admin]);
+  const patients = await addPatients();
   await db.query('COMMIT');
-  console.log(`${isNew ? 'Demo clinic added' : 'The demo clinic was already there; sign-in repaired'}. ${rowCount} accounts, password: ${accounts.password}`);
+  console.log(`${isNew ? 'Demo clinic added' : 'The demo clinic was already there; sign-in repaired'}. ${patients} patients added. ${rowCount} accounts, password: ${accounts.password}`);
 } catch (e) {
   console.error(e);
   process.exitCode = 1;

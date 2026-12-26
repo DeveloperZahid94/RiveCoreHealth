@@ -1,5 +1,10 @@
+import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
+import { workspaceRoot } from '@nx/devkit';
 import { expect, type Page, test } from '@playwright/test';
+import { addTestClinic } from '../../../tools/db/test-data.mjs';
 
 export const PASSWORD = 'copper lantern drift';
 const MAIL = process.env['MAIL_URL'] ?? 'http://localhost:8027';
@@ -35,4 +40,23 @@ export const openFromMenu = async (page: Page, link: string) => {
   const menu = page.getByRole('button', { name: 'Menu' });
   if (await menu.isVisible()) await menu.click();
   await page.getByRole('navigation').getByRole('link', { name: link }).click();
+};
+
+const env = join(workspaceRoot, '.env');
+if (existsSync(env)) process.loadEnvFile(env);
+
+/** A new clinic, with its owner signed in. */
+export const newClinic = async (page: Page) => {
+  const run = randomUUID().slice(0, 8);
+  const token = await addTestClinic(process.env['DATABASE_MIGRATION_URL'] as string, { run });
+  await page.goto(`/set-password#${token}`);
+  await page.getByLabel('New password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Save and sign in' }).click();
+  await expect(page.getByRole('heading', { name: `Set up Test ${run}` })).toBeVisible();
+  return run;
+};
+export const heading = (page: Page, name: string) => expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
+export const saved = async (page: Page) => {
+  await expect(page.getByText('Saved', { exact: true }).last()).toBeVisible();
+  await page.getByRole('button', { name: 'Dismiss' }).last().click();
 };

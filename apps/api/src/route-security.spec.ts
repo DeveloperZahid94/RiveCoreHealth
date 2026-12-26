@@ -42,7 +42,7 @@ function routes(): string[] {
 }
 
 it('finds the routes it is meant to protect', () => {
-  expect(routes()).toEqual(expect.arrayContaining([...PUBLIC, 'GET /clinic', 'PUT /branches/:id', 'PUT /settings/:section', 'POST /people', 'PUT /practitioners/:id/schedule', 'POST /clinics/:id/status', 'DELETE /account/sessions/:id']));
+  expect(routes()).toEqual(expect.arrayContaining([...PUBLIC, 'GET /clinic', 'PUT /branches/:id', 'PUT /settings/:section', 'POST /people', 'POST /files', 'POST /patients/search', 'GET /documents/:id/file', 'PUT /practitioners/:id/schedule', 'POST /clinics/:id/status', 'DELETE /account/sessions/:id']));
 });
 
 describe.each(['staff', 'platform', 'portal'] as const)('the %s realm', (area) => {

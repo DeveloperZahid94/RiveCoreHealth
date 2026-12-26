@@ -102,7 +102,7 @@ Failed sign-ins and locks are written to the audit log of the clinic or the plat
 | `audit_log` | Append-only. Actor, action, entity, branch, request ID, changed fields |
 | `access_log` | Append-only. Who opened which patient's clinical record |
 | `outbox` | Events for realtime and jobs, claimed with `FOR UPDATE SKIP LOCKED` |
-| `media_files` | Object key, class (public or clinical), MIME, size, SHA-256, owner entity |
+| `media_files` | MIME, size, SHA-256, who uploaded it, what it is used as (set once). The bytes are in the file store under tenant and file id |
 | `notification_templates`, `notifications` | Channel, recipient, status, attempts |
 | `data_exports` | Who exported what and when |
 | `import_batches` | File, kind, row counts, status; imported rows carry the batch ID |
@@ -112,7 +112,7 @@ Failed sign-ins and locks are written to the audit log of the clinic or the plat
 | Table | Notes |
 |---|---|
 | `specialties` | Platform catalogue |
-| `practitioners` | One per clinician user: registration number, title, portal visibility; signature image in Phase 3. The branches are those of the user |
+| `practitioners` | One per clinician user: registration number, title, portal visibility; signature image in Phase 5. The branches are those of the user |
 | `practitioner_specialties` | |
 | `rooms` | Per branch. Kind: consultation room, dental chair, procedure room |
 | `service_categories`, `services` | Duration, price (empty = not set yet), tax rate, portal bookable |
@@ -125,19 +125,14 @@ Failed sign-ins and locks are written to the audit log of the clinic or the plat
 
 | Table | Notes |
 |---|---|
-| `patients` | MRN, names, sex, date of birth (or estimated flag), phone, email, photo, status, registering branch, `merged_into` |
-| `patient_identifiers` | National ID, passport, insurance number; type and value, unique per tenant and type |
-| `patient_addresses`, `patient_contacts` | Emergency contact, next of kin |
-| `patient_relations` | Guardian and dependent links |
-| `allergies` | Substance, reaction, severity, status |
-| `conditions` | Chronic and past conditions |
-| `medications` | Current medication not prescribed here |
-| `histories` | Family, social, surgical |
-| `consents` | Type, given or withdrawn, document |
-| `documents` | Link to `core.media_files`, class, visit, visible in portal |
-| `patient_alerts` | Free-text warnings shown on the banner |
-| `patient_restrictions` | Restricted record: the staff allowed to open it |
-| `patient_merges` | Source, target, who, when, snapshot for reversal |
+| `patients` | MRN, name, sex, date of birth (or estimated flag), phone, email, address, photo, status, registering branch, "no known allergies" (asked, and none), `restricted`, `merged_into` |
+| `identifiers` | National ID, passport, insurance, other: one of each. National ID and passport are unique in the clinic |
+| `contacts` | Emergency contact, next of kin, guardian |
+| `health_items` | One table for allergies, alerts, conditions, current medication, operations, family and social history: a kind, a name, a detail, a severity for allergies. Ended, never deleted |
+| `documents` | Link to `core.media_files`, category, date. "Visible in portal" joins in Phase 9 |
+| `consents` | Kind, given on and by whom, signed form, withdrawn. One current consent of each kind |
+| `restricted_to` | Restricted record: the staff allowed to open it, besides the owners |
+| `merges` | Source, target, who, when, and the ids that moved, for undoing. The source keeps its own details; its old numbers lead to the target. **A later module that stores a patient id adds its rows to `patient_merge` and `patient_unmerge`** |
 | `patient_accounts` | Portal sign-in: tenant, email (unique per tenant, stored lower-case), status |
 | `patient_account_links` | Account to patient, relation, verified by |
 | `otp_challenges` | Hashed code, attempts, expiry |
@@ -206,7 +201,8 @@ Ledger movement types: `receipt`, `dispense`, `sale`, `patient_return`, `transfe
 | `payment_allocations` | Payment to invoice |
 | `credit_notes`, `credit_note_items` | Corrections after issue |
 | `refunds` | Against a payment, reason, approved by |
-| `patient_deposits`, `cash_shifts`, `expenses`, `insurance_*` *(later)* | |
+| `expenses` | Branch, local date, category, amount, method, note. Append-only; mistakes are reversed by a reversal row |
+| `patient_deposits`, `cash_shifts`, `insurance_*` *(later)* | |
 
 ## 3.5 Row-level security
 
@@ -283,7 +279,7 @@ Rules built on it:
 
 - Every tenant table: an index leading with `tenant_id`.
 - Lists that grow: `(tenant_id, branch_id, <date column>)`. Filter days as `x >= from::timestamp AT TIME ZONE tz AND x < (to + 1)::timestamp AT TIME ZONE tz` so the index is used.
-- Patient search: `pg_trgm` GIN on a normalised name column; b-tree on `(tenant_id, phone)`, `(tenant_id, lower(email))`, `(tenant_id, mrn)` and identifiers.
+- Patient search reads the clinic's own patients: 180 ms or less with 100,000 of them (measured December 2026). A `pg_trgm` index would not be used, because row-level security must run before `LIKE`. B-tree on name with birthday, on the last 9 digits of the phone, on MRN and identifiers.
 - Appointments: the GiST exclusion indexes, plus `(tenant_id, branch_id, lower(during))`.
 - Stock: `(tenant_id, item_id, expiry_date)` on batches; unique `(tenant_id, location_id, batch_id)` on balances.
 - Dispensing queue: partial index on prescriptions where status is `issued` or `partly_dispensed`.

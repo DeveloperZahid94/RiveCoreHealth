@@ -23,6 +23,23 @@ export type PaymentKind = (typeof PAYMENT_KINDS)[number];
 export const NUMBER_KINDS = ['patient', 'invoice', 'receipt', 'purchase_order'] as const;
 export type NumberKind = (typeof NUMBER_KINDS)[number];
 
+export const SEXES = ['female', 'male', 'other', 'unknown'] as const;
+export type Sex = (typeof SEXES)[number];
+export const PATIENT_STATUSES = ['active', 'inactive', 'deceased'] as const;
+export type PatientStatus = (typeof PATIENT_STATUSES)[number];
+export const IDENTIFIER_KINDS = ['national_id', 'passport', 'insurance', 'other'] as const;
+export type IdentifierKind = (typeof IDENTIFIER_KINDS)[number];
+/** `allergy` and `alert` are shown to everyone who sees the patient; the others are clinical. */
+export const HEALTH_KINDS = ['allergy', 'alert', 'condition', 'medication', 'surgery', 'family', 'social'] as const;
+export type HealthKind = (typeof HEALTH_KINDS)[number];
+export const SEVERITIES = ['mild', 'moderate', 'severe', 'unknown'] as const;
+export type Severity = (typeof SEVERITIES)[number];
+/** The first four are clinical: only people who read clinical records see them. */
+export const DOCUMENT_CATEGORIES = ['clinical', 'lab_result', 'imaging', 'referral', 'consent', 'identification', 'insurance', 'other'] as const;
+export type DocumentCategory = (typeof DOCUMENT_CATEGORIES)[number];
+export const CONSENT_KINDS = ['treatment', 'data_processing', 'marketing', 'photography'] as const;
+export type ConsentKind = (typeof CONSENT_KINDS)[number];
+
 export const FEATURES = ['appointments', 'emr', 'dental', 'inventory', 'pharmacy', 'billing', 'portal', 'reports'] as const;
 export type Feature = (typeof FEATURES)[number];
 

@@ -5,6 +5,7 @@ import { createApp } from './app';
 import { TokenService } from './common/security/tokens';
 import { loadEnv } from './config/env';
 import { Database } from './infrastructure/database/db';
+import { DiskFileStore } from './infrastructure/files/file-store';
 import { SmtpMailer } from './infrastructure/mail/mailer';
 
 async function main() {
@@ -18,7 +19,7 @@ async function main() {
   if (env.NODE_ENV === 'production' && env.PLATFORM_TWO_STEP === 'off') logger.warn('PLATFORM_TWO_STEP is off: a password alone opens the Super Admin console');
   const db = new Database(env.DATABASE_URL, (err) => logger.warn({ reason: err.message }, 'Idle database connection lost'));
   const tokens = await TokenService.create(env.JWT_PRIVATE_KEY, env.JWT_PUBLIC_KEY);
-  const server = createApp({ env, db, tokens, mailer: new SmtpMailer(env.SMTP_URL, env.MAIL_FROM, logger), logger }).listen(env.API_PORT, (err?: Error) => {
+  const server = createApp({ env, db, tokens, mailer: new SmtpMailer(env.SMTP_URL, env.MAIL_FROM, logger), files: new DiskFileStore(env.FILES_DIR), logger }).listen(env.API_PORT, (err?: Error) => {
     if (err) throw err;
     logger.info(`RiveCoreHealth API listening on :${env.API_PORT}`);
   });

@@ -1,0 +1,100 @@
+@if (store.patient(); as p) {
+  <div class="rc-stack">
+    <section class="rc-card" aria-labelledby="t-details">
+      <form class="rc-stack" [formGroup]="form" (ngSubmit)="save(p)" novalidate>
+        <h2 id="t-details">{{ 'staff.patient.details' | t }}</h2>
+        @if (state.summary()) {<rc-alert [requestId]="state.requestId()">{{ state.summary() }}</rc-alert>}
+        <div class="rc-fields">
+          <rc-field [label]="'staff.field.fullName' | t" [error]="state.error('fullName')" [required]="true"><input rcInput formControlName="fullName" autocomplete="off" /></rc-field>
+          <rc-field [label]="'staff.patient.sex' | t" [required]="true"><select rcInput formControlName="sex">@for (s of sexes; track s) {<option [value]="s">{{ sexLabel[s] | t }}</option>}</select></rc-field>
+          <rc-birth-field formControlName="birth" [error]="state.error('birth') || state.error('birthDate')" />
+          <rc-field [label]="'staff.field.status' | t"><select rcInput formControlName="status">@for (s of statuses; track s) {<option [value]="s">{{ statusLabel[s] | t }}</option>}</select></rc-field>
+          <rc-field [label]="'staff.field.phone' | t" [error]="state.error('phone')" [required]="true"><input rcInput type="tel" formControlName="phone" autocomplete="off" /></rc-field>
+          <rc-field [label]="'staff.field.email' | t" [error]="state.error('email')"><input rcInput type="email" formControlName="email" autocomplete="off" /></rc-field>
+        </div>
+        <rc-field [label]="'staff.field.address' | t" [error]="state.error('address')"><input rcInput formControlName="address" maxlength="500" autocomplete="off" /></rc-field>
+        <fieldset class="rc-group" formGroupName="identifiers">
+          <legend>{{ 'staff.identifier.title' | t }}</legend>
+          <div class="rc-fields">
+            @for (k of identifierKinds; track k) {<rc-field [label]="identifierLabel[k] | t"><input rcInput [formControlName]="k" maxlength="60" autocomplete="off" /></rc-field>}
+          </div>
+        </fieldset>
+        <fieldset class="rc-group rc-stack" formArrayName="contacts">
+          <legend>{{ 'staff.contacts.title' | t }}</legend>
+          @for (c of form.controls.contacts.controls; track c; let i = $index) {
+            <div class="contact" role="group" [attr.aria-label]="'staff.contacts.number' | t: { n: i + 1 }" [formGroupName]="i">
+              <div class="rc-fields">
+                <rc-field [label]="'staff.field.name' | t" [error]="state.error('contacts.' + i + '.fullName')" [required]="true"><input rcInput formControlName="fullName" maxlength="160" autocomplete="off" /></rc-field>
+                <rc-field [label]="'staff.contacts.relation' | t" [error]="state.error('contacts.' + i + '.relation')" [required]="true"><input rcInput formControlName="relation" maxlength="60" autocomplete="off" /></rc-field>
+                <rc-field [label]="'staff.field.phone' | t"><input rcInput type="tel" formControlName="phone" maxlength="40" autocomplete="off" /></rc-field>
+              </div>
+              <div class="rc-row"><label class="rc-check"><input type="checkbox" formControlName="guardian" />{{ 'staff.contacts.mayDecide' | t }}</label>
+                @if (store.manages()) {<button type="button" class="rc-btn rc-btn-quiet" [attr.aria-label]="'staff.contacts.removeLabel' | t: { n: i + 1 }" (click)="removeContact(i)">{{ 'staff.contacts.remove' | t }}</button>}</div>
+            </div>
+          }
+          @if (store.manages()) {<div><button type="button" class="rc-btn" (click)="addContact()"><rc-icon name="plus" />{{ 'staff.contacts.add' | t }}</button></div>}
+        </fieldset>
+        @if (store.manages()) {<div><button class="rc-btn rc-btn-primary" [disabled]="state.busy()" [attr.aria-busy]="state.busy()">{{ 'staff.patient.saveDetails' | t }}</button></div>}
+      </form>
+    </section>
+
+    @if (store.manages()) {
+      <section class="rc-card rc-stack" aria-labelledby="t-photo">
+        <h2 id="t-photo">{{ 'staff.photo.title' | t }}</h2>
+        @if (photoState.summary()) {<rc-alert>{{ photoState.summary() }}</rc-alert>}
+        <rc-field [label]="'staff.photo.choose' | t" [hint]="'staff.photo.hint' | t"><input rcInput #photoInput type="file" [accept]="pictureTypes" [disabled]="photoState.busy()" (change)="photo(p, photoInput)" /></rc-field>
+        @if (p.hasPhoto) {<div><button type="button" class="rc-btn" [disabled]="photoState.busy()" (click)="photo(p, null)">{{ 'staff.photo.remove' | t }}</button></div>}
+      </section>
+    }
+
+    @if (clinic.isOwner() && !p.mergedInto) {
+      <section class="rc-card" aria-labelledby="t-restrict">
+        <form class="rc-stack" [formGroup]="restriction" (ngSubmit)="restrict(p)" novalidate>
+          <h2 id="t-restrict">{{ 'staff.restrict.title' | t }}</h2>
+          <p class="rc-muted">{{ 'staff.restrict.text' | t }}</p>
+          @if (restrictionState.summary()) {<rc-alert>{{ restrictionState.summary() }}</rc-alert>}
+          <label class="rc-check"><input type="checkbox" formControlName="restricted" />{{ 'staff.restrict.on' | t }}</label>
+          @if (restriction.controls.restricted.value) {
+            <rc-load-state [of]="people" />
+            @if (people.hasValue()) {
+              <fieldset class="rc-group">
+                <legend>{{ 'staff.restrict.who' | t }}</legend>
+                <div class="rc-fields">
+                  @for (x of people.value(); track x.id) {
+                    @let always = x.roles.includes('owner');
+                    <label class="rc-check"><input type="checkbox" [checked]="always || restriction.controls.userIds.value.includes(x.id)" [disabled]="always" (change)="toggle(restriction.controls.userIds, x.id, $any($event.target).checked)" />{{ x.fullName }}</label>
+                  }
+                </div>
+              </fieldset>
+            }
+          }
+          <div><button class="rc-btn" [disabled]="restrictionState.busy()" [attr.aria-busy]="restrictionState.busy()">{{ 'staff.restrict.save' | t }}</button></div>
+        </form>
+      </section>
+    }
+
+    @if (clinic.can('patient.merge') && !p.mergedInto) {
+      <section class="rc-card rc-stack" aria-labelledby="t-merge">
+        <h2 id="t-merge">{{ 'staff.merge.title' | t }}</h2>
+        <p class="rc-muted">{{ 'staff.merge.text' | t }}</p>
+        <div><button type="button" class="rc-btn" (click)="startMerge()">{{ 'staff.merge.start' | t }}</button></div>
+      </section>
+    }
+  </div>
+
+  <rc-dialog #mergeDialog [heading]="'staff.merge.title' | t" (closed)="choosing.set(false)">
+    <div class="rc-stack">
+      @if (mergeState.summary()) {<rc-alert>{{ mergeState.summary() }}</rc-alert>}
+      @if (target(); as x) {
+        @if (toItself()) {<rc-alert>{{ 'staff.merge.same' | t }}</rc-alert>}
+        @else {<p>{{ 'staff.merge.confirm' | t: { from: p.fullName + ' (' + p.mrn + ')', into: x.fullName + ' (' + x.mrn + ')' } }}</p>}
+        <div><button type="button" class="rc-btn" (click)="target.set(null)">{{ 'staff.merge.another' | t }}</button></div>
+      } @else if (choosing()) {
+        <p>{{ 'staff.merge.choose' | t }}</p>
+        <rc-patient-finder [pick]="true" (picked)="target.set($event)" />
+      }
+    </div>
+    <button rcDialogActions type="button" class="rc-btn" (click)="mergeDialog.close()">{{ 'staff.cancel' | t }}</button>
+    @if (target() && !toItself()) {<button rcDialogActions type="button" class="rc-btn rc-btn-danger" [disabled]="mergeState.busy()" [attr.aria-busy]="mergeState.busy()" (click)="merge(p)">{{ 'staff.merge.do' | t }}</button>}
+  </rc-dialog>
+}

@@ -1,28 +1,6 @@
-import { randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
-import { workspaceRoot } from '@nx/devkit';
 import { expect, type Page, test } from '@playwright/test';
-import { addTestClinic } from '../../../tools/db/test-data.mjs';
-import { linkMailedTo, openFromMenu, PASSWORD, sound } from './helpers';
+import { heading, linkMailedTo, newClinic, openFromMenu, PASSWORD, saved, sound } from './helpers';
 
-const env = join(workspaceRoot, '.env');
-if (existsSync(env)) process.loadEnvFile(env);
-
-const newClinic = async (page: Page) => {
-  const run = randomUUID().slice(0, 8);
-  const token = await addTestClinic(process.env['DATABASE_MIGRATION_URL'] as string, { run });
-  await page.goto(`/set-password#${token}`);
-  await page.getByLabel('New password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Save and sign in' }).click();
-  await expect(page.getByRole('heading', { name: `Set up Test ${run}` })).toBeVisible();
-  return run;
-};
-const heading = (page: Page, name: string) => expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
-const saved = async (page: Page) => {
-  await expect(page.getByText('Saved', { exact: true }).last()).toBeVisible();
-  await page.getByRole('button', { name: 'Dismiss' }).last().click();
-};
 const step = (page: Page, name: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name }) });
 
 // The exit of Phase 2: from invitation to a working clinic, following only what the screen says.
