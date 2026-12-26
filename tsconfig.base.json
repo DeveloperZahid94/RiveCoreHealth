@@ -1,0 +1,26 @@
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "rootDir": ".",
+    "sourceMap": true,
+    "declaration": false,
+    "moduleResolution": "bundler",
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "importHelpers": true,
+    "target": "es2022",
+    "module": "esnext",
+    "lib": ["es2023", "dom"],
+    "skipLibCheck": true,
+    "skipDefaultLibCheck": true,
+    "paths": {
+      "@rivecore/contracts": ["./libs/shared/contracts/src/index.ts"],
+      "@rivecore/domain": ["./libs/shared/domain/src/index.ts"],
+      "@rivecore/ui": ["./libs/web/ui/src/index.ts"],
+      "@rivecore/web-core": ["./libs/web/core/src/index.ts"]
+    },
+    "resolveJsonModule": true,
+    "strict": true
+  },
+  "exclude": ["node_modules", "tmp"]
+}

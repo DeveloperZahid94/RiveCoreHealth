@@ -1,0 +1,85 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  security:
+    name: Secrets and dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: npm audit --omit=dev --audit-level=high
+
+  check:
+    name: Lint, test, typecheck, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      # The npm named in package.json: it blocks dependency install scripts unless allowed.
+      - run: npm install -g npm@12.0.2
+      - run: npm ci
+      - run: npm run check
+
+  database:
+    name: Database and API tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env: { POSTGRES_DB: rivecore, POSTGRES_USER: postgres, POSTGRES_PASSWORD: ci-superuser }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d rivecore"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      # Throwaway credentials for the CI database only.
+      DATABASE_MIGRATION_URL: postgresql://rivecore_owner:ci-owner@localhost:5432/rivecore
+      DATABASE_URL: postgresql://rivecore_app:ci-app@localhost:5432/rivecore
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm install -g npm@12.0.2
+      - run: npm ci
+      - name: Create the database roles
+        env: { PGPASSWORD: ci-superuser }
+        run: >
+          psql -h localhost -U postgres -d rivecore -v ON_ERROR_STOP=1
+          -v owner_password=ci-owner -v app_password=ci-app -f db/bootstrap/00_roles.sql
+      - run: npm run db:migrate
+      - run: npm run db:test
+      - run: npm run test:api
+
+  browsers:
+    name: Browser tests (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, mobile-chrome, webkit]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm install -g npm@12.0.2
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.project == 'webkit' && 'webkit' || 'chromium' }}
+      - run: npx nx e2e web-e2e -- --project=${{ matrix.project }}

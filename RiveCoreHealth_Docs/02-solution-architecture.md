@@ -1,0 +1,237 @@
+# 2. Solution Architecture
+
+## 2.1 Key decisions
+
+Each decision has its reason, so it can be challenged on purpose instead of drifting. Most follow the pattern already proven in DineCore.
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | **Modular monolith**: one API, one database | One team, one deployment. Module boundaries are kept in code and in database schemas |
+| 2 | **One Nx monorepo** with the API, one web app and shared libraries | One Zod schema validates the API, types the forms and documents the endpoint |
+| 3 | **One Angular app (`web`) with three lazy-loaded route areas**: staff (`/`), patient portal (`/c/:slug`), Super Admin (`/platform`) | One build, one deployment, one design system. Each area is a separate lazy bundle, so a patient's phone never downloads staff or console code. The three security realms are still enforced by the API and the database, not by the app split |
+| 4 | **SQL-first database. All data access through stored functions.** No ORM; the API uses `pg` | Business rules sit next to the data. The API's database role can only execute functions, so an injection bug cannot read tables |
+| 5 | **Tenant isolation in three layers**: verified token context, checks inside each function, PostgreSQL row-level security with composite `(tenant_id, id)` foreign keys | A bug in one layer does not leak data |
+| 6 | **A tenant is one clinic business with one or more branches.** A staff user belongs to exactly one tenant | Clinics do open second branches and share patients across them. One tenant per staff user removes a class of authorisation bugs |
+| 7 | **Patients are tenant-wide, operations are branch-scoped** | A patient who visits another branch has one record. Appointments, stock and invoices belong to a branch |
+| 8 | **Fixed roles mapped to permission codes**; a user can hold several roles | Owner-dentists are common. Permission-based checks make custom roles a later addition, not a rewrite |
+| 9 | **Clinic categories are data packs** plus optional registered chart tools | A new category needs seed data, not a release |
+| 10 | **Modules are feature codes**, checked in the database and reflected in the UI | A plan change takes effect at once and cannot be bypassed from the browser |
+| 11 | **PostgreSQL only at v1**: pg-boss for jobs, a transactional outbox for events. Redis only when there is more than one API instance | Fewer parts to run, secure and back up. This replaces Redis and BullMQ from the earlier baseline |
+| 12 | **Idempotency by unique `(tenant_id, idempotency_key)`** on bookings, invoices, payments, dispensing and stock movements | The database guarantees no duplicates when a request is retried |
+| 13 | **Double booking is prevented by an exclusion constraint**, not by application checks | Two requests can race; a constraint cannot |
+| 14 | **Stock is an append-only ledger** with a balance table updated in the same transaction | Full traceability by batch, and negative stock is impossible |
+| 15 | **Signed clinical records and issued financial documents are immutable** | Corrections are addenda, credit notes and reversals |
+| 16 | Money is `NUMERIC(12,2)` in the database, decimal strings on the wire, integer minor units in TypeScript | No floating-point errors. The server is authoritative for every price |
+| 17 | Each branch has an IANA time zone. Timestamps are stored in UTC; reports use the branch's local day | "Today's collection" means the clinic's day |
+| 18 | **Patient files are private**: stored outside the web root, served only after an access check | Clinical documents must never have a public URL |
+| 19 | **Platform admins cannot read patient data by default** | Support access is a time-limited, audited grant |
+
+## 2.2 Technology stack
+
+| Layer | Technology |
+|---|---|
+| Monorepo | Nx |
+| Web app | Angular (standalone components, signals, lazy routes), SCSS design tokens |
+| API | Node.js (current LTS), Express 5, TypeScript strict |
+| Contracts | Zod schemas in a shared library |
+| Database | PostgreSQL 18 (`pg_trgm`, `btree_gist`) |
+| Database driver | `pg` |
+| Background jobs | pg-boss |
+| Realtime | Socket.IO, fed by the outbox |
+| Authentication | Argon2id passwords; EdDSA JWT access tokens (`jose`); opaque rotating refresh tokens; TOTP |
+| File storage | `Storage` interface: local disk in development, S3-compatible bucket in production |
+| Email | Provider adapter over SMTP; Mailpit in development. No SMS in v1 |
+| Tests | Vitest (unit, API), SQL tests run as the API role, Playwright (end to end) |
+| Load tests | k6 |
+| Containers | Docker, nginx in front |
+| CI | GitHub Actions: lint, typecheck, unit, SQL tests, API tests, end-to-end, secret scan, dependency audit |
+
+The versions match DineCore so tooling and knowledge carry over.
+
+## 2.3 Logical architecture
+
+```text
+                 web  (one Angular app)
+   /  staff area     /c/:slug  patient portal     /platform  Super Admin
+   (clinic staff)    (patients, public)           (RiveCoreHealth team)
+      |                  |                    |
+      +--------- HTTPS, nginx, rate limits ---+
+                         |
+                 Express API  /api/v1
+        /staff/*      /portal/*      /platform/*      /auth/*
+                         |
+     authenticate -> tenant context -> validate (Zod) -> handler
+                         |
+            Database.tenant() / .portal() / .platform() / .system()
+                         |
+                    PostgreSQL
+     app.*      portal.*      plat.*      sys.*        <- functions (the only API surface)
+     core  clinic  patient  sched  emr  inv  bill      <- tables (no direct access)
+                         |
+        outbox -> Socket.IO          pg-boss -> workers
+                                     (reminders, notifications, alerts, housekeeping)
+```
+
+## 2.4 Repository layout
+
+```text
+apps/
+  api/                 Express API and workers
+  web/                 the one Angular app
+    src/app/staff/     clinic staff area        (route /)
+    src/app/portal/    public clinic page and patient portal (route /c/:slug)
+    src/app/platform/  Super Admin console      (route /platform)
+  web-e2e/             Playwright suites
+libs/
+  shared/contracts/    Zod request and response schemas, permission codes, error codes
+  shared/domain/       pure logic: money, dates, dosage text, tooth numbering
+  web/core/            auth store, HTTP interceptor, errors, idempotency, realtime
+  web/ui/              design tokens, components, icons
+db/
+  bootstrap/           roles (run once as superuser)
+  migrations/          V###__name.sql   tables, indexes, RLS, grants
+  functions/           R__##_module.sql stored functions
+  seed/                R__*.sql         roles, permissions, plans, category packs
+  tests/               T###__name.sql   security and rule tests
+  run_all.sql
+RiveCoreHealth_Docs/   this documentation set
+deploy/  tools/
+```
+
+## 2.5 API modules
+
+Each module owns its routes, contracts, database functions and tests.
+
+| Module | Owns |
+|---|---|
+| `platform` | Tenants, plans, subscriptions, features, categories, support access, announcements |
+| `auth` | Staff, patient and platform sign-in, sessions, password reset, TOTP, OTP |
+| `clinic` | Profile, branches, rooms, services, staff, practitioners, schedules, settings |
+| `patients` | Registration, search, profile, history, documents, consents, merge |
+| `scheduling` | Availability, appointments, queue, reminders |
+| `emr` | Visits, vitals, notes, diagnoses, procedures, templates, prescriptions |
+| `dental` | Tooth chart, treatment plans |
+| `inventory` | Items, batches, suppliers, purchasing, receipts, transfers, adjustments |
+| `pharmacy` | Dispensing, counter sales, returns |
+| `billing` | Invoices, payments, credit notes, refunds |
+| `portal` | Public clinic page, booking, patient self-service |
+| `reports` | Dashboards, reports, exports |
+| `notifications` | Templates, delivery, in-app notices |
+| `media` | Upload, scan, storage, authorised download |
+| `audit` | Audit and access log queries |
+
+A module calls another module's database functions only through that module's service, never its tables.
+
+## 2.6 Security realms
+
+| Realm | Route area | Token audience | Function schema | Context set in the transaction |
+|---|---|---|---|---|
+| Staff | `/` | `staff` | `app.*` | `app.tenant_id`, `app.user_id` |
+| Patient | `/c/:slug` | `patient` | `portal.*` | `app.tenant_id`, `app.patient_account_id` |
+| Platform | `/platform` | `platform` | `plat.*` | `app.platform_admin_id` |
+| Before sign-in | All | none | `sys.*` | none |
+
+### One app, three route areas
+
+| Route | Area | Guard | Bundle |
+|---|---|---|---|
+| `/login`, `/` and everything else | Staff | Staff session; then permission and module per page | `staff` |
+| `/c/:slug/**` | Public clinic page and patient portal | None for public pages; patient session for "my" pages | `portal` |
+| `/platform/**` | Super Admin console | Platform session with TOTP | `platform` |
+
+Because the areas share one app, these safeguards replace the separation that separate apps would give:
+
+- Each area is loaded with `loadChildren`, so its code is a separate bundle. A lint rule (`no-restricted-imports` in `apps/web/eslint.config.mjs`) forbids one area importing from another.
+- Each area has its own auth store, its own refresh cookie (scoped to its own `/api/v1/auth/...` path) and its own in-memory access token. Signing in to one area never signs in to another.
+- The app shell loaded first contains no staff or console code: only the router, tokens and the area loader.
+- nginx can restrict `/platform` and `/api/v1/platform` to an IP allow-list without touching the rest.
+- The PWA manifest and service worker are scoped to `/c/`, so only the portal is installable and cached.
+- Route guards are for usability. The API and database decide access.
+
+A token from one realm is refused by the routes of another. A route security test calls every route with no token, a forged token and a wrong-realm token; all must answer 401 without reaching the database.
+
+## 2.7 Request flow and tenant context
+
+1. nginx terminates TLS and applies rate limits.
+2. `authenticate` verifies the access token and checks that its session is still open.
+3. `tenantContext(req)` reads tenant and user **only from the verified token**.
+4. Zod validates the body and strips unknown keys.
+5. The handler calls `Database.tenant(ctx, fn => …)`, which begins a transaction, runs `set_config('app.tenant_id', …, true)` and `set_config('app.user_id', …, true)`, and calls the stored function.
+6. The function checks tenant status, the module's feature code, the permission and the branch, then does the work, writes the audit row and adds outbox events.
+7. Commit. The outbox worker publishes events to Socket.IO rooms and job queues.
+
+A tenant, branch or patient ID in a URL or body is only ever a *request*. It is never proof of access.
+
+## 2.8 Authentication and sessions
+
+| Topic | Rule |
+|---|---|
+| Staff sign-in | Email and password. Email is unique across the platform, so no clinic selector is needed |
+| Passwords | Argon2id; lockout after 5 failures for 15 minutes; same response and timing for unknown emails |
+| Access token | EdDSA JWT, 15 minutes, held in memory only |
+| Refresh token | Opaque, stored as SHA-256 hash, httpOnly `SameSite=Strict` cookie scoped to the realm's auth path, rotated on every use, reuse revokes the session family |
+| Session check | The session ID rides in the token and is checked on every request (short cache), so sign-out and suspension take effect at once |
+| Two-step sign-in | TOTP is mandatory for platform admins, optional for clinic staff, and can be required by an owner for chosen roles |
+| Idle limit | Clinic-set idle timeout with a "still there?" prompt; shared front-desk computers need this |
+| Patient sign-in | Email address and one-time code, see [05](05-patient-portal.md) |
+| Invitations | Staff join by a single-use, expiring email link and set their own password |
+
+## 2.9 Modules and plan limits
+
+- `core.assert_feature('pharmacy')` is the first line of every function in a switchable module.
+- The staff app receives the tenant's enabled modules at sign-in and hides navigation for the rest. Hiding is for usability; the database check is the control.
+- Limits (branches, staff, storage) are checked in the function that would exceed them and return a `plan_limit` error the UI explains.
+- Turning a module off hides it and blocks writes. Existing data is kept and stays readable in reports.
+
+## 2.10 Realtime
+
+The outbox publishes events to Socket.IO rooms named by tenant and branch. Used for the queue board, calendar changes, the dispensing queue, low-stock notices and session sign-out. Events carry IDs and status only, never clinical content; the client refetches through the API, which applies the access checks.
+
+## 2.11 Background jobs
+
+| Job | Trigger |
+|---|---|
+| Appointment reminders | Scheduled by booking time and clinic settings |
+| Notification delivery with retry | Outbox |
+| Release expired booking holds | Every minute |
+| Low-stock and expiry digest | Daily, branch local morning |
+| Subscription state (trial end, past due, suspend) | Daily |
+| Report exports | On request |
+| Unused media clean-up | Daily, report-only by default |
+| Mark no-shows | End of branch day, if the clinic enables it |
+
+Jobs are idempotent and carry only IDs. No patient data goes into job names, payload logs or error messages.
+
+## 2.12 Files and documents
+
+| Class | Examples | Storage | Access |
+|---|---|---|---|
+| Public | Clinic logo, practitioner photo for the booking page | Public path, content-hashed names | Anyone |
+| Private clinical | Patient documents, X-rays, signed consents, prescription PDFs | Private bucket, key includes tenant ID | Streamed by the API after `app.media_access` passes; short-lived signed links only for large images |
+
+Uploads are checked by magic bytes against an allow-list (PDF, JPEG, PNG, WebP, DICOM later), size-limited, images re-encoded, and counted against the plan's storage limit. Every clinical download is written to the access log.
+
+## 2.13 Printing
+
+Prescriptions, invoices, receipts, dispensing labels and visit summaries are HTML print layouts with print CSS, in A4/A5 and 80 mm receipt widths. PDFs for sharing are produced on the server from the same templates, so a printed and a shared document are identical.
+
+## 2.14 Environments and deployment
+
+| Environment | Purpose |
+|---|---|
+| Local | Docker Compose: PostgreSQL, Mailpit. Seeded demo clinics (one dental, one general) |
+| CI | Fresh database per run; all test suites |
+| Staging | Production-like, synthetic data only. Never real patient data |
+| Production | One region. nginx, API containers, managed PostgreSQL or a hardened self-hosted instance, private object storage, encrypted off-site backups |
+
+Migrations run from the pipeline through one runner: one run at a time, each file in its own transaction, never as a superuser.
+
+## 2.15 Scaling path
+
+| Signal | Step |
+|---|---|
+| More than one API instance | Add Redis for the Socket.IO adapter and rate-limit store |
+| Heavy reports slow the clinic | Read replica for `reports` |
+| Very large tenants | Partition appointments, stock ledger and audit log by month |
+| Many file downloads | CDN for public assets; private files stay behind the API |
+| A module needs independent scaling | Extract it; module boundaries and function contracts already exist |

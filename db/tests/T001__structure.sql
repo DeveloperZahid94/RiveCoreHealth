@@ -1,0 +1,95 @@
+-- =============================================================================
+-- Structural rules, checked against the catalogue so that no future table or
+-- function can forget them: T-2, T-3, T-4, D-4, D-6. Changes nothing.
+-- =============================================================================
+BEGIN;
+DO $$
+DECLARE
+    v text;
+    table_schemas text[] := ARRAY['core','clinic','patient','sched','emr','inv','bill'];
+    api_schemas   text[] := ARRAY['app','portal','plat','sys'];
+BEGIN
+    -- T-2: every table with tenant_id (and tenants itself) has enabled + forced RLS and both policies.
+    SELECT string_agg(c.oid::regclass::text, ', ') INTO v
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relkind IN ('r','p') AND n.nspname = ANY (table_schemas)
+      AND (c.oid = 'core.tenants'::regclass OR EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped))
+      AND NOT (c.relrowsecurity AND c.relforcerowsecurity
+               AND (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid AND p.polname IN ('tenant_isolation','owner_access')) = 2
+               AND (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid) = 2);
+    IF v IS NOT NULL THEN RAISE EXCEPTION 'FAIL T-2: tables without tenant isolation: %', v; END IF;
+
+    -- T-2: tenant_id is NOT NULL and leads an index; tables with an id have UNIQUE (tenant_id, id).
+    SELECT string_agg(c.oid::regclass::text, ', ') INTO v
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    JOIN pg_attribute t ON t.attrelid = c.oid AND t.attname = 'tenant_id' AND NOT t.attisdropped
+    LEFT JOIN pg_attribute i ON i.attrelid = c.oid AND i.attname = 'id' AND NOT i.attisdropped
+    WHERE c.relkind IN ('r','p') AND n.nspname = ANY (table_schemas)
+      AND (NOT t.attnotnull
+           OR NOT EXISTS (SELECT 1 FROM pg_index x WHERE x.indrelid = c.oid AND x.indkey[0] = t.attnum AND x.indpred IS NULL)
+           OR (i.attnum IS NOT NULL AND NOT EXISTS (
+                SELECT 1 FROM pg_index x WHERE x.indrelid = c.oid AND x.indisunique AND x.indpred IS NULL
+                   AND x.indkey::text = t.attnum || ' ' || i.attnum)));
+    IF v IS NOT NULL THEN RAISE EXCEPTION 'FAIL T-2: tenant_id nullable, not indexed, or no UNIQUE (tenant_id, id): %', v; END IF;
+
+    -- T-3: a foreign key from one tenant table to another includes tenant_id.
+    SELECT string_agg(k.conname, ', ') INTO v
+    FROM pg_constraint k
+    JOIN pg_attribute a ON a.attrelid = k.conrelid  AND a.attname = 'tenant_id' AND NOT a.attisdropped
+    JOIN pg_attribute b ON b.attrelid = k.confrelid AND b.attname = 'tenant_id' AND NOT b.attisdropped
+    WHERE k.contype = 'f' AND NOT a.attnum = ANY (k.conkey);
+    IF v IS NOT NULL THEN RAISE EXCEPTION 'FAIL T-3: foreign keys that ignore the tenant: %', v; END IF;
+
+    -- T-4: the API role has no right on any table, sequence or non-API schema.
+    SELECT string_agg(c.oid::regclass::text, ', ') INTO v
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relkind IN ('r','p','v','m') AND n.nspname = ANY (table_schemas || api_schemas || ARRAY['meta','public'])
+      AND (has_table_privilege('rivecore_app', c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+           OR has_any_column_privilege('rivecore_app', c.oid, 'SELECT,INSERT,UPDATE,REFERENCES'));
+    IF v IS NOT NULL THEN RAISE EXCEPTION 'FAIL T-4: the API role can reach tables: %', v; END IF;
+
+    SELECT string_agg(n.nspname, ', ') INTO v FROM pg_namespace n
+    WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
+      AND (has_schema_privilege('rivecore_app', n.oid, 'CREATE')
+           OR (has_schema_privilege('rivecore_app', n.oid, 'USAGE') AND NOT n.nspname = ANY (api_schemas)));
+    IF v IS NOT NULL THEN RAISE EXCEPTION 'FAIL T-4: the API role can use or create in schemas: %', v; END IF;
+
+    SELECT string_agg(p.oid::regprocedure::text, ', ') INTO v
+    FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = ANY (table_schemas || 'meta'::text) AND has_function_privilege('rivecore_app', p.oid, 'EXECUTE');
+    IF v IS NOT NULL THEN RAISE EXCEPTION 'FAIL T-4: the API role can execute internal functions: %', v; END IF;
+
+    SELECT string_agg(rolname, ', ') INTO v FROM pg_roles
+    WHERE rolname IN ('rivecore_owner','rivecore_exec','rivecore_app') AND (rolsuper OR rolbypassrls OR rolcreaterole);
+    IF v IS NOT NULL THEN RAISE EXCEPTION 'FAIL T-4: over-powerful roles: %', v; END IF;
+    IF pg_has_role('rivecore_app', 'rivecore_exec', 'MEMBER') OR pg_has_role('rivecore_app', 'rivecore_owner', 'MEMBER')
+       OR pg_has_role('rivecore_exec', 'rivecore_owner', 'MEMBER') THEN
+        RAISE EXCEPTION 'FAIL T-4: a runtime role is a member of a stronger role';
+    END IF;
+
+    -- D-4: API functions are SECURITY DEFINER with the right owner.
+    SELECT string_agg(p.oid::regprocedure::text, ', ') INTO v
+    FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = ANY (api_schemas)
+      AND NOT (p.prosecdef AND p.proowner::regrole::text =
+               CASE WHEN n.nspname IN ('app','portal') THEN 'rivecore_exec' ELSE 'rivecore_owner' END);
+    IF v IS NOT NULL THEN RAISE EXCEPTION 'FAIL D-4: wrong owner or not SECURITY DEFINER: %', v; END IF;
+
+    -- D-3: every function of ours pins its search_path.
+    SELECT string_agg(p.oid::regprocedure::text, ', ') INTO v
+    FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = ANY (table_schemas || api_schemas)
+      AND NOT coalesce(p.proconfig @> ARRAY['search_path=pg_catalog, pg_temp'], false);
+    IF v IS NOT NULL THEN RAISE EXCEPTION 'FAIL D-3: search_path not pinned: %', v; END IF;
+
+    -- D-6: the application deletes nothing except staff links.
+    SELECT string_agg(c.oid::regclass::text, ', ') INTO v
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relkind IN ('r','p') AND n.nspname = ANY (table_schemas)
+      AND c.oid NOT IN ('core.user_roles'::regclass, 'core.user_branches'::regclass)
+      AND has_table_privilege('rivecore_exec', c.oid, 'DELETE,TRUNCATE');
+    IF v IS NOT NULL THEN RAISE EXCEPTION 'FAIL D-6: functions could delete from: %', v; END IF;
+
+    RAISE NOTICE 'ALL CHECKS PASSED';
+END $$;
+ROLLBACK;

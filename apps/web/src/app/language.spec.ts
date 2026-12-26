@@ -1,0 +1,13 @@
+import { globSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+/** Every key used in a template or route exists in a language file, and no key is left over. */
+it('has a text for every key', () => {
+  const root = resolve(import.meta.dirname, '../../../..');
+  const read = (pattern: string) => globSync(pattern, { cwd: root }).map((f) => readFileSync(resolve(root, f), 'utf8'));
+  const known = read('apps/web/src/app/**/en.json').flatMap((s) => Object.keys(JSON.parse(s)));
+  const code = [...read('apps/web/src/app/**/*.{ts,html}'), ...read('libs/web/*/src/lib/**/*.ts')].join('\n');
+  const used = new Set([...code.matchAll(/'((?:app|status|error|staff|portal|platform)\.[\w.]+)'/g)].map((m) => m[1]));
+  expect([...used].filter((k) => !known.includes(k))).toEqual([]);
+  expect(known.filter((k) => !used.has(k))).toEqual([]);
+});

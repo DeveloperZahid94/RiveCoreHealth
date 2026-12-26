@@ -1,0 +1,16 @@
+{
+  "app.name": "RiveCoreHealth",
+  "app.skip": "Skip to content",
+  "app.menu": "Menu",
+  "app.closeMenu": "Close menu",
+  "app.mainNav": "Main navigation",
+  "app.dismiss": "Dismiss",
+  "app.notifications": "Notifications",
+  "app.notFound.title": "Page not found",
+  "app.notFound.text": "The address may be wrong, or the page may have moved.",
+  "status.offline": "Connection lost. You can keep reading; saving is paused until it returns.",
+  "status.update": "A new version is ready. It loads when you open the next page.",
+  "status.reload": "Reload now",
+  "error.offline": "Connection lost. Check the network and try again.",
+  "error.unexpected": "Something went wrong. Please try again."
+}

@@ -1,0 +1,83 @@
+<main id="main">
+  <h1>Component gallery</h1>
+
+  <section aria-labelledby="g-theme">
+    <h2 id="g-theme">Theme</h2>
+    <div class="row">
+      @for (t of themes; track t) {
+        <button type="button" class="rc-btn" [attr.aria-pressed]="theme() === t" (click)="theme.set(t)">{{ t }}</button>
+      }
+      <button type="button" class="rc-btn" [attr.aria-pressed]="dark()" (click)="dark.set(!dark())">Dark mode</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="g-buttons">
+    <h2 id="g-buttons">Buttons</h2>
+    <div class="row">
+      <button type="button" class="rc-btn rc-btn-primary">Book appointment</button>
+      <button type="button" class="rc-btn">Reschedule</button>
+      <button type="button" class="rc-btn rc-btn-danger">Cancel appointment</button>
+      <button type="button" class="rc-btn rc-btn-quiet">Skip</button>
+      <button type="button" class="rc-btn rc-btn-icon" aria-label="Search"><rc-icon name="search" /></button>
+      <button type="button" class="rc-btn rc-btn-primary" aria-busy="true" disabled>Saving</button>
+      <button type="button" class="rc-btn" disabled>Not available</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="g-fields">
+    <h2 id="g-fields">Fields</h2>
+    <div class="fields">
+      <rc-field label="Full name" [required]="true"><input rcInput autocomplete="off" /></rc-field>
+      <rc-field label="Phone" hint="With country code"><input rcInput type="tel" value="+1 555 0100" /></rc-field>
+      <rc-field label="Date of birth" error="This date is in the future"><input rcInput type="date" value="2090-01-01" /></rc-field>
+      <rc-field label="Branch"><select rcInput><option>Main</option><option>West</option></select></rc-field>
+      <rc-field label="Patient number" hint="Given automatically"><input rcInput value="P-000123" disabled /></rc-field>
+      <rc-field label="Complaint"><textarea rcInput rows="3"></textarea></rc-field>
+    </div>
+  </section>
+
+  <section aria-labelledby="g-status">
+    <h2 id="g-status">Status</h2>
+    <div class="row">
+      <span class="rc-badge">Booked</span>
+      <span class="rc-badge rc-badge-info"><rc-icon name="info" />Arrived</span>
+      <span class="rc-badge rc-badge-success"><rc-icon name="check" />Paid</span>
+      <span class="rc-badge rc-badge-warning"><rc-icon name="alert" />Expires in 20 days</span>
+      <span class="rc-badge rc-badge-danger"><rc-icon name="close" />Cancelled</span>
+      <span class="rc-badge rc-badge-clinical"><rc-icon name="alert" />Allergy: penicillin</span>
+    </div>
+  </section>
+
+  <section aria-labelledby="g-table">
+    <h2 id="g-table">Table</h2>
+    <div class="rc-table-wrap" tabindex="0" role="region" aria-label="Sample stock table">
+      <table class="rc-table">
+        <thead><tr><th scope="col">Item</th><th scope="col">Batch</th><th scope="col">Expiry</th><th scope="col" class="rc-num">In stock</th><th scope="col" class="rc-num">Price</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Amoxicillin 500 mg</th><td>AX-104</td><td>14 Jan 2028</td><td class="rc-num">240</td><td class="rc-num">$0.35</td></tr>
+          <tr><th scope="row">Lidocaine 2%</th><td>LD-9</td><td>2 Mar 2027</td><td class="rc-num">12</td><td class="rc-num">$4.10</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="g-feedback">
+    <h2 id="g-feedback">Feedback</h2>
+    <div class="row">
+      <button type="button" class="rc-btn" (click)="toasts.success('Appointment booked')">Success message</button>
+      <button type="button" class="rc-btn" (click)="toasts.error('That time was just booked. Pick another slot.')">Error message</button>
+      <button type="button" class="rc-btn" (click)="dialog.open()">Open dialog</button>
+      @if (lastResult()) {<span>Dialog result: {{ lastResult() }}</span>}
+    </div>
+    <div aria-busy="true"><span class="rc-skeleton" style="inline-size: 40%"></span></div>
+    <rc-empty-state icon="calendar" heading="No appointments today" text="Booked appointments and walk-ins appear here.">
+      <button type="button" class="rc-btn">Add walk-in</button>
+    </rc-empty-state>
+  </section>
+</main>
+
+<rc-dialog #dialog heading="Sign this visit?" (closed)="lastResult.set($event || 'dismissed')">
+  <p>The visit will be locked. Later changes are added as dated addenda.</p>
+  <button rcDialogActions type="button" class="rc-btn" (click)="dialog.close('kept')">Keep editing</button>
+  <button rcDialogActions type="button" class="rc-btn rc-btn-primary" (click)="dialog.close('signed')">Sign visit</button>
+</rc-dialog>

@@ -1,0 +1,25 @@
+# RiveCoreHealth: working notes
+
+Multi-tenant clinic management. `RiveCoreHealth_Docs/` is the reference: read `08-engineering-rules.md` (rules with IDs), `02` (architecture) and the current phase in `09-delivery-plan.md` before changing structure. Cite rule IDs in reviews and commits.
+
+## Non-negotiables
+
+- **All data access goes through stored functions.** New tables: a new `db/migrations/V###__*.sql` (never edit an applied one), followed by `CALL core.isolate_table('schema.table')`. Functions: `db/functions/R__*.sql`. Add every file to `db/run_all.sql`.
+- Function order: tenant status, feature, permission, branch, version check, audit, event. `SET search_path = pg_catalog, pg_temp`. `app` and `portal` files start with `SET LOCAL ROLE rivecore_exec`.
+- Tenant, user and patient-account context come **only** from the verified token (`tenantContext(req)`). An ID in a request is never proof of access.
+- Every `app` and `portal` function needs a cross-tenant case in `db/tests/`. `db:test` fails if one is never called.
+- Another tenant's rows answer "not found". Errors are `RC4xx` SQLSTATEs with the machine code in `HINT`.
+- Money: decimal strings on the wire, `toMinor()` / `fromMinor()` in TypeScript, never floats.
+- No patient data in URLs, logs, job payloads, events or error messages. Synthetic data only.
+- One Angular app: `apps/web/src/app/{staff,portal,platform}` are separate lazy bundles and never import each other. Shared code goes in `libs/`.
+- Do not import Zod schemas in code the web app loads first (`libs/web/core`, `libs/web/ui`, `app.*`): it triples the first load.
+- UI: design tokens only (`libs/web/ui/src/styles/_tokens.scss`), text only from `en.json` files, WCAG 2.2 AA, 44 px targets. New shared component: add it to `/gallery`.
+- Never `if (category === 'dental')`. Use feature codes and category packs.
+
+## Commands
+
+- `npm run check`: lint, unit tests, typecheck, build. Must stay green.
+- `npm run db:up`, `db:migrate`, `db:status`, `db:test`: PostgreSQL in Docker on **localhost:5434**.
+- `npm run test:api`: API tests against that database.
+- `npm run dev`: API on 3100, web on 4300. Email is caught at http://localhost:8027.
+- `npx nx e2e web-e2e -- --project=chromium` (also `mobile-chrome`, `webkit`).

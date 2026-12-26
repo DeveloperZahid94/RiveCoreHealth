@@ -1,0 +1,5 @@
+{
+  "name": "@rivecore/domain",
+  "private": true,
+  "sideEffects": false
+}

@@ -1,0 +1,78 @@
+import { randomUUID } from 'node:crypto';
+import compression from 'compression';
+import cors from 'cors';
+import express from 'express';
+import helmet from 'helmet';
+import type { Logger } from 'pino';
+import { pinoHttp } from 'pino-http';
+import { API_BASE, BUILD_HEADER, CLIENT_HEADER, IDEMPOTENCY_HEADER } from '@rivecore/contracts';
+import { authenticate } from './common/middleware/authenticate';
+import { errorHandler, notFoundHandler } from './common/middleware/error-handler';
+import { limiter } from './common/rate-limit';
+import type { TokenService } from './common/security/tokens';
+import type { Env } from './config/env';
+import type { Database } from './infrastructure/database/db';
+import { clinicRoutes } from './modules/clinic/clinic.routes';
+import { healthRoutes } from './modules/health/health.routes';
+
+export interface AppDeps {
+  env: Env;
+  db: Database;
+  tokens: TokenService;
+  logger: Logger;
+}
+
+export function createApp({ env, db, tokens, logger }: AppDeps) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', env.TRUST_PROXY);
+  app.set('query parser', 'simple');
+
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId: (_req, res) => {
+        const id = randomUUID();
+        res.setHeader('X-Request-Id', id);
+        return id;
+      },
+      // Method, path and status only: no headers (credentials) and no query (a patient search is patient data, P-1).
+      serializers: {
+        req: (req) => ({ id: req.id, method: req.method, path: String(req.url).split('?')[0] }),
+        res: (res) => ({ statusCode: res.statusCode }),
+        err: () => undefined,
+      },
+    }),
+  );
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: env.CORS_ORIGINS,
+      credentials: true,
+      allowedHeaders: ['Content-Type', 'Authorization', CLIENT_HEADER, IDEMPOTENCY_HEADER],
+      exposedHeaders: [BUILD_HEADER, 'X-Request-Id'],
+      maxAge: 600,
+    }),
+  );
+  app.use((_req, res, next) => {
+    res.setHeader(BUILD_HEADER, String(env.BUILD_NUMBER));
+    res.setHeader('Cache-Control', 'no-store'); // clinical data must not stay in any cache
+    next();
+  });
+  app.use(healthRoutes(db));
+  app.use(limiter({ windowMinutes: 1, limit: env.NODE_ENV === 'production' ? 600 : 6000 }));
+
+  const api = express.Router();
+  api.use(healthRoutes(db)); // also here, where the web app can reach it to see when the connection is back
+  // Sign-in is checked before the body is even read (rule A-7).
+  api.use('/staff', authenticate(tokens, 'staff'));
+  api.use('/platform', authenticate(tokens, 'platform'));
+  api.use('/portal', authenticate(tokens, 'patient'));
+  api.use(compression(), express.json({ limit: '100kb' }));
+  api.use('/staff', clinicRoutes(db));
+
+  app.use(API_BASE, api);
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+  return app;
+}

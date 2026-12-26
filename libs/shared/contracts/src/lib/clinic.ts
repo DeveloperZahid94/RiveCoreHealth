@@ -1,0 +1,50 @@
+import { z } from 'zod';
+import { FEATURES, PERMISSIONS, TENANT_STATUSES } from './codes';
+
+const optionalText = (max: number) =>
+  z.string().trim().max(max).nullish().transform((v) => v || null);
+
+/** app.tenant_get: the signed-in person's clinic, modules and permissions. */
+export const clinicSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  slug: z.string(),
+  status: z.enum(TENANT_STATUSES),
+  currency: z.string(),
+  locale: z.string(),
+  theme: z.string(),
+  features: z.array(z.enum(FEATURES)),
+  user: z.object({
+    id: z.uuid(),
+    fullName: z.string(),
+    email: z.string(),
+    permissions: z.array(z.enum(PERMISSIONS)),
+  }),
+});
+export type Clinic = z.infer<typeof clinicSchema>;
+
+/** app.branch_list */
+export const branchSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  timezone: z.string(),
+  phone: z.string().nullable(),
+  email: z.string().nullable(),
+  address: z.string().nullable(),
+  version: z.number().int(),
+});
+export type Branch = z.infer<typeof branchSchema>;
+
+/** app.branch_save */
+export const branchInputSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  timezone: z.string().min(1).max(64),
+  phone: optionalText(40),
+  email: z.union([z.literal('').transform(() => null), z.email().max(254)]).nullish().transform((v) => v ?? null),
+  address: optionalText(500),
+});
+export type BranchInput = z.infer<typeof branchInputSchema>;
+export const branchUpdateSchema = branchInputSchema.extend({ version: z.number().int().positive() });
+
+export const savedSchema = z.object({ id: z.uuid(), version: z.number().int() });
+export type Saved = z.infer<typeof savedSchema>;

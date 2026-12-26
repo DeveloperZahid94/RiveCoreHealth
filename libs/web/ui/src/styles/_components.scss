@@ -1,0 +1,181 @@
+// Patterns that are plain HTML plus a class. Behaviour lives in the Angular components.
+
+.rc-page-title {
+  font-size: var(--rc-text-xl);
+  margin-block-end: var(--rc-space-6);
+}
+.rc-portal {
+  font-size: var(--rc-text-md);
+  max-inline-size: var(--rc-portal-width);
+  margin-inline: auto;
+  padding: var(--rc-space-6) var(--rc-space-4);
+}
+.rc-card {
+  background: var(--rc-surface-raised);
+  border: 1px solid var(--rc-border);
+  border-radius: var(--rc-radius-card);
+  padding: var(--rc-space-6);
+}
+
+// Buttons. One .rc-btn-primary per screen.
+.rc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--rc-space-2);
+  min-block-size: var(--rc-target);
+  padding-inline: var(--rc-space-4);
+  border: 1px solid var(--rc-border-strong);
+  border-radius: var(--rc-radius);
+  background: var(--rc-surface-raised);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--rc-duration) var(--rc-ease);
+
+  &:hover {
+    background: var(--rc-surface-sunken);
+  }
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  &[aria-pressed='true'] {
+    background: var(--rc-brand-soft);
+    border-color: var(--rc-brand);
+    color: var(--rc-brand-strong);
+    box-shadow: inset 0 0 0 1px var(--rc-brand); // not by colour alone (U-5)
+  }
+  // Busy: keep the label, show progress, and set aria-busy="true" plus disabled.
+  &[aria-busy='true']::before {
+    content: '';
+    inline-size: 1em;
+    block-size: 1em;
+    border: 2px solid currentcolor;
+    border-inline-end-color: transparent;
+    border-radius: 50%;
+    animation: rc-spin 0.8s linear infinite;
+  }
+}
+.rc-btn-primary {
+  background: var(--rc-brand);
+  border-color: var(--rc-brand);
+  color: var(--rc-text-on-brand);
+  &:hover {
+    background: var(--rc-brand-strong);
+  }
+}
+.rc-btn-danger {
+  color: var(--rc-danger);
+  border-color: var(--rc-danger);
+  &:hover {
+    background: var(--rc-danger-soft);
+  }
+}
+.rc-btn-quiet {
+  background: none;
+  border-color: transparent;
+}
+.rc-btn-icon {
+  inline-size: var(--rc-target);
+  padding: 0;
+}
+@keyframes rc-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+.rc-input {
+  inline-size: 100%;
+  min-block-size: var(--rc-target);
+  padding: var(--rc-space-2) var(--rc-space-3);
+  background: var(--rc-surface-raised);
+  border: 1px solid var(--rc-border-strong);
+  border-radius: var(--rc-radius);
+  &[aria-invalid='true'] {
+    border-color: var(--rc-danger);
+    box-shadow: inset 0 0 0 1px var(--rc-danger);
+  }
+  &:disabled {
+    background: var(--rc-surface-sunken);
+  }
+}
+
+// Tables. Wrap in .rc-table-wrap with tabindex="0" and a label, so wide tables scroll by keyboard.
+.rc-table-wrap {
+  overflow-x: auto;
+  background: var(--rc-surface-raised);
+  border: 1px solid var(--rc-border);
+  border-radius: var(--rc-radius-card);
+}
+.rc-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  th,
+  td {
+    block-size: var(--rc-target);
+    padding: var(--rc-space-2) var(--rc-space-4);
+    text-align: start;
+    border-block-end: 1px solid var(--rc-border);
+  }
+  thead th {
+    position: sticky;
+    inset-block-start: 0;
+    background: var(--rc-surface-raised);
+    color: var(--rc-text-muted);
+    font-size: var(--rc-text-xs);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  tbody tr:last-child > * {
+    border-block-end: 0;
+  }
+  tbody tr:hover {
+    background: var(--rc-surface);
+  }
+  .rc-num {
+    text-align: end;
+    white-space: nowrap;
+  }
+}
+.rc-table-compact :is(th, td) {
+  block-size: var(--rc-target-compact);
+  padding-block: var(--rc-space-1);
+}
+
+// Status: always an icon or a word as well as the colour (U-5).
+.rc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rc-space-1);
+  padding: 2px var(--rc-space-2);
+  border-radius: var(--rc-radius-pill);
+  background: var(--rc-surface-sunken);
+  font-size: var(--rc-text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+@each $kind in success, warning, danger, info {
+  .rc-badge-#{$kind} {
+    background: var(--rc-#{$kind}-soft);
+    color: var(--rc-#{$kind});
+  }
+}
+.rc-badge-clinical {
+  background: var(--rc-alert-clinical);
+  color: var(--rc-text-on-alert);
+}
+
+.rc-skeleton {
+  display: block;
+  block-size: 1em;
+  border-radius: var(--rc-radius);
+  background: var(--rc-surface-sunken);
+  animation: rc-pulse 1.4s ease-in-out infinite alternate;
+}
+@keyframes rc-pulse {
+  to {
+    opacity: 0.45;
+  }
+}

@@ -1,0 +1,35 @@
+# Local development infrastructure.  Usage:
+#   cp .env.example .env      (then set real passwords)
+#   docker compose up -d
+#   npm run db:migrate
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: rivecore
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set in .env}
+      RIVECORE_OWNER_PASSWORD: ${RIVECORE_OWNER_PASSWORD:?set in .env}
+      RIVECORE_APP_PASSWORD: ${RIVECORE_APP_PASSWORD:?set in .env}
+    ports:
+      - '127.0.0.1:${DB_PORT:-5434}:5432' # localhost only; 5434 avoids clashing with a local Postgres
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./db/bootstrap:/rivecore/bootstrap:ro
+      - ./db/docker-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d rivecore']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mail:
+    image: axllent/mailpit:latest # catches password-reset / invite emails: http://localhost:8027
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${MAIL_SMTP_PORT:-1027}:1025'
+      - '127.0.0.1:${MAIL_UI_PORT:-8027}:8025'
+
+volumes:
+  pgdata:

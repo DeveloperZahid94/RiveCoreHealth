@@ -1,0 +1,93 @@
+import { randomUUID } from 'node:crypto';
+import type { Database } from './infrastructure/database/db';
+import type { Realm } from './common/security/tokens';
+import { startApp } from './testing';
+
+/** Reachable without signing in. Anything else must answer 401 before touching the database (A-7). */
+const PUBLIC = ['GET /health', 'GET /ready'];
+
+const touched: string[] = [];
+const db = new Proxy({} as Database, {
+  get: (_t, method) => (...args: unknown[]) => {
+    touched.push(String(method));
+    void args;
+    return method === 'ping' ? Promise.resolve() : Promise.reject(Object.assign(new Error('patient Jane Doe, phone +1-SECRET-PHONE'), { code: 'XX000' }));
+  },
+});
+
+let t: Awaited<ReturnType<typeof startApp>>;
+beforeAll(async () => void (t = await startApp(db)));
+afterAll(() => t.close());
+beforeEach(() => void (touched.length = 0));
+
+const id = { tenantId: randomUUID(), userId: randomUUID(), patientAccountId: randomUUID(), adminId: randomUUID(), sessionId: randomUUID() };
+
+interface Layer { route?: { path: string; methods: Record<string, boolean> }; handle: { stack?: Layer[] }; matchers?: unknown[] }
+/** Every route really registered on the app, found by walking Express's own router. */
+function routes(): string[] {
+  const found: string[] = [];
+  const walk = (stack: Layer[], prefix: string) => {
+    for (const l of stack) {
+      if (l.route) for (const m of Object.keys(l.route.methods)) found.push(`${m.toUpperCase()} ${prefix}${l.route.path}`);
+      else if (l.handle.stack) walk(l.handle.stack, prefix + ((l as { mount?: string }).mount ?? ''));
+    }
+  };
+  walk((t.app as unknown as { router: { stack: Layer[] } }).router.stack, '');
+  return found;
+}
+
+it('finds the routes it is meant to protect', () => {
+  expect(routes()).toEqual(expect.arrayContaining([...PUBLIC, 'GET /clinic', 'PUT /branches/:id']));
+});
+
+describe.each(['staff', 'platform', 'portal'] as const)('the %s realm', (area) => {
+  const realm: Realm = area === 'portal' ? 'patient' : area;
+  it('refuses missing, forged, expired and wrong-realm tokens before the database', async () => {
+    const other = await startApp(db); // same code, different keys: a forged signature
+    const tokens = [
+      undefined,
+      'garbage',
+      await other.tokens.sign(realm, id),
+      await t.tokens.sign(realm, id, -60),
+      ...(await Promise.all((['staff', 'patient', 'platform'] as Realm[]).filter((r) => r !== realm).map((r) => t.tokens.sign(r, id)))),
+    ];
+    await other.close();
+    // Express 5 does not expose mount paths, so every known path is tried under every realm.
+    const paths = [...routes().filter((r) => !PUBLIC.includes(r)), 'GET /no-such-route'];
+    for (const token of tokens) {
+      for (const r of paths) {
+        const [method, path] = r.split(' ');
+        const res = await t.request(method, `/api/v1/${area}${path.replace(':id', randomUUID())}`, token);
+        expect([r, res.status]).toEqual([r, 401]);
+      }
+    }
+    expect(touched).toEqual([]);
+  });
+});
+
+it('answers in the standard error body, without leaking internals to the client or the log', async () => {
+  const token = await t.tokens.sign('staff', id);
+  const res = await t.request('GET', '/api/v1/staff/branches?q=JaneDoe', token);
+  expect(res.status).toBe(500);
+  const body = await res.json();
+  expect(body.error).toMatchObject({ code: 'internal_error', requestId: res.headers.get('x-request-id') });
+  const all = JSON.stringify(body) + t.log.join('');
+  expect(t.log.join('')).toContain('Unhandled error');
+  for (const secret of ['Jane', 'SECRET-PHONE', token]) expect(all).not.toContain(secret);
+});
+
+it('validates input and reports the fields', async () => {
+  const token = await t.tokens.sign('staff', id);
+  const bad = await t.request('POST', '/api/v1/staff/branches', token, { name: 'x' });
+  expect(bad.status).toBe(400);
+  expect((await bad.json()).error.details.map((d: { path: string }) => d.path)).toEqual(['name', 'timezone']);
+  expect((await t.request('POST', '/api/v1/staff/branches', token, '{oops')).status).toBe(400);
+  expect((await t.request('PUT', '/api/v1/staff/branches/not-a-uuid', token, { name: 'Main', timezone: 'UTC', version: 1 })).status).toBe(404);
+  expect(touched).toEqual([]);
+});
+
+it('sends the build number and forbids caching', async () => {
+  const res = await t.request('GET', '/health');
+  expect(res.headers.get('x-rivecore-build')).toBe('7');
+  expect(res.headers.get('cache-control')).toBe('no-store');
+});

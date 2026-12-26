@@ -1,0 +1,55 @@
+@use '@fontsource-variable/inter/index.css' as inter;
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  min-block-size: 100dvh;
+  background: var(--rc-surface);
+  color: var(--rc-text);
+  font-family: var(--rc-font);
+  font-size: var(--rc-text-sm); // 14 px in the staff and platform areas; .rc-portal uses 16 px
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  font-weight: 650;
+}
+a {
+  color: var(--rc-brand);
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+:focus-visible {
+  outline: 3px solid var(--rc-brand);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

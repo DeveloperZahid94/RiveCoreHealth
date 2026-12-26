@@ -1,0 +1,233 @@
+# 9. Delivery Plan
+
+## 9.1 Shape of the plan
+
+Twelve phases in four milestones. Each milestone ends with something a real clinic can use.
+
+| Milestone | Phases | A clinic can… |
+|---|---|---|
+| **A. Front desk** | 0–4 | Be onboarded, set itself up, register patients, book and run its day |
+| **B. Clinical and money** | 5–6 | Run consultations, prescribe, invoice and take payments |
+| **C. Pharmacy and dental** | 7–8 | Manage stock, dispense, sell, chart teeth and run treatment plans |
+| **D. Portal and launch** | 9–11 | Take online bookings, read reports, and go live with a pilot |
+
+Durations below are rough estimates for a team of two to three developers working full time. They are for ordering and sizing, not commitments. Re-estimate at the end of each milestone.
+
+| Phase | Name | Estimate |
+|---|---|---|
+| 0 | Foundation | 1–2 weeks |
+| 1 | Identity, tenancy and Super Admin core | 3 weeks |
+| 2 | Clinic setup | 2 weeks |
+| 3 | Patients | 2–3 weeks |
+| 4 | Appointments and queue | 3–4 weeks |
+| 5 | Consultation and prescriptions | 3–4 weeks |
+| 6 | Billing and payments | 3 weeks |
+| 7 | Inventory and pharmacy | 4–5 weeks |
+| 8 | Dental | 3 weeks |
+| 9 | Patient portal | 3 weeks |
+| 10 | Reports and platform completion | 2–3 weeks |
+| 11 | Hardening and pilot | 3–4 weeks |
+
+Billing comes before pharmacy and dental because both create invoice lines.
+
+## 9.2 Phases
+
+Every phase's exit criteria include the Definition of Done in [06](06-security-and-quality.md) section 6.12.
+
+### Phase 0: Foundation
+
+**Status**: built 27 December 2026; all local checks pass. Open: the CI pipeline has not run yet (nothing is pushed).
+
+**Builds**
+
+- Nx workspace: `api`, one Angular app `web` with three lazy route areas (staff, portal, platform), shared libraries.
+- Docker Compose: PostgreSQL and Mailpit.
+- Database roles, migration runner, `run_all.sql`, SQL test runner.
+- `core` helpers: context, RLS policy template, `audit`, `emit`, error codes.
+- API skeleton: `Database.tenant/portal/platform/system`, error mapping, request IDs, rate limits, helmet, CORS, CSRF.
+- Design tokens, app shell, first components, component gallery.
+- CI pipeline with all checks.
+- Build-number handshake and "update available" notice; connection-lost bar.
+- `CLAUDE.md` at the repository root carrying the rules from [08](08-engineering-rules.md).
+
+**Exit**: a "hello tenant" function proves the three isolation layers in a test; CI is green; the schema and grant tests exist.
+
+### Phase 1: Identity, tenancy and Super Admin core
+
+**Builds** (SA-1, SA-2, SA-4, SA-6, SA-11, SA-13)
+
+- All six tenant statuses and the two status helpers, so every later function is written against them.
+- Tables: tenants, branches, plans, features, categories, users, roles, permissions, sessions, platform admins.
+- Staff sign-in, refresh rotation with reuse detection, sign-out, password reset, invitations, TOTP.
+- Platform sign-in with mandatory TOTP.
+- Console: onboard a clinic, list and detail, suspend and reactivate, plans, module overrides, theme.
+- Seeds: roles, permissions, plans, categories.
+- Route security test.
+
+**Exit**: a Super Admin onboards a clinic; the owner accepts the invitation and signs in; suspension blocks sign-in at once. End-to-end journey 1 (first half) and 9 pass.
+
+### Phase 2: Clinic setup
+
+**Builds** (CS-1 to CS-9)
+
+- Clinic profile, branches, hours, holidays, rooms and chairs.
+- Services and categories; staff invitations, roles and branches; practitioner profiles.
+- Schedules, breaks, leave.
+- Settings: numbering, taxes, payment methods.
+- Category pack seeding at onboarding (General Practice and Dental).
+- First-run setup checklist.
+
+**Exit**: a new owner goes from invitation to a clinic with a practitioner, a schedule and services in under 15 minutes, with no help.
+
+### Phase 3: Patients
+
+**Builds** (PT-1 to PT-11)
+
+- Registration, MRN sequence, search with `pg_trgm`, duplicate warning.
+- Patient workspace with banner, overview and timeline.
+- Allergies, conditions, medication, histories, alerts.
+- Documents: private storage, upload checks, access-checked download.
+- Consents. Merge with audit. Restricted records (PT-12).
+- Global search and the "New" menu.
+
+**Exit**: registration under 60 seconds; search under 300 ms with 100,000 synthetic patients; reception cannot read clinical fields through the API.
+
+### Phase 4: Appointments and queue
+
+**Builds** (AP-1 to AP-9)
+
+- Availability function; exclusion constraints; idempotent booking.
+- Calendar: day by practitioner or room, week, drag to move.
+- Walk-ins, check-in, queue tokens, queue board, call next.
+- Realtime: outbox worker and Socket.IO.
+- pg-boss; reminder jobs; email adapter and provider choice; "call to remind" list for patients without email.
+- Series bookings. Recalls and the due list (AP-10). Day sheet, printable and emailed (AP-11).
+- Reception dashboard.
+
+**Exit**: the concurrency test (two bookings, one slot) always yields one success; end-to-end journey 2 passes. **Milestone A: a clinic can run its front desk.**
+
+### Phase 5: Consultation and prescriptions
+
+**Builds** (EM-1 to EM-11)
+
+- Visits, vitals with trends, template-driven notes with autosave, diagnoses with optional ICD-10 search, procedures.
+- Template engine: definitions, versions, clinic copies.
+- Prescriptions, favourites, repeat, allergy check and override.
+- Sign and lock; addenda. One-writer rule on open visits.
+- Print layouts: prescription, visit summary, certificate, referral.
+- Clinical access log. Doctor dashboard.
+- A minimal items list (name, form, strength) so prescriptions have medicines to choose before Phase 7.
+
+**Exit**: a signed visit cannot be changed by any API call; drafts survive a browser crash; end-to-end journey 3 passes.
+
+### Phase 6: Billing and payments
+
+**Builds** (BL-1 to BL-8)
+
+- Draft invoice from a visit; manual lines; taxes; discounts with permission.
+- Issue with gap-free numbers; immutability triggers.
+- Payments, part payments, allocations; credit notes; refunds.
+- Patient balance on the banner.
+- Invoice and receipt printing. Daily collection report.
+
+**Exit**: money tests pass (no float, rounding, concurrent payments with one key); end-to-end journey 6 passes. **Milestone B: a clinic can treat and get paid.**
+
+### Phase 7: Inventory and pharmacy
+
+**Builds** (IN-1 to IN-12, PH-1 to PH-9)
+
+- Items (extends the Phase 5 list), categories, units and pack sizes, barcodes.
+- Locations, batches, the stock ledger, balances and `inv._move`.
+- Suppliers, purchase orders, goods receipts, transfers, adjustments, supplier returns.
+- Dispensing queue, earliest-expiry batch selection, part dispensing, substitution.
+- Counter sale; prescription-only rules; patient returns.
+- Low-stock and expiry alerts; nightly ledger check.
+- Stock, expiry, movement and valuation reports. Pharmacist dashboard.
+- Dispensing labels and receipts. Controlled-medicine register (PH-10).
+
+**Exit**: the concurrency test (two dispenses of the last unit) yields one success; ledger and balances agree after a randomised test run; end-to-end journeys 5 and 7 pass.
+
+### Phase 8: Dental
+
+**Builds** (DN-1 to DN-7)
+
+- Tooth chart component (SVG, touch, adult and primary, FDI and Universal).
+- Condition catalogue; append-only tooth records; chart history.
+- Treatment plans: phases, estimate, present, accept, complete an item into procedure, chart and invoice line.
+- Images attached to a tooth.
+- Dental examination template and dental services pack.
+
+**Exit**: the chart is usable on a tablet and by keyboard; end-to-end journey 4 passes. **Milestone C: a dental clinic and a clinic with a pharmacy can run fully on RiveCoreHealth.**
+
+### Phase 9: Patient portal
+
+**Builds** (PP-1 to PP-9)
+
+- Public clinic page; four-step booking; slot holds.
+- One-time-code sign-in with rate limits; account linking; dependents.
+- My appointments, cancel, reschedule; prescriptions, released documents, invoices.
+- PWA shell; clinic theme.
+- Clinic-side portal settings and review list for portal-created patients.
+
+**Exit**: the acceptance criteria in [05](05-patient-portal.md) section 5.9 are met; end-to-end journey 8 passes on mobile Chrome and WebKit.
+
+### Phase 10: Reports and platform completion
+
+**Builds** (RP-1 to RP-6, SA-3, SA-5, SA-7 to SA-10, SA-12, NA-5)
+
+- Owner dashboard; appointment, finance, pharmacy and patient reports; CSV export with audit.
+- Console: subscriptions and trial handling, usage, support access, announcements, category and pack management, medicine master, migrations, jobs, storage, platform audit, verified tenant deletion and restore.
+- Clinic audit and access-log screens.
+- Plan limits enforced everywhere.
+- Subscription lifecycle with read-only and suspended steps and owner emails (SA-14).
+- Full clinic data export (CS-11). Demo clinics (SA-15).
+
+**Exit**: a support-access grant is visible in the clinic's audit log; deleting a test tenant requires the verified backup; reports match hand-calculated figures on the demo data.
+
+### Phase 11: Hardening and pilot
+
+**Builds**
+
+- Content-Security-Policy locked; security review against ASVS Level 2; external penetration test.
+- Load test at target volumes; index review with real query plans.
+- Backup, restore drill and runbooks.
+- Accessibility audit with a screen reader.
+- Legal review for the launch country; privacy notice and terms.
+- CSV import with review and undo (CS-10): patients, services, items, suppliers, opening stock, balances.
+- User guide and in-app help.
+- Pilot with one general clinic and one dental clinic; fix what they find.
+
+**Exit**: no open high-severity findings; restore drill done; pilots run a full week on RiveCoreHealth alone. **Milestone D: launch.**
+
+## 9.3 After launch
+
+| Release | Contents |
+|---|---|
+| v1.1 | Lab and imaging orders with results; patient deposits; cashier shifts; stock counts; consumables per procedure; waitlist; online payment in the portal; dental lab work orders |
+| v2 | Custom roles; insurance and claims; periodontal and orthodontic charts; video consultation; custom domains; more chart tools (eye, child growth); FHIR API |
+
+## 9.4 Risks
+
+| Risk | Effect | Response |
+|---|---|---|
+| Scope creep back toward hospital features | The clinic product never ships | Rule S-1; "later" list is fixed per release |
+| Launch country's law is unknown | Rework in consent, retention, hosting | Privacy baseline now; legal review booked in Phase 11; confirm the country before Phase 9 |
+| Email reach and delivery | Patients without email cannot use the portal; codes land in spam | Reception collects email at registration; "call to remind" list; a transactional email service with SPF, DKIM and DMARC set up; SMS can be added later through the same adapter |
+| The dental chart is harder than it looks | Phase 8 overruns | Start the SVG prototype during Phase 5; ship core conditions first |
+| Inventory edge cases (units, returns, transfers) | Stock errors destroy trust | One movement function, a database constraint, randomised tests, nightly check |
+| Clinics arrive with existing data | Slow onboarding | CSV import in Phase 11; opening-stock receipt |
+| Small team, wide product | Quality slips | Milestones are usable on their own; Definition of Done is enforced in CI |
+| Staff resist a new system | Pilot fails | Speed targets, keyboard-first front desk, usability checks each phase |
+
+## 9.5 First ten working days
+
+1. Create the Nx workspace with the API and the one web app.
+2. Docker Compose, database roles, migration runner.
+3. `core` schema, context helpers, RLS template, error codes.
+4. Schema and grant tests; first isolation test.
+5. API skeleton with the four database entry points and error mapping.
+6. Shared contracts and domain libraries (money, dates).
+7. Design tokens, app shell, button, input, table, toast; component gallery.
+8. CI pipeline.
+9. `CLAUDE.md` with the rules.
+10. Tenants, branches, users and roles migrations; start staff sign-in.

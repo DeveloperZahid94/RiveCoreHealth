@@ -1,0 +1,184 @@
+-- =============================================================================
+-- core helpers used by every app and portal function (docs 4.4).
+-- SECURITY INVOKER: they run as the calling function's owner, so RLS still applies.
+-- Repeatable. Run as rivecore_owner.
+--
+-- Errors: RC400 invalid · RC401 no session · RC403 not allowed · RC404 not found
+--         RC409 conflict · RC422 business rule. HINT carries the machine code.
+-- =============================================================================
+\set ON_ERROR_STOP on
+BEGIN;
+
+CREATE OR REPLACE FUNCTION core.tenant_status() RETURNS text
+LANGUAGE plpgsql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE v text;
+BEGIN
+    IF core.current_tenant() IS NULL THEN
+        RAISE EXCEPTION 'Please sign in' USING ERRCODE = 'RC401', HINT = 'session_ended';
+    END IF;
+    SELECT status INTO v FROM core.tenants WHERE id = core.current_tenant();
+    IF v IS NULL THEN
+        RAISE EXCEPTION 'Please sign in' USING ERRCODE = 'RC401', HINT = 'session_ended';
+    END IF;
+    RETURN v;
+END $$;
+
+-- Reading stops only when the clinic is suspended or closed (docs 10.3).
+CREATE OR REPLACE FUNCTION core.assert_tenant_readable() RETURNS void
+LANGUAGE plpgsql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+    IF core.tenant_status() IN ('suspended', 'closed') THEN
+        RAISE EXCEPTION 'This clinic''s account is suspended' USING ERRCODE = 'RC403', HINT = 'tenant_suspended';
+    END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION core.assert_tenant_writable() RETURNS void
+LANGUAGE plpgsql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+    PERFORM core.assert_tenant_readable();
+    IF core.tenant_status() = 'read_only' THEN
+        RAISE EXCEPTION 'This clinic''s account is read-only until the subscription is renewed'
+            USING ERRCODE = 'RC403', HINT = 'tenant_read_only';
+    END IF;
+END $$;
+
+-- A clinic's own setting wins over its plan.
+CREATE OR REPLACE FUNCTION core.has_feature(p_code text) RETURNS boolean
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+    SELECT coalesce(
+        (SELECT tf.enabled FROM core.tenant_features tf
+          WHERE tf.tenant_id = core.current_tenant() AND tf.feature_code = p_code),
+        EXISTS (SELECT 1 FROM core.tenants t JOIN core.plan_features pf ON pf.plan_code = t.plan_code
+                 WHERE t.id = core.current_tenant() AND pf.feature_code = p_code))
+$$;
+
+CREATE OR REPLACE FUNCTION core.assert_feature(p_code text) RETURNS void
+LANGUAGE plpgsql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+    IF NOT core.has_feature(p_code) THEN
+        RAISE EXCEPTION 'This module is not part of the clinic''s plan' USING ERRCODE = 'RC403', HINT = 'feature_disabled';
+    END IF;
+END $$;
+
+-- Live data, not the token: a disabled user or a removed role stops at once.
+CREATE OR REPLACE FUNCTION core.has_permission(p_code text) RETURNS boolean
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+        FROM core.users u
+        JOIN core.user_roles ur       ON ur.tenant_id = u.tenant_id AND ur.user_id = u.id
+        JOIN core.role_permissions rp ON rp.role_code = ur.role_code
+        WHERE u.id = core.current_user_id() AND u.tenant_id = core.current_tenant()
+          AND u.status = 'active' AND u.archived_at IS NULL
+          AND rp.permission_code = p_code)
+$$;
+
+CREATE OR REPLACE FUNCTION core.assert_permission(p_code text) RETURNS void
+LANGUAGE plpgsql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+    IF core.current_tenant() IS NULL OR core.current_user_id() IS NULL THEN
+        RAISE EXCEPTION 'Please sign in' USING ERRCODE = 'RC401', HINT = 'session_ended';
+    END IF;
+    IF NOT core.has_permission(p_code) THEN
+        RAISE EXCEPTION 'You do not have permission to do this' USING ERRCODE = 'RC403', HINT = 'permission_denied';
+    END IF;
+END $$;
+
+-- Any active member of the clinic, whatever the role.
+CREATE OR REPLACE FUNCTION core.assert_staff() RETURNS void
+LANGUAGE plpgsql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM core.users u
+                    WHERE u.id = core.current_user_id() AND u.tenant_id = core.current_tenant()
+                      AND u.status = 'active' AND u.archived_at IS NULL) THEN
+        RAISE EXCEPTION 'Please sign in' USING ERRCODE = 'RC401', HINT = 'session_ended';
+    END IF;
+END $$;
+
+-- Branches the current user may work in. Use as a set, never once per row.
+CREATE OR REPLACE FUNCTION core.my_branch_ids() RETURNS uuid[]
+LANGUAGE plpgsql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE v_all boolean := core.has_permission('branch.all');
+BEGIN
+    RETURN ARRAY(
+        SELECT b.id FROM core.branches b
+        WHERE b.tenant_id = core.current_tenant()
+          AND (v_all OR EXISTS (SELECT 1 FROM core.user_branches ub
+                                 WHERE ub.tenant_id = b.tenant_id AND ub.branch_id = b.id
+                                   AND ub.user_id = core.current_user_id())));
+END $$;
+
+-- "Not found", never "forbidden": do not reveal that the branch exists (T-8).
+CREATE OR REPLACE FUNCTION core.assert_branch(p_branch_id uuid) RETURNS void
+LANGUAGE plpgsql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+    IF p_branch_id IS NULL OR NOT p_branch_id = ANY (core.my_branch_ids()) THEN
+        RAISE EXCEPTION 'Branch not found' USING ERRCODE = 'RC404', HINT = 'not_found';
+    END IF;
+END $$;
+
+-- Locks the clinic's row, so two requests cannot both take the last free place.
+CREATE OR REPLACE FUNCTION core.assert_limit(p_kind text) RETURNS void
+LANGUAGE plpgsql VOLATILE
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE v_max int; v_used int;
+BEGIN
+    PERFORM 1 FROM core.tenants WHERE id = core.current_tenant() FOR UPDATE;
+    IF p_kind = 'branches' THEN
+        SELECT p.max_branches INTO v_max FROM core.tenants t JOIN core.subscription_plans p ON p.code = t.plan_code
+         WHERE t.id = core.current_tenant();
+        SELECT count(*) INTO v_used FROM core.branches WHERE tenant_id = core.current_tenant() AND archived_at IS NULL;
+    ELSIF p_kind = 'staff' THEN
+        SELECT p.max_staff INTO v_max FROM core.tenants t JOIN core.subscription_plans p ON p.code = t.plan_code
+         WHERE t.id = core.current_tenant();
+        SELECT count(*) INTO v_used FROM core.users
+         WHERE tenant_id = core.current_tenant() AND archived_at IS NULL AND status <> 'disabled';
+    ELSE
+        RAISE EXCEPTION 'Unknown limit %', p_kind;
+    END IF;
+    IF v_used >= v_max THEN
+        RAISE EXCEPTION 'Your plan includes % %. Upgrade the plan to add more.', v_max, p_kind
+            USING ERRCODE = 'RC403', HINT = 'plan_limit';
+    END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION core.audit(p_action text, p_entity_type text, p_entity_id uuid,
+                                      p_changes jsonb DEFAULT '{}', p_branch_id uuid DEFAULT NULL) RETURNS void
+LANGUAGE sql VOLATILE
+SET search_path = pg_catalog, pg_temp
+AS $$
+    INSERT INTO core.audit_log (tenant_id, branch_id, actor_type, actor_id, action, entity_type, entity_id, changes, ip, request_id)
+    VALUES (core.current_tenant(), p_branch_id, 'user', core.current_user_id(), p_action, p_entity_type, p_entity_id,
+            coalesce(p_changes, '{}'), core.current_ip(), core.current_request_id())
+$$;
+
+CREATE OR REPLACE FUNCTION core.emit(p_event text, p_payload jsonb DEFAULT '{}', p_branch_id uuid DEFAULT NULL) RETURNS void
+LANGUAGE sql VOLATILE
+SET search_path = pg_catalog, pg_temp
+AS $$
+    INSERT INTO core.outbox (tenant_id, branch_id, event, payload)
+    VALUES (core.current_tenant(), p_branch_id, p_event, coalesce(p_payload, '{}'))
+$$;
+
+COMMIT;
