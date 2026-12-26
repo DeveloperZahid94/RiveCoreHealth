@@ -1,7 +1,12 @@
 {
-  "staff.area": "Clinic",
   "staff.nav.today": "Today",
   "staff.today.title": "Today",
-  "staff.today.emptyTitle": "Nothing to show yet",
-  "staff.today.emptyText": "Appointments, the queue and today's figures will appear here once sign-in and clinic setup are in place."
+  "staff.today.emptyTitle": "{name} is ready to set up",
+  "staff.today.emptyText": "Appointments, the queue and today's figures will appear here once clinic setup is in place.",
+  "staff.status.trial": "Your trial runs until {date}.",
+  "staff.status.pastDue": "The subscription payment is overdue. Please settle it to keep full access.",
+  "staff.status.readOnly": "This account is read-only until the subscription is renewed. You can read and print everything, but not add records.",
+  "staff.suspended.title": "Account suspended",
+  "staff.suspended.heading": "This clinic's account is suspended",
+  "staff.suspended.text": "Your records are safe. Please contact RiveCoreHealth to open the account again."
 }

@@ -1,17 +1,10 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, test } from '@playwright/test';
-
-const accessible = async (page: Page) => {
-  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
-  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([]);
-};
-const noSideScroll = async (page: Page) =>
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+import { expect, test } from '@playwright/test';
+import { accessible, noSideScroll } from './helpers';
 
 for (const [area, url, heading] of [
-  ['staff', '/', 'Today'],
+  ['staff', '/', 'Sign in'],
   ['portal', '/c/demo', 'Online booking'],
-  ['platform', '/platform', 'Overview'],
+  ['platform', '/platform', 'Sign in'],
 ]) {
   test(`the ${area} area loads on its own, is accessible and fits the screen`, async ({ page }) => {
     const scripts: string[] = [];
@@ -25,6 +18,16 @@ for (const [area, url, heading] of [
     await noSideScroll(page);
   });
 }
+
+test('when the server cannot be reached, the page says so and opens on retry', async ({ page }) => {
+  await page.route('**/api/v1/auth/staff/refresh', (r) => r.abort());
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'This page could not be opened' })).toBeVisible();
+  await accessible(page);
+  await page.unroute('**/api/v1/auth/staff/refresh');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+});
 
 test('an unknown address says so', async ({ page }) => {
   await page.goto('/no/such/page');

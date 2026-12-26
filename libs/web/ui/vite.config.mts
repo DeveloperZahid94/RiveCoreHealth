@@ -16,6 +16,8 @@ export default defineConfig(() => ({
   test: {
     name: 'ui',
     watch: false,
+    // The Angular plugin keeps component styles in memory only, so files cached on disk break the next run.
+    fsModuleCache: false,
     globals: true,
     environment: 'jsdom',
     include: ['{src,tests}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],

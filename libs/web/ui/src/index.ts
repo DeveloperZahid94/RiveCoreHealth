@@ -4,5 +4,8 @@ export * from './lib/field';
 export * from './lib/dialog';
 export * from './lib/shell';
 export * from './lib/not-found.page';
+export * from './lib/load-failed.page';
 export * from './lib/status-bar';
 export * from './lib/toasts';
+export * from './lib/alert';
+export * from './lib/load-state';

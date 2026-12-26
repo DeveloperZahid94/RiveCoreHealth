@@ -32,6 +32,7 @@ PostgreSQL 18. **The SQL in `db/` is the source of truth.** Every script can be 
 | Schema | Kind | Holds |
 |---|---|---|
 | `core` | Tables, helpers | Tenancy, plans, identity, access, settings, audit, outbox, media, notifications |
+| `auth` | Tables, helpers | Passwords, two-step secrets, sessions, email links. Only `sys` and `plat` functions can use it |
 | `clinic` | Tables | Specialties, practitioners, rooms, services, schedules |
 | `patient` | Tables | Patients and their background, documents, portal accounts |
 | `sched` | Tables | Appointments, queue |
@@ -43,7 +44,7 @@ PostgreSQL 18. **The SQL in `db/` is the source of truth.** Every script can be 
 | `plat` | Functions | Super Admin API |
 | `sys` | Functions | Sign-in, refresh, OTP, public clinic page |
 
-Seven table schemas replace the fourteen of the earlier baseline. Hospital, laboratory and radiology schemas are dropped with their scope.
+Eight table schemas replace the fourteen of the earlier baseline. Hospital, laboratory and radiology schemas are dropped with their scope.
 
 ## 3.4 Entity catalogue
 
@@ -65,6 +66,8 @@ Tables marked *(later)* are not built in v1.
 | `tenant_categories` | Categories a tenant uses |
 | `usage_counters` | Staff, patients, storage, emails sent per tenant and month |
 | `number_sequences` | Gap-free counters per tenant (MRN, invoice, receipt, purchase order) |
+| `platform_admins` | Super Admin team: name, email, role (`super_admin`, `support`, `billing`). No tenant |
+| `platform_audit` | Append-only. What the platform team did, with the reason |
 | `announcements` | Platform notices |
 | `support_access_grants` | Platform admin, tenant, reason, scope, expiry, approved by |
 
@@ -72,14 +75,24 @@ Tables marked *(later)* are not built in v1.
 
 | Table | Notes |
 |---|---|
-| `users` | Staff. `tenant_id`, email (unique platform-wide), password hash, status, TOTP secret (encrypted) |
+| `users` | Staff. `tenant_id`, email (unique platform-wide), status. No credentials here |
 | `roles`, `permissions`, `role_permissions` | Seeded; fixed in v1 |
 | `user_roles` | A user may hold several roles |
 | `user_branches` | Branches a user may work in |
-| `sessions` | Refresh-token families, device label, last seen |
-| `invitations`, `password_resets` | Single-use hashed tokens with expiry |
-| `login_attempts` | Lockout and review |
-| `platform_admins`, `platform_sessions` | Separate realm, no tenant |
+
+### `auth`: credentials and sessions
+
+Staff and platform admins. Each account belongs to exactly one of the two: a `user_id` or an `admin_id`, never both.
+
+| Table | Notes |
+|---|---|
+| `accounts` | Password hash, encrypted TOTP secret, failed attempts, lock |
+| `recovery_codes` | Hashed, single-use |
+| `sessions` | Device label, last used, end |
+| `refresh_tokens` | Hashed; the family of a session, for reuse detection |
+| `one_time_tokens` | Invitations, password resets and the step between password and code: hashed, single-use, with expiry |
+
+Failed sign-ins and locks are written to the audit log of the clinic or the platform, not to a table of their own.
 
 ### `core`: cross-cutting
 

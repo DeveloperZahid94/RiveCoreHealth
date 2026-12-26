@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, type ElementRef, inject, input, signal, viewChild } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { TranslatePipe } from '@rivecore/web-core';
+import { AREA_AUTH, TranslatePipe } from '@rivecore/web-core';
 import { Icon, type IconName } from './icon';
 
 export interface NavItem {
@@ -9,6 +9,8 @@ export interface NavItem {
   label: string;
   link: string;
   icon: IconName;
+  /** Highlight only on this very address (the area's home page). */
+  exact?: boolean;
 }
 
 /** Frame of the staff and platform areas: side navigation, a drawer on small screens. Inputs come from route data. */
@@ -24,11 +26,16 @@ export interface NavItem {
               [attr.aria-label]="(open() ? 'app.closeMenu' : 'app.menu') | t" (click)="open.set(!open())">
         <rc-icon [name]="open() ? 'close' : 'menu'" />
       </button>
-      <strong>{{ 'app.name' | t }}</strong><span>{{ area() | t }}</span>
+      <strong>{{ 'app.name' | t }}</strong><span class="area">{{ (area() ?? '') | t }}</span>
+      @if (auth && auth.session(); as s) {
+        <a class="rc-btn rc-btn-quiet person" [routerLink]="auth.base + '/account'" [attr.aria-label]="'app.account' | t: { name: s.user.fullName }">
+          <rc-icon name="user" /><span>{{ s.user.fullName }}</span></a>
+        <button type="button" class="rc-btn rc-btn-quiet" (click)="auth.signOut()"><rc-icon name="signOut" /><span>{{ 'app.signOut' | t }}</span></button>
+      }
     </header>
     <nav id="rc-nav" [class.open]="open()" [attr.aria-label]="'app.mainNav' | t">
       @for (item of nav(); track item.link) {
-        <a [routerLink]="item.link" routerLinkActive="active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: true }">
+        <a [routerLink]="item.link" routerLinkActive="active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: !!item.exact }">
           <rc-icon [name]="item.icon" />{{ item.label | t }}
         </a>
       }
@@ -38,8 +45,10 @@ export interface NavItem {
   styles: `
     :host { display: grid; grid-template: 'head head' auto 'nav main' 1fr / var(--rc-nav-width) minmax(0, 1fr); min-block-size: 100dvh; }
     header { grid-area: head; display: flex; align-items: center; gap: var(--rc-space-3); min-block-size: 56px; padding-inline: var(--rc-space-4); background: var(--rc-surface-raised); border-block-end: 1px solid var(--rc-border); }
-    header span { color: var(--rc-text-muted); }
-    header button { display: none; }
+    .area { overflow: hidden; color: var(--rc-text-muted); text-overflow: ellipsis; white-space: nowrap; }
+    .person { margin-inline-start: auto; min-inline-size: 0; }
+    .person span { overflow: hidden; max-inline-size: 16ch; text-overflow: ellipsis; white-space: nowrap; }
+    header .rc-btn-icon { display: none; }
     nav { grid-area: nav; display: grid; align-content: start; gap: var(--rc-space-1); padding: var(--rc-space-3); background: var(--rc-surface-raised); border-inline-end: 1px solid var(--rc-border); }
     nav a { display: flex; align-items: center; gap: var(--rc-space-3); min-block-size: var(--rc-target); padding-inline: var(--rc-space-3); border-radius: var(--rc-radius); color: var(--rc-text); font-weight: 550; text-decoration: none; }
     nav a:hover { background: var(--rc-surface-sunken); }
@@ -49,16 +58,24 @@ export interface NavItem {
     .skip:focus { inset-block-start: var(--rc-space-2); }
     @media (max-width: 1024px) {
       :host { grid-template: 'head' auto 'main' 1fr / minmax(0, 1fr); position: relative; }
-      header button { display: inline-flex; }
+      header .rc-btn-icon { display: inline-flex; }
       nav { display: none; position: absolute; z-index: 20; inset-block: 56px 0; inset-inline-start: 0; inline-size: var(--rc-nav-width); box-shadow: var(--rc-shadow-3); }
       nav.open { display: grid; }
       main { padding: var(--rc-space-4); }
     }
+    @media (max-width: 600px) {
+      header { gap: 0; padding-inline: var(--rc-space-2); }
+      .area { display: none; }
+      header .rc-btn:not(.rc-btn-icon) { inline-size: var(--rc-target); padding: 0; }
+      header .rc-btn span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+    }
   `,
 })
 export class Shell {
-  readonly area = input.required<string>();
+  /** A language-file key, or the clinic's own name. */
+  readonly area = input<string>();
   readonly nav = input<readonly NavItem[]>([]);
+  protected readonly auth = inject(AREA_AUTH, { optional: true });
   protected readonly open = signal(false);
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
   private readonly menu = viewChild.required<ElementRef<HTMLElement>>('menu');

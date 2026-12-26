@@ -6,6 +6,7 @@ import { EmptyState } from './empty-state';
   selector: 'rc-not-found-page',
   imports: [EmptyState, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { role: 'main', class: 'rc-narrow' },
   template: `<rc-empty-state icon="search" [heading]="'app.notFound.title' | t" [text]="'app.notFound.text' | t" />`,
 })
 export class NotFoundPage {}

@@ -14,6 +14,14 @@ npm run db:migrate
 npm run dev
 ```
 
+After pulling changes run `npm run setup` (adds only new settings to `.env`) and `npm run db:migrate`.
+
+The first Super Admin comes from the command line. It prints a link for choosing a password; with `PLATFORM_TWO_STEP=on` (required in production) the console then asks for an authenticator app:
+
+```bash
+npm run admin:create -- --email you@example.com --name "Your Name"
+```
+
 | Address | What |
 |---|---|
 | http://localhost:4300 | Staff area |
@@ -30,9 +38,9 @@ npm run check        # lint, unit tests, typecheck, build
 npm run db:test      # isolation and structure tests in the database
 npm run test:api     # API against the real database
 npx playwright install chromium webkit   # once
-npx nx e2e web-e2e   # browser and accessibility tests
+npx nx e2e web-e2e   # browser and accessibility tests; needs db:up and db:migrate
 ```
 
 ## Layout
 
-`apps/api` Express API · `apps/web` the one Angular app · `apps/web-e2e` browser tests · `libs/shared` contracts and domain logic · `libs/web` web core and design system · `db` the database, as SQL · `tools` scripts
+`apps/api` Express API · `apps/web` the one Angular app · `apps/web-e2e` browser tests · `libs/shared` contracts and domain logic · `libs/web` web core, sign-in pages and design system · `db` the database, as SQL · `tools` scripts

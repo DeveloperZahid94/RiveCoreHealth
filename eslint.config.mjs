@@ -14,7 +14,8 @@ export default [
         'error',
         {
           enforceBuildableLibDependency: true,
-          allow: ['^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$'],
+          // The second one removes test data; API and browser tests share it.
+          allow: ['^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$', '^.*/tools/db/test-data\\.mjs$'],
           depConstraints: [
             // Framework-free code shared by the API and the web app.
             only('scope:shared', 'scope:shared'),

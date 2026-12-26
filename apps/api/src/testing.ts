@@ -1,13 +1,14 @@
-import { generateKeyPairSync } from 'node:crypto';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { pino } from 'pino';
 import { createApp } from './app';
 import { TokenService } from './common/security/tokens';
 import { loadEnv } from './config/env';
 import type { Database } from './infrastructure/database/db';
+import type { Mail } from './infrastructure/mail/mailer';
 
 /** Test helper: the real app on a random port, with throwaway keys. */
-export async function startApp(db: Database) {
+export async function startApp(db: Database, settings: NodeJS.ProcessEnv = {}) {
   const pem = generateKeyPairSync('ed25519', {
     privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
     publicKeyEncoding: { type: 'spki', format: 'pem' },
@@ -15,19 +16,23 @@ export async function startApp(db: Database) {
   const env = loadEnv({
     NODE_ENV: 'test', DATABASE_URL: 'postgresql://unused', CORS_ORIGINS: 'http://localhost:4300',
     JWT_PRIVATE_KEY: pem.privateKey, JWT_PUBLIC_KEY: pem.publicKey, BUILD_NUMBER: '7',
+    APP_URL: 'http://localhost:4300', SMTP_URL: 'smtp://unused', MAIL_FROM: 'test', DATA_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+    ...settings,
   });
   const tokens = await TokenService.create(pem.privateKey, pem.publicKey);
   const log: string[] = [];
-  const app = createApp({ env, db, tokens, logger: pino({ level: 'info' }, { write: (line) => void log.push(line) }) });
+  const mails: Mail[] = [];
+  const mailer = { send: async (mail: Mail) => mails.push(mail) > 0 };
+  const app = createApp({ env, db, tokens, mailer, logger: pino({ level: 'info' }, { write: (line) => void log.push(line) }) });
   const server = app.listen(0);
   await new Promise((r) => server.once('listening', r));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {
-    app, tokens, log,
-    request: (method: string, path: string, token?: string, body?: unknown) =>
+    app, tokens, log, mails,
+    request: (method: string, path: string, token?: string, body?: unknown, headers: Record<string, string> = {}) =>
       fetch(base + path, {
         method,
-        headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+        headers: { origin: 'http://localhost:4300', 'x-rivecore-client': '1', ...headers, ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
         body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
       }),
     close: () => new Promise((r) => server.close(r)),

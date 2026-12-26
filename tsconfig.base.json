@@ -17,6 +17,7 @@
       "@rivecore/contracts": ["./libs/shared/contracts/src/index.ts"],
       "@rivecore/domain": ["./libs/shared/domain/src/index.ts"],
       "@rivecore/ui": ["./libs/web/ui/src/index.ts"],
+      "@rivecore/web-auth": ["./libs/web/auth/src/index.ts"],
       "@rivecore/web-core": ["./libs/web/core/src/index.ts"]
     },
     "resolveJsonModule": true,

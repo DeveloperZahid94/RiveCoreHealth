@@ -17,6 +17,20 @@ INSERT INTO core.features (code, name) VALUES
     ('portal', 'Patient portal'),
     ('reports', 'Reports')
 ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name;
+UPDATE core.features SET requires = 'inventory' WHERE code = 'pharmacy';
+
+-- Clinic categories (docs 1.5). What each one brings (templates, services) comes with its pack.
+INSERT INTO core.clinic_categories (code, name, feature_code, position) VALUES
+    ('general_practice', 'General Practice', NULL, 1),
+    ('dental', 'Dental', 'dental', 2),
+    ('dermatology', 'Dermatology', NULL, 3),
+    ('paediatrics', 'Paediatrics', NULL, 4),
+    ('ent', 'Ear, nose and throat', NULL, 5),
+    ('eye', 'Eye', NULL, 6),
+    ('gynaecology', 'Gynaecology', NULL, 7),
+    ('physiotherapy', 'Physiotherapy', NULL, 8),
+    ('custom', 'Other', NULL, 9)
+ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, feature_code = EXCLUDED.feature_code, position = EXCLUDED.position;
 
 WITH new_plans AS (
     INSERT INTO core.subscription_plans (code, name, max_branches, max_staff, max_storage_mb) VALUES

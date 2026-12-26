@@ -36,7 +36,7 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 
 ### Phase 0: Foundation
 
-**Status**: built 27 December 2026; all local checks pass. Open: the CI pipeline has not run yet (nothing is pushed).
+**Status**: built 27 December 2026; all local checks pass. Open: confirm that the CI pipeline is green on GitHub.
 
 **Builds**
 
@@ -53,6 +53,8 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 **Exit**: a "hello tenant" function proves the three isolation layers in a test; CI is green; the schema and grant tests exist.
 
 ### Phase 1: Identity, tenancy and Super Admin core
+
+**Status**: built 27 December 2026; all local checks pass. Open: CI on GitHub. Moved: clinic logo upload to Phase 3, with file storage; idle limit and two-step required by the owner to Phase 2, with clinic settings; sending email through a job queue to Phase 4 (an email that fails now is reported, and can be sent again).
 
 **Builds** (SA-1, SA-2, SA-4, SA-6, SA-11, SA-13)
 
@@ -73,7 +75,7 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 - Clinic profile, branches, hours, holidays, rooms and chairs.
 - Services and categories; staff invitations, roles and branches; practitioner profiles.
 - Schedules, breaks, leave.
-- Settings: numbering, taxes, payment methods.
+- Settings: numbering, taxes, payment methods, idle limit, two-step sign-in required for chosen roles.
 - Category pack seeding at onboarding (General Practice and Dental).
 - First-run setup checklist.
 
@@ -86,7 +88,7 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 - Registration, MRN sequence, search with `pg_trgm`, duplicate warning.
 - Patient workspace with banner, overview and timeline.
 - Allergies, conditions, medication, histories, alerts.
-- Documents: private storage, upload checks, access-checked download.
+- Documents: private storage, upload checks, access-checked download. Clinic logo upload.
 - Consents. Merge with audit. Restricted records (PT-12).
 - Global search and the "New" menu.
 
@@ -100,7 +102,7 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 - Calendar: day by practitioner or room, week, drag to move.
 - Walk-ins, check-in, queue tokens, queue board, call next.
 - Realtime: outbox worker and Socket.IO.
-- pg-boss; reminder jobs; email adapter and provider choice; "call to remind" list for patients without email.
+- pg-boss; all email sent through it, with retries; reminder jobs; email adapter and provider choice; "call to remind" list for patients without email.
 - Series bookings. Recalls and the due list (AP-10). Day sheet, printable and emailed (AP-11).
 - Reception dashboard.
 
@@ -188,6 +190,7 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 
 **Builds**
 
+- `PLATFORM_TWO_STEP` on in production (off in development since December 2026).
 - Content-Security-Policy locked; security review against ASVS Level 2; external penetration test.
 - Load test at target volumes; index review with real query plans.
 - Backup, restore drill and runbooks.

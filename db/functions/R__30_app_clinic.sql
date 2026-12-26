@@ -17,7 +17,7 @@ BEGIN
     RETURN (
         SELECT jsonb_build_object(
             'id', t.id, 'name', t.name, 'slug', t.slug, 'status', t.status,
-            'currency', t.currency, 'locale', t.locale, 'theme', t.theme,
+            'currency', t.currency, 'locale', t.locale, 'theme', t.theme, 'trialEndsAt', t.trial_ends_at,
             'features', (SELECT coalesce(jsonb_agg(f.code ORDER BY f.code), '[]') FROM core.features f WHERE core.has_feature(f.code)),
             'user', (SELECT jsonb_build_object(
                         'id', u.id, 'fullName', u.full_name, 'email', u.email,

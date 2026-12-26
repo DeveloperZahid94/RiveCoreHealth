@@ -79,6 +79,11 @@
         },
         "development": {
           "buildTarget": "web:build:development"
+        },
+        "e2e": {
+          "buildTarget": "web:build:development",
+          "prebundle": false,
+          "liveReload": false
         }
       }
     },

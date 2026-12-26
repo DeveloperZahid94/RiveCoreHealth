@@ -1,28 +1,29 @@
 import { defineConfig, devices } from '@playwright/test';
 import { nxE2EPreset } from '@nx/playwright/preset';
-import { getReadyUrl, workspaceRoot } from '@nx/devkit';
+import { workspaceRoot } from '@nx/devkit';
 
 const isCI = !!process.env['CI'];
 // For CI, you may want to set BASE_URL to the deployed application.
-// getReadyUrl moves the address to the port the dev server task reported.
-const baseURL = process.env['BASE_URL'] || getReadyUrl('http://localhost:4300');
+const baseURL = process.env['BASE_URL'] || 'http://localhost:4300';
 
 export default defineConfig({
   ...nxE2EPreset(import.meta.dirname, { testDir: './src' }),
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     baseURL,
+    // No colour transitions, or the contrast check may measure a button halfway through one.
+    contextOptions: { reducedMotion: 'reduce' },
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
   },
-  webServer: {
+  globalTeardown: './src/clean-up.ts',
+  // Needs the database and Mailpit: npm run db:up && npm run db:migrate
+  // The options after the project keep Nx from starting the servers itself, which fails when `npm run dev` is open.
+  webServer: [
     // The development server: the component gallery only exists there.
-    command: 'npx nx run web:serve',
-    url: getReadyUrl('http://localhost:4300'),
-    reuseExistingServer: !isCI,
-    cwd: workspaceRoot,
-    timeout: 120_000,
-  },
+    { command: 'npx nx serve web --configuration=e2e', url: 'http://localhost:4300' },
+    { command: 'npx nx serve api --output-style=stream', url: 'http://localhost:3100/health' },
+  ].map((server) => ({ ...server, reuseExistingServer: !isCI, cwd: workspaceRoot, env: { PLATFORM_TWO_STEP: 'on' }, timeout: 120_000 })),
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'mobile-chrome', use: { ...devices['Pixel 7'] } },

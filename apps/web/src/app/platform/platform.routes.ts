@@ -1,19 +1,50 @@
 import { inject, provideEnvironmentInitializer } from '@angular/core';
-import type { Routes } from '@angular/router';
+import { type CanActivateFn, Router, type Routes } from '@angular/router';
 import { type NavItem, NotFoundPage, Shell } from '@rivecore/ui';
-import { I18n } from '@rivecore/web-core';
+import { accountPage, authPages, provideAreaAuth } from '@rivecore/web-auth';
+import { I18n, PlatformAuth, signedIn } from '@rivecore/web-core';
 import en from './en.json';
+import { meLoaded, PlatformApi } from './platform-api';
 
-const nav: NavItem[] = [{ label: 'platform.nav.overview', link: '/platform', icon: 'building' }];
+const nav: NavItem[] = [
+  { label: 'platform.nav.overview', link: '/platform', icon: 'chart', exact: true },
+  { label: 'platform.nav.clinics', link: '/platform/clinics', icon: 'building' },
+  { label: 'platform.nav.plans', link: '/platform/plans', icon: 'layers' },
+  { label: 'platform.nav.admins', link: '/platform/admins', icon: 'users' },
+  { label: 'platform.nav.audit', link: '/platform/audit', icon: 'list' },
+];
+const superAdmin: CanActivateFn = () => inject(PlatformApi).isSuperAdmin() || inject(Router).createUrlTree(['/platform']);
 
 const routes: Routes = [
   {
     path: '',
-    component: Shell,
-    providers: [provideEnvironmentInitializer(() => inject(I18n).add(en))],
-    data: { area: 'platform.area', nav },
+    providers: [provideAreaAuth(PlatformAuth), provideEnvironmentInitializer(() => inject(I18n).add(en))],
     children: [
-      { path: '', pathMatch: 'full', loadComponent: () => import('./overview.page') },
+      ...authPages,
+      {
+        path: '',
+        canActivate: [signedIn],
+        children: [
+          {
+            path: '',
+            component: Shell,
+            canActivate: [meLoaded],
+            data: { area: 'platform.area' },
+            // Hidden, not disabled, for roles that cannot use it (docs 7.2).
+            resolve: { nav: () => nav.filter((n) => n.link !== '/platform/admins' || inject(PlatformApi).isSuperAdmin()) },
+            children: [
+              { path: '', pathMatch: 'full', loadComponent: () => import('./overview.page') },
+              { path: 'clinics', pathMatch: 'full', loadComponent: () => import('./clinics.page') },
+              { path: 'clinics/new', canActivate: [superAdmin], loadComponent: () => import('./onboard.page') },
+              { path: 'clinics/:id', loadComponent: () => import('./clinic.page') },
+              { path: 'plans', loadComponent: () => import('./plans.page') },
+              { path: 'admins', canActivate: [superAdmin], loadComponent: () => import('./admins.page') },
+              { path: 'audit', loadComponent: () => import('./audit.page') },
+              accountPage,
+            ],
+          },
+        ],
+      },
       { path: '**', component: NotFoundPage },
     ],
   },

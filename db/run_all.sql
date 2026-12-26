@@ -7,6 +7,9 @@
 \set ON_ERROR_STOP on
 \i db/migrations/V001__foundation.sql
 \i db/migrations/V002__tenancy_access.sql
+\i db/migrations/V003__identity.sql
 \i db/functions/R__10_core_helpers.sql
+\i db/functions/R__20_sys_auth.sql
 \i db/functions/R__30_app_clinic.sql
+\i db/functions/R__60_platform.sql
 \i db/seed/R__10_reference_data.sql

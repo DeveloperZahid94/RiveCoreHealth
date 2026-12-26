@@ -1,0 +1,52 @@
+<div class="rc-page-head">
+  <h1 class="rc-page-title">{{ 'platform.plans.title' | t }}</h1>
+  @if (api.managesPlans()) {<button type="button" class="rc-btn rc-btn-primary" (click)="edit(null)"><rc-icon name="plus" />{{ 'platform.plans.new' | t }}</button>}
+</div>
+<rc-load-state [of]="plans" />
+@if (plans.hasValue()) {
+  <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'platform.plans.title' | t">
+    <table class="rc-table">
+      <thead><tr>
+        <th scope="col">{{ 'platform.field.plan' | t }}</th><th scope="col">{{ 'platform.clinic.modules' | t }}</th><th scope="col" class="rc-num">{{ 'platform.field.maxBranches' | t }}</th>
+        <th scope="col" class="rc-num">{{ 'platform.field.maxStaff' | t }}</th><th scope="col" class="rc-num">{{ 'platform.field.maxStorage' | t }}</th><th scope="col" class="rc-num">{{ 'platform.clinics.title' | t }}</th>
+        @if (api.managesPlans()) {<th scope="col">{{ 'platform.action' | t }}</th>}
+      </tr></thead>
+      <tbody>
+        @for (p of plans.value(); track p.code) {
+          <tr>
+            <th scope="row">{{ p.name }} @if (!p.isActive) {<span class="rc-badge">{{ 'platform.plans.notOffered' | t }}</span>}</th>
+            <td>{{ names(p.features) }}</td><td class="rc-num">{{ p.maxBranches }}</td><td class="rc-num">{{ p.maxStaff }}</td><td class="rc-num">{{ p.maxStorageMb }}</td><td class="rc-num">{{ p.clinics }}</td>
+            @if (api.managesPlans()) {<td><button type="button" class="rc-btn" [attr.aria-label]="'platform.plans.editLabel' | t: { name: p.name }" (click)="edit(p)">{{ 'platform.edit' | t }}</button></td>}
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+<rc-dialog #dialog [heading]="(editing() ? 'platform.plans.edit' : 'platform.plans.new') | t">
+  <form id="plan-form" class="rc-stack" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (state.summary()) {<rc-alert [requestId]="state.requestId()">{{ state.summary() }}</rc-alert>}
+    @if (editing()?.clinics) {<rc-alert kind="info">{{ 'platform.plans.affects' | t: { n: editing()?.clinics ?? 0 } }}</rc-alert>}
+    <div class="rc-fields">
+      <rc-field [label]="'platform.field.planName' | t" [error]="state.error('name')" [required]="true"><input rcInput formControlName="name" autocomplete="off" /></rc-field>
+      <rc-field [label]="'platform.field.code' | t" [hint]="'platform.field.codeHint' | t" [error]="state.error('code')" [required]="true"><input rcInput formControlName="code" autocomplete="off" /></rc-field>
+      <rc-field [label]="'platform.field.maxBranches' | t" [error]="state.error('maxBranches')" [required]="true"><input rcInput type="number" min="1" formControlName="maxBranches" /></rc-field>
+      <rc-field [label]="'platform.field.maxStaff' | t" [error]="state.error('maxStaff')" [required]="true"><input rcInput type="number" min="1" formControlName="maxStaff" /></rc-field>
+      <rc-field [label]="'platform.field.maxStorage' | t" [error]="state.error('maxStorageMb')" [required]="true"><input rcInput type="number" min="1" formControlName="maxStorageMb" /></rc-field>
+    </div>
+    @if (reference.hasValue()) {
+      <fieldset class="rc-group">
+        <legend>{{ 'platform.clinic.modules' | t }}</legend>
+        <div class="rc-fields">
+          @for (f of reference.value().features; track f.code) {
+            <label class="rc-check"><input type="checkbox" [checked]="form.controls.features.value.includes(f.code)" (change)="toggle(f.code, $any($event.target).checked)" />{{ f.name }}</label>
+          }
+        </div>
+      </fieldset>
+    }
+    <label class="rc-check"><input type="checkbox" formControlName="isActive" />{{ 'platform.plans.offered' | t }}</label>
+  </form>
+  <button rcDialogActions type="button" class="rc-btn" (click)="dialog.close()">{{ 'platform.cancel' | t }}</button>
+  <button rcDialogActions type="submit" form="plan-form" class="rc-btn rc-btn-primary" [disabled]="state.busy()" [attr.aria-busy]="state.busy()">{{ 'platform.plans.save' | t }}</button>
+</rc-dialog>

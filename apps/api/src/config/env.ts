@@ -9,6 +9,16 @@ const envSchema = z.object({
   CORS_ORIGINS: z.string().min(1).transform((s) => s.split(',').map((o) => o.trim()).filter(Boolean)),
   JWT_PRIVATE_KEY: pem,
   JWT_PUBLIC_KEY: pem,
+  /** Where the web app is reached; links in emails start with it. */
+  APP_URL: z.url().transform((s) => s.replace(/\/$/, '')),
+  SMTP_URL: z.string().regex(/^smtps?:\/\//),
+  MAIL_FROM: z.string().min(3),
+  /** 32 random bytes, base64. Encrypts two-step secrets. Losing it means everyone sets up two-step sign-in again. */
+  DATA_ENCRYPTION_KEY: z.string().transform((s) => Buffer.from(s, 'base64')).refine((b) => b.length === 32, 'must be 32 bytes in base64'),
+  /** Checks new passwords against Have I Been Pwned (sends 5 characters of a hash). Default: on in production. */
+  PASSWORD_BREACH_CHECK: z.enum(['on', 'off']).optional(),
+  /** Two-step sign-in for the platform team. On unless switched off on purpose. */
+  PLATFORM_TWO_STEP: z.enum(['on', 'off']).default('on'),
   /** Number of reverse proxies in front of the API, for correct client IPs. */
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   /** Increasing release number; 0 in development. */

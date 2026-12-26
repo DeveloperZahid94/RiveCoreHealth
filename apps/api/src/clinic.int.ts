@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import pg from 'pg';
+import { removeTestData } from '../../../tools/db/test-data.mjs';
 import { Database } from './infrastructure/database/db';
 import { startApp } from './testing';
 
@@ -12,7 +13,7 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 const owner = new pg.Client({ connectionString: process.env['DATABASE_MIGRATION_URL'] });
 // Two connections for many requests: contexts must not leak through the pool.
 const db = new Database(process.env['DATABASE_URL'] as string, undefined, 2);
-const clinics = ['a', 'b'].map((k) => ({ slug: `int-${k}-${randomUUID().slice(0, 8)}`, tenantId: randomUUID(), userId: randomUUID(), branchId: randomUUID() }));
+const clinics = ['a', 'b'].map((k) => ({ slug: `test-${k}-${randomUUID().slice(0, 8)}`, tenantId: randomUUID(), userId: randomUUID(), branchId: randomUUID() }));
 const [a, b] = clinics;
 let t: Awaited<ReturnType<typeof startApp>>;
 let tokenA: string, tokenB: string;
@@ -25,16 +26,17 @@ beforeAll(async () => {
     await owner.query(`INSERT INTO core.users (id, tenant_id, email, full_name, status) VALUES ($1, $2, $3, 'Owner', 'active')`, [c.userId, c.tenantId, `${c.slug}@example.test`]);
     await owner.query(`INSERT INTO core.user_roles VALUES ($1, $2, 'owner')`, [c.tenantId, c.userId]);
   }
+  const { rows } = await owner.query(
+    `WITH a AS (INSERT INTO auth.accounts (user_id) SELECT unnest($1::uuid[]) RETURNING id, user_id)
+     INSERT INTO auth.sessions (account_id, expires_at, ends_at) SELECT id, now() + interval '1 hour', now() + interval '1 hour' FROM a ORDER BY array_position($1, user_id) RETURNING id`,
+    [clinics.map((c) => c.userId)]);
+  const sessions = rows.map((r) => r.id);
   t = await startApp(db);
-  [tokenA, tokenB] = await Promise.all(clinics.map((c) => t.tokens.sign('staff', { ...c, sessionId: randomUUID() })));
+  [tokenA, tokenB] = await Promise.all(clinics.map((c, i) => t.tokens.sign('staff', { ...c, sessionId: sessions[i] })));
 });
 afterAll(async () => {
-  // No request here writes an audit row, so the fixtures can be removed.
-  for (const table of ['user_roles', 'users', 'branches']) {
-    await owner.query(`DELETE FROM core.${table} WHERE tenant_id = ANY ($1)`, [clinics.map((c) => c.tenantId)]);
-  }
-  await owner.query('DELETE FROM core.tenants WHERE id = ANY ($1)', [clinics.map((c) => c.tenantId)]);
   await Promise.all([owner.end(), t?.close(), db.close()]);
+  await removeTestData(process.env['DATABASE_MIGRATION_URL'] as string);
 });
 
 it('gives each clinic its own data, also under load on shared connections', async () => {

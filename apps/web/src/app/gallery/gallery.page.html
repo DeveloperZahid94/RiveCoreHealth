@@ -69,6 +69,8 @@
       <button type="button" class="rc-btn" (click)="dialog.open()">Open dialog</button>
       @if (lastResult()) {<span>Dialog result: {{ lastResult() }}</span>}
     </div>
+    @for (kind of kinds; track kind) {<rc-alert [kind]="kind">Example of a {{ kind }} message.</rc-alert>}
+    <label class="rc-check"><input type="checkbox" checked />Offered to new clinics</label>
     <div aria-busy="true"><span class="rc-skeleton" style="inline-size: 40%"></span></div>
     <rc-empty-state icon="calendar" heading="No appointments today" text="Booked appointments and walk-ins appear here.">
       <button type="button" class="rc-btn">Add walk-in</button>

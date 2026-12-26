@@ -25,6 +25,7 @@ Each decision has its reason, so it can be challenged on purpose instead of drif
 | 17 | Each branch has an IANA time zone. Timestamps are stored in UTC; reports use the branch's local day | "Today's collection" means the clinic's day |
 | 18 | **Patient files are private**: stored outside the web root, served only after an access check | Clinical documents must never have a public URL |
 | 19 | **Platform admins cannot read patient data by default** | Support access is a time-limited, audited grant |
+| 20 | **Passwords, two-step secrets, sessions and links live in their own schema, `auth`**, which `rivecore_exec` cannot use. Staff and platform admins share one implementation, kept apart by realm | A bug in any clinic function cannot reach a password hash or a session. One sign-in flow gets all the review instead of two |
 
 ## 2.2 Technology stack
 
@@ -87,6 +88,7 @@ libs/
   shared/domain/       pure logic: money, dates, dosage text, tooth numbering
   web/core/            auth store, HTTP interceptor, errors, idempotency, realtime
   web/ui/              design tokens, components, icons
+  web/auth/            sign-in, two-step, password and account pages, shared by staff and platform
 db/
   bootstrap/           roles (run once as superuser)
   migrations/          V###__name.sql   tables, indexes, RLS, grants
@@ -170,11 +172,15 @@ A tenant, branch or patient ID in a URL or body is only ever a *request*. It is 
 | Passwords | Argon2id; lockout after 5 failures for 15 minutes; same response and timing for unknown emails |
 | Access token | EdDSA JWT, 15 minutes, held in memory only |
 | Refresh token | Opaque, stored as SHA-256 hash, httpOnly `SameSite=Strict` cookie scoped to the realm's auth path, rotated on every use, reuse revokes the session family |
-| Session check | The session ID rides in the token and is checked on every request (short cache), so sign-out and suspension take effect at once |
-| Two-step sign-in | TOTP is mandatory for platform admins, optional for clinic staff, and can be required by an owner for chosen roles |
+| Session length | Staff: 12 hours unused, 30 days in all. Platform: 1 hour unused, 12 hours in all |
+| Lost answers | For 10 seconds a used refresh token still works, so a dropped connection does not sign anyone out. After that, reuse ends the session |
+| Session check | The session ID rides in the token and is checked on every request, so sign-out and suspension take effect at once |
+| Two-step sign-in | TOTP is mandatory for platform admins, optional for clinic staff, and can be required by an owner for chosen roles. `PLATFORM_TWO_STEP=off` lifts it for platform admins during development; when the setting is missing it is on |
 | Idle limit | Clinic-set idle timeout with a "still there?" prompt; shared front-desk computers need this |
 | Patient sign-in | Email address and one-time code, see [05](05-patient-portal.md) |
-| Invitations | Staff join by a single-use, expiring email link and set their own password |
+| Invitations | Staff join by a single-use email link (7 days) and set their own password. Reset links work for 30 minutes. The token is after the `#`, so it never reaches a server log |
+| Suspended clinic | Staff cannot sign in and their sessions end. The owner can sign in but only sees a notice. A closed clinic: nobody |
+| First Super Admin | `npm run admin:create` on the server prints an invitation link. Later ones are invited in the console |
 
 ## 2.9 Modules and plan limits
 

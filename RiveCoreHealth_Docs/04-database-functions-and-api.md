@@ -17,7 +17,7 @@ Function names are constants in code. A function name is never taken from a requ
 
 ## 4.2 Naming
 
-`<schema>.<entity>_<verb>`: `app.patient_create`, `app.appointment_book`, `app.invoice_issue`, `portal.appointment_cancel`, `plat.tenant_suspend`, `sys.auth_login`.
+`<schema>.<entity>_<verb>`: `app.patient_create`, `app.appointment_book`, `app.invoice_issue`, `portal.appointment_cancel`, `plat.tenant_status_set`, `sys.auth_begin`.
 
 Internal helpers that the API cannot call start with an underscore (`inv._move`, `bill._invoice_recalculate`) and have no `EXECUTE` grant to `rivecore_app`.
 
@@ -96,9 +96,9 @@ Messages are written for the user and say how to recover. No stack traces, table
 
 | Module | Functions |
 |---|---|
-| Auth (`sys`) | `auth_login`, `auth_rotate_session`, `auth_logout`, `password_reset_request`, `password_reset_confirm`, `invitation_accept`, `totp_verify`, `platform_login`, `platform_rotate_session` |
+| Auth (`sys`), staff and platform | `auth_password_get`, `auth_password_of`, `auth_failed`, `auth_begin`, `auth_challenge_get`, `auth_challenge_passed`, `auth_totp_start`, `auth_totp_get`, `auth_totp_confirm`, `auth_totp_off`, `auth_session_rotate`, `auth_session_active`, `auth_session_list`, `auth_session_end`, `auth_sign_out`, `auth_reset_request`, `auth_link_get`, `auth_password_set`, `auth_password_change` |
 | Portal auth (`sys`) | `public_clinic_get`, `public_availability_get`, `otp_request`, `otp_verify`, `portal_rotate_session` |
-| Platform (`plat`) | `tenant_create`, `tenant_list`, `tenant_get`, `tenant_update`, `tenant_suspend`, `tenant_reactivate`, `tenant_delete_start`, `tenant_delete_finish`, `tenant_theme_set`, `plan_save`, `subscription_set`, `tenant_feature_set`, `category_save`, `pack_publish`, `usage_get`, `support_access_request`, `support_access_approve`, `announcement_save`, `admin_save`, `audit_list` |
+| Platform (`plat`) | Built: `me_get`, `overview_get`, `reference_get`, `plan_list`, `plan_save`, `tenant_list`, `tenant_get`, `tenant_create`, `tenant_update`, `subscription_set` (plan, limits, modules), `tenant_status_set`, `owner_invite`, `admin_list`, `admin_invite`, `admin_reinvite`, `admin_update`, `admin_two_step_reset`, `admin_sign_out`, `audit_list`. Phase 10: `tenant_delete_start`, `tenant_delete_finish`, `category_save`, `pack_publish`, `usage_get`, `support_access_request`, `support_access_approve`, `announcement_save` |
 | Clinic (`app`) | `tenant_get`, `tenant_update`, `branch_save`, `branch_hours_set`, `room_save`, `service_save`, `staff_invite`, `staff_update`, `staff_deactivate`, `practitioner_save`, `schedule_set`, `schedule_exception_save`, `settings_get`, `settings_update` |
 | Patients (`app`) | `patient_create`, `patient_search`, `patient_get`, `patient_update`, `patient_duplicates_find`, `patient_merge`, `allergy_save`, `condition_save`, `medication_save`, `consent_record`, `document_add`, `document_list`, `patient_timeline_get` |
 | Scheduling (`app`) | `availability_get`, `appointment_book`, `appointment_reschedule`, `appointment_cancel`, `appointment_check_in`, `appointment_no_show`, `calendar_get`, `walk_in_create`, `queue_get`, `queue_call_next`, `queue_update` |
@@ -167,12 +167,27 @@ The contract for each function (parameters, return shape, permission, errors) is
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET / POST | `/platform/tenants` | List, onboard |
-| POST | `/platform/tenants/:id/suspend` | Suspend |
-| PUT | `/platform/tenants/:id/features` | Module overrides |
-| GET / PUT | `/platform/plans` | Plans |
+| GET / POST | `/platform/clinics` | List, onboard |
+| GET / PUT | `/platform/clinics/:id` | Detail, profile |
+| PUT | `/platform/clinics/:id/subscription` | Plan, limits, module overrides |
+| POST | `/platform/clinics/:id/status` | Suspend, reactivate, close; needs a reason |
+| POST | `/platform/clinics/:id/owners/:userId/invitation` | Invite the owner again |
+| GET / POST | `/platform/plans` | List, add; `PUT /platform/plans/:code` changes one |
+| GET / POST | `/platform/admins` | Team; change, reset two-step and sign out under `/:id` |
+| GET | `/platform/audit` | What the team did |
 | POST | `/platform/support-access` | Request support access |
 | GET | `/platform/usage` | Usage |
+
+### Sign-in
+
+The same endpoints for each realm, `staff` or `platform`:
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/auth/:realm/sign-in`, `/code` | Password, then the two-step code |
+| POST | `/auth/:realm/refresh`, `/sign-out` | Session cookie |
+| POST | `/auth/:realm/forgot-password`, `/link`, `/set-password` | Email links |
+| Various | `/:realm/account/...` | Own password, two-step sign-in, devices |
 
 Portal endpoints are in [05-patient-portal.md](05-patient-portal.md).
 

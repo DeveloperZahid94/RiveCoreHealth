@@ -1,0 +1,71 @@
+<h1 class="rc-page-title">{{ 'auth.account.title' | t }}</h1>
+
+<section class="rc-card rc-stack" aria-labelledby="account-password">
+  <h2 id="account-password">{{ 'auth.password' | t }}</h2>
+  @if (passwordState.summary()) {<rc-alert [requestId]="passwordState.requestId()">{{ passwordState.summary() }}</rc-alert>}
+  <form class="rc-stack" [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate>
+    <rc-field [label]="'auth.currentPassword' | t" [error]="passwordState.error('currentPassword')" [required]="true">
+      <input rcInput type="password" formControlName="currentPassword" autocomplete="current-password" />
+    </rc-field>
+    <rc-field [label]="'auth.newPassword' | t" [hint]="'auth.passwordHint' | t: { n: min }" [error]="newPasswordError()" [required]="true">
+      <input rcInput type="password" formControlName="newPassword" autocomplete="new-password" />
+    </rc-field>
+    <p class="rc-muted">{{ 'auth.change.note' | t }}</p>
+    <div><button class="rc-btn" [disabled]="passwordState.busy()" [attr.aria-busy]="passwordState.busy()">{{ 'auth.change.submit' | t }}</button></div>
+  </form>
+</section>
+
+<section class="rc-card rc-stack" aria-labelledby="account-two-step">
+  <h2 id="account-two-step">{{ 'auth.twoStep.title' | t }}</h2>
+  @if (recoveryCodes(); as codes) {
+    <rc-recovery-codes [codes]="codes" (saved)="codesSaved()" />
+  } @else if (setup(); as s) {
+    <form class="rc-stack" [formGroup]="codeForm" (ngSubmit)="confirm()" novalidate>
+      <rc-totp-setup [setup]="s" />
+      <rc-field [label]="'auth.code.label' | t" [error]="codeState.error('code')" [required]="true">
+        <input rcInput formControlName="code" inputmode="numeric" autocomplete="one-time-code" />
+      </rc-field>
+      <div class="rc-row">
+        <button class="rc-btn rc-btn-primary" [disabled]="codeState.busy()" [attr.aria-busy]="codeState.busy()">{{ 'auth.twoStep.confirm' | t }}</button>
+        <button type="button" class="rc-btn rc-btn-quiet" (click)="setup.set(undefined)">{{ 'auth.cancel' | t }}</button>
+      </div>
+    </form>
+  } @else {
+    <rc-load-state [of]="twoStep" />
+    @if (twoStep.hasValue()) {
+      @let on = twoStep.value().on;
+      <p>{{ (on ? 'auth.twoStep.on' : 'auth.twoStep.off') | t: { n: twoStep.value().recoveryCodesLeft } }}</p>
+      @if (auth.realm === 'staff') {
+        <form class="rc-stack" [formGroup]="confirmForm" (ngSubmit)="startOrStop(on)" novalidate>
+          @if (confirmState.summary() && !confirmState.error('password')) {<rc-alert [requestId]="confirmState.requestId()">{{ confirmState.summary() }}</rc-alert>}
+          <rc-field [label]="'auth.currentPassword' | t" [error]="confirmState.error('password')" [required]="true">
+            <input rcInput type="password" formControlName="password" autocomplete="current-password" />
+          </rc-field>
+          <div><button class="rc-btn" [class.rc-btn-danger]="on" [disabled]="confirmState.busy()" [attr.aria-busy]="confirmState.busy()">{{ (on ? 'auth.twoStep.stop' : 'auth.twoStep.start') | t }}</button></div>
+        </form>
+      }
+    }
+  }
+</section>
+
+<section class="rc-card rc-stack" aria-labelledby="account-devices">
+  <h2 id="account-devices">{{ 'auth.devices.title' | t }}</h2>
+  <rc-load-state [of]="devices" />
+  @if (devices.hasValue()) {
+    <div class="rc-table-wrap" tabindex="0" role="region" aria-labelledby="account-devices">
+      <table class="rc-table">
+        <thead><tr><th scope="col">{{ 'auth.devices.device' | t }}</th><th scope="col">{{ 'auth.devices.lastUsed' | t }}</th><th scope="col">{{ 'auth.devices.action' | t }}</th></tr></thead>
+        <tbody>
+          @for (d of devices.value(); track d.id) {
+            <tr>
+              <th scope="row">{{ deviceName(d) }}</th>
+              <td>{{ d.lastSeenAt | date: 'd MMM y, HH:mm' }}</td>
+              <td>@if (d.current) {<span class="rc-badge rc-badge-info">{{ 'auth.devices.this' | t }}</span>}
+                @else {<button type="button" class="rc-btn" (click)="endSession(d)" [attr.aria-label]="'auth.devices.endLabel' | t: { device: deviceName(d) }">{{ 'auth.devices.end' | t }}</button>}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

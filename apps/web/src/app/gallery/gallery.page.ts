@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, DOCUMENT, effect, inject, signal } from '@angular/core';
-import { Dialog, EmptyState, Field, Icon, InputDirective } from '@rivecore/ui';
+import { Alert, Dialog, EmptyState, Field, Icon, InputDirective } from '@rivecore/ui';
 import { ToastService } from '@rivecore/web-core';
 
 /**
@@ -8,7 +8,7 @@ import { ToastService } from '@rivecore/web-core';
  */
 @Component({
   selector: 'rc-gallery-page',
-  imports: [Dialog, EmptyState, Field, Icon, InputDirective],
+  imports: [Alert, Dialog, EmptyState, Field, Icon, InputDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './gallery.page.html',
   styles: `
@@ -22,6 +22,7 @@ import { ToastService } from '@rivecore/web-core';
 export default class GalleryPage {
   protected readonly toasts = inject(ToastService);
   protected readonly themes = ['teal', 'indigo', 'forest'];
+  protected readonly kinds = ['danger', 'warning', 'success', 'info'] as const;
   protected readonly theme = signal('teal');
   protected readonly dark = signal(false);
   protected readonly lastResult = signal('');

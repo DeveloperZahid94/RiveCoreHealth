@@ -8,6 +8,7 @@ Multi-tenant clinic management. `RiveCoreHealth_Docs/` is the reference: read `0
 - Function order: tenant status, feature, permission, branch, version check, audit, event. `SET search_path = pg_catalog, pg_temp`. `app` and `portal` files start with `SET LOCAL ROLE rivecore_exec`.
 - Tenant, user and patient-account context come **only** from the verified token (`tenantContext(req)`). An ID in a request is never proof of access.
 - Every `app` and `portal` function needs a cross-tenant case in `db/tests/`. `db:test` fails if one is never called.
+- Passwords, sessions and links are in schema `auth`. Only `sys` and `plat` functions may use it; never grant it to `rivecore_exec`.
 - Another tenant's rows answer "not found". Errors are `RC4xx` SQLSTATEs with the machine code in `HINT`.
 - Money: decimal strings on the wire, `toMinor()` / `fromMinor()` in TypeScript, never floats.
 - No patient data in URLs, logs, job payloads, events or error messages. Synthetic data only.
@@ -22,4 +23,5 @@ Multi-tenant clinic management. `RiveCoreHealth_Docs/` is the reference: read `0
 - `npm run db:up`, `db:migrate`, `db:status`, `db:test`: PostgreSQL in Docker on **localhost:5434**.
 - `npm run test:api`: API tests against that database.
 - `npm run dev`: API on 3100, web on 4300. Email is caught at http://localhost:8027.
-- `npx nx e2e web-e2e -- --project=chromium` (also `mobile-chrome`, `webkit`).
+- `npm run admin:create -- --email … --name …`: first Super Admin (prints the invitation link).
+- `npx nx e2e web-e2e -- --project=chromium` (also `mobile-chrome`, `webkit`). Test clinics use the slug prefix `test-`, test admins `@team.rivecore.test`; both are removed afterwards.

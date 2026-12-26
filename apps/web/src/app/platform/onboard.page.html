@@ -1,0 +1,66 @@
+<h1 class="rc-page-title">{{ 'platform.onboard.title' | t }}</h1>
+<rc-load-state [of]="options" />
+@if (options.hasValue()) {
+  @let o = options.value();
+  <form class="rc-stack" [formGroup]="form" (ngSubmit)="send()" novalidate>
+    @if (state.summary()) {<rc-alert [requestId]="state.requestId()">{{ state.summary() }}</rc-alert>}
+
+    <section class="rc-card rc-stack" aria-labelledby="ob-clinic">
+      <h2 id="ob-clinic">{{ 'platform.onboard.clinic' | t }}</h2>
+      <div class="rc-fields">
+        <rc-field [label]="'platform.field.name' | t" [error]="state.error('name')" [required]="true"><input rcInput formControlName="name" (input)="suggestSlug()" autocomplete="off" /></rc-field>
+        <rc-field [label]="'platform.field.slug' | t" [hint]="'platform.field.slugHint' | t: { slug: form.controls.slug.value }" [error]="state.error('slug')" [required]="true"><input rcInput formControlName="slug" autocomplete="off" autocapitalize="none" spellcheck="false" /></rc-field>
+      </div>
+      <fieldset class="rc-group">
+        <legend>{{ 'platform.field.categories' | t }}<span aria-hidden="true"> *</span></legend>
+        <div class="rc-fields">
+          @for (c of o.categories; track c.code) {
+            <label class="rc-check"><input type="checkbox" [checked]="form.controls.categories.value.includes(c.code)" (change)="toggle(c.code, $any($event.target).checked)" />{{ c.name }}</label>
+          }
+        </div>
+        @if (state.error('categories'); as e) {<rc-alert>{{ e }}</rc-alert>}
+      </fieldset>
+    </section>
+
+    <section class="rc-card rc-stack" aria-labelledby="ob-plan">
+      <h2 id="ob-plan">{{ 'platform.onboard.plan' | t }}</h2>
+      <div class="rc-fields">
+        <rc-field [label]="'platform.field.plan' | t" [error]="state.error('planCode')" [required]="true">
+          <select rcInput formControlName="planCode"><option value="" disabled>{{ 'platform.choose' | t }}</option>@for (p of o.plans; track p.code) {<option [value]="p.code">{{ p.name }}</option>}</select>
+        </rc-field>
+        <rc-field [label]="'platform.field.trialDays' | t" [hint]="'platform.field.trialDaysHint' | t" [error]="state.error('trialDays')" [required]="true"><input rcInput type="number" formControlName="trialDays" min="0" max="365" /></rc-field>
+        <rc-field [label]="'platform.field.theme' | t">
+          <select rcInput formControlName="theme">@for (x of themes; track x) {<option [value]="x">{{ themeLabel[x] | t }}</option>}</select>
+        </rc-field>
+      </div>
+      @if (missing().length) {<rc-alert kind="warning">{{ 'platform.onboard.missing' | t: { names: missing().join(', ') } }}</rc-alert>}
+    </section>
+
+    <section class="rc-card rc-stack" aria-labelledby="ob-branch">
+      <h2 id="ob-branch">{{ 'platform.onboard.branch' | t }}</h2>
+      <div class="rc-fields">
+        <rc-field [label]="'platform.field.branchName' | t" [error]="state.error('branchName')" [required]="true"><input rcInput formControlName="branchName" autocomplete="off" /></rc-field>
+        <rc-field [label]="'platform.field.timezone' | t" [error]="state.error('timezone')" [required]="true">
+          <select rcInput formControlName="timezone">@for (z of timezones; track z) {<option [value]="z">{{ z }}</option>}</select>
+        </rc-field>
+        <rc-field [label]="'platform.field.currency' | t" [hint]="'platform.field.currencyHint' | t" [error]="state.error('currency')" [required]="true">
+          <select rcInput formControlName="currency"><option value="" disabled>{{ 'platform.choose' | t }}</option>@for (c of currencies; track c) {<option [value]="c">{{ c }}</option>}</select>
+        </rc-field>
+      </div>
+    </section>
+
+    <section class="rc-card rc-stack" aria-labelledby="ob-owner">
+      <h2 id="ob-owner">{{ 'platform.onboard.owner' | t }}</h2>
+      <p class="rc-muted">{{ 'platform.onboard.ownerText' | t }}</p>
+      <div class="rc-fields">
+        <rc-field [label]="'platform.field.fullName' | t" [error]="state.error('ownerName')" [required]="true"><input rcInput formControlName="ownerName" autocomplete="off" /></rc-field>
+        <rc-field [label]="'platform.field.email' | t" [error]="state.error('ownerEmail')" [required]="true"><input rcInput type="email" formControlName="ownerEmail" autocomplete="off" /></rc-field>
+      </div>
+    </section>
+
+    <div class="rc-row">
+      <button class="rc-btn rc-btn-primary" [disabled]="state.busy()" [attr.aria-busy]="state.busy()">{{ 'platform.onboard.submit' | t }}</button>
+      <a class="rc-btn rc-btn-quiet" routerLink="/platform/clinics">{{ 'platform.cancel' | t }}</a>
+    </div>
+  </form>
+}

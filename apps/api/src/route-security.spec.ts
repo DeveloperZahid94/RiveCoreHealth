@@ -4,11 +4,16 @@ import type { Realm } from './common/security/tokens';
 import { startApp } from './testing';
 
 /** Reachable without signing in. Anything else must answer 401 before touching the database (A-7). */
-const PUBLIC = ['GET /health', 'GET /ready'];
+const PUBLIC = [
+  'GET /health', 'GET /ready',
+  ...['staff', 'platform'].flatMap((r) => ['sign-in', 'code', 'refresh', 'sign-out', 'forgot-password', 'link', 'set-password'].map((p) => `POST /auth/${r}/${p}`)),
+];
 
 const touched: string[] = [];
 const db = new Proxy({} as Database, {
   get: (_t, method) => (...args: unknown[]) => {
+    // The session check is part of signing in; every session here is open.
+    if (method === 'system') return Promise.resolve(true);
     touched.push(String(method));
     void args;
     return method === 'ping' ? Promise.resolve() : Promise.reject(Object.assign(new Error('patient Jane Doe, phone +1-SECRET-PHONE'), { code: 'XX000' }));
@@ -37,7 +42,7 @@ function routes(): string[] {
 }
 
 it('finds the routes it is meant to protect', () => {
-  expect(routes()).toEqual(expect.arrayContaining([...PUBLIC, 'GET /clinic', 'PUT /branches/:id']));
+  expect(routes()).toEqual(expect.arrayContaining([...PUBLIC, 'GET /clinic', 'PUT /branches/:id', 'POST /clinics/:id/status', 'DELETE /account/sessions/:id']));
 });
 
 describe.each(['staff', 'platform', 'portal'] as const)('the %s realm', (area) => {
@@ -57,12 +62,19 @@ describe.each(['staff', 'platform', 'portal'] as const)('the %s realm', (area) =
     for (const token of tokens) {
       for (const r of paths) {
         const [method, path] = r.split(' ');
-        const res = await t.request(method, `/api/v1/${area}${path.replace(':id', randomUUID())}`, token);
+        const res = await t.request(method, `/api/v1/${area}${path.replace(/:\w+/g, randomUUID())}`, token);
         expect([r, res.status]).toEqual([r, 401]);
       }
     }
     expect(touched).toEqual([]);
   });
+});
+
+it('refuses a valid token whose session has ended', async () => {
+  const ended = await startApp({ system: () => Promise.resolve(false) } as unknown as Database);
+  const res = await ended.request('GET', '/api/v1/staff/clinic', await ended.tokens.sign('staff', id));
+  expect([res.status, (await res.json()).error.code]).toEqual([401, 'session_ended']);
+  await ended.close();
 });
 
 it('answers in the standard error body, without leaking internals to the client or the log', async () => {

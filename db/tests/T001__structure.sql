@@ -6,7 +6,7 @@ BEGIN;
 DO $$
 DECLARE
     v text;
-    table_schemas text[] := ARRAY['core','clinic','patient','sched','emr','inv','bill'];
+    table_schemas text[] := ARRAY['auth','core','clinic','patient','sched','emr','inv','bill'];
     api_schemas   text[] := ARRAY['app','portal','plat','sys'];
 BEGIN
     -- T-2: every table with tenant_id (and tenants itself) has enabled + forced RLS and both policies.
@@ -58,6 +58,14 @@ BEGIN
     FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = ANY (table_schemas || 'meta'::text) AND has_function_privilege('rivecore_app', p.oid, 'EXECUTE');
     IF v IS NOT NULL THEN RAISE EXCEPTION 'FAIL T-4: the API role can execute internal functions: %', v; END IF;
+
+    -- Credentials are out of reach of every clinic and portal function.
+    IF has_schema_privilege('rivecore_exec', 'auth', 'USAGE') THEN RAISE EXCEPTION 'FAIL T-4: rivecore_exec can use the auth schema'; END IF;
+    -- A clinic function cannot change the clinic's plan, status or limits.
+    SELECT string_agg(a.attname, ', ') INTO v FROM pg_attribute a
+    WHERE a.attrelid = 'core.tenants'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+      AND a.attname NOT IN ('name', 'locale', 'theme', 'settings') AND has_column_privilege('rivecore_exec', a.attrelid, a.attnum, 'UPDATE');
+    IF v IS NOT NULL THEN RAISE EXCEPTION 'FAIL T-10: clinic functions can change tenants.%', v; END IF;
 
     SELECT string_agg(rolname, ', ') INTO v FROM pg_roles
     WHERE rolname IN ('rivecore_owner','rivecore_exec','rivecore_app') AND (rolsuper OR rolbypassrls OR rolcreaterole);

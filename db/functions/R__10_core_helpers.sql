@@ -48,16 +48,32 @@ BEGIN
     END IF;
 END $$;
 
--- A clinic's own setting wins over its plan.
-CREATE OR REPLACE FUNCTION core.has_feature(p_code text) RETURNS boolean
+-- A clinic's own setting wins over its plan. A module also needs the module it builds on
+-- (Pharmacy needs Inventory).
+CREATE OR REPLACE FUNCTION core.tenant_has_feature(p_tenant uuid, p_code text) RETURNS boolean
 LANGUAGE sql STABLE
 SET search_path = pg_catalog, pg_temp
 AS $$
-    SELECT coalesce(
-        (SELECT tf.enabled FROM core.tenant_features tf
-          WHERE tf.tenant_id = core.current_tenant() AND tf.feature_code = p_code),
+    SELECT coalesce(bool_and(coalesce(
+        (SELECT tf.enabled FROM core.tenant_features tf WHERE tf.tenant_id = p_tenant AND tf.feature_code = need.code),
         EXISTS (SELECT 1 FROM core.tenants t JOIN core.plan_features pf ON pf.plan_code = t.plan_code
-                 WHERE t.id = core.current_tenant() AND pf.feature_code = p_code))
+                 WHERE t.id = p_tenant AND pf.feature_code = need.code))), false)
+    FROM core.features f CROSS JOIN LATERAL unnest(array_remove(ARRAY[f.code, f.requires], NULL)) AS need (code)
+    WHERE f.code = p_code
+$$;
+
+CREATE OR REPLACE FUNCTION core.has_feature(p_code text) RETURNS boolean
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$ SELECT core.tenant_has_feature(core.current_tenant(), p_code) $$;
+
+-- The clinic's own limits, or those of its plan.
+CREATE OR REPLACE FUNCTION core.tenant_limits(p_tenant uuid, OUT max_branches int, OUT max_staff int, OUT max_storage_mb int)
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+    SELECT coalesce(t.max_branches, p.max_branches), coalesce(t.max_staff, p.max_staff), coalesce(t.max_storage_mb, p.max_storage_mb)
+    FROM core.tenants t JOIN core.subscription_plans p ON p.code = t.plan_code WHERE t.id = p_tenant
 $$;
 
 CREATE OR REPLACE FUNCTION core.assert_feature(p_code text) RETURNS void
@@ -146,12 +162,10 @@ DECLARE v_max int; v_used int;
 BEGIN
     PERFORM 1 FROM core.tenants WHERE id = core.current_tenant() FOR UPDATE;
     IF p_kind = 'branches' THEN
-        SELECT p.max_branches INTO v_max FROM core.tenants t JOIN core.subscription_plans p ON p.code = t.plan_code
-         WHERE t.id = core.current_tenant();
+        SELECT l.max_branches INTO v_max FROM core.tenant_limits(core.current_tenant()) l;
         SELECT count(*) INTO v_used FROM core.branches WHERE tenant_id = core.current_tenant() AND archived_at IS NULL;
     ELSIF p_kind = 'staff' THEN
-        SELECT p.max_staff INTO v_max FROM core.tenants t JOIN core.subscription_plans p ON p.code = t.plan_code
-         WHERE t.id = core.current_tenant();
+        SELECT l.max_staff INTO v_max FROM core.tenant_limits(core.current_tenant()) l;
         SELECT count(*) INTO v_used FROM core.users
          WHERE tenant_id = core.current_tenant() AND archived_at IS NULL AND status <> 'disabled';
     ELSE

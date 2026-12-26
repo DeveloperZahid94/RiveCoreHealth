@@ -1,0 +1,51 @@
+<div class="rc-page-head">
+  <h1 class="rc-page-title">{{ 'platform.admins.title' | t }}</h1>
+  <button type="button" class="rc-btn rc-btn-primary" (click)="openInvite()"><rc-icon name="plus" />{{ 'platform.admins.invite' | t }}</button>
+</div>
+<rc-load-state [of]="admins" />
+@if (admins.hasValue()) {
+  <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'platform.admins.title' | t">
+    <table class="rc-table">
+      <thead><tr><th scope="col">{{ 'platform.field.fullName' | t }}</th><th scope="col">{{ 'platform.field.email' | t }}</th><th scope="col">{{ 'platform.field.role' | t }}</th><th scope="col">{{ 'platform.clinics.status' | t }}</th>
+        <th scope="col">{{ 'platform.admins.twoStep' | t }}</th><th scope="col">{{ 'platform.admins.lastSignIn' | t }}</th><th scope="col">{{ 'platform.action' | t }}</th></tr></thead>
+      <tbody>
+        @for (a of admins.value(); track a.id) {
+          <tr>
+            <th scope="row">{{ a.fullName }}</th><td>{{ a.email }}</td><td>{{ roleLabel[a.role] | t }}</td><td><span class="rc-badge">{{ personLabel[a.status] | t }}</span></td>
+            <td>{{ (a.twoStep ? 'platform.yes' : 'platform.no') | t }}</td><td>{{ a.lastSignInAt | date: 'd MMM y, HH:mm' }}</td>
+            <td>@if (a.id === api.me()?.id) {<span class="rc-muted">{{ 'platform.admins.you' | t }}</span>}
+              @else {<button type="button" class="rc-btn" [attr.aria-label]="'platform.admins.manageLabel' | t: { name: a.fullName }" (click)="openEdit(a)">{{ 'platform.edit' | t }}</button>}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+<rc-dialog #inviteDialog [heading]="'platform.admins.invite' | t">
+  <form id="invite-form" class="rc-stack" [formGroup]="inviteForm" (ngSubmit)="invite()" novalidate>
+    @if (inviteState.summary()) {<rc-alert [requestId]="inviteState.requestId()">{{ inviteState.summary() }}</rc-alert>}
+    <rc-field [label]="'platform.field.fullName' | t" [error]="inviteState.error('fullName')" [required]="true"><input rcInput formControlName="fullName" autocomplete="off" /></rc-field>
+    <rc-field [label]="'platform.field.email' | t" [error]="inviteState.error('email')" [required]="true"><input rcInput type="email" formControlName="email" autocomplete="off" /></rc-field>
+    <rc-field [label]="'platform.field.role' | t" [hint]="'platform.admins.roleHint' | t"><select rcInput formControlName="role">@for (r of roles; track r) {<option [value]="r">{{ roleLabel[r] | t }}</option>}</select></rc-field>
+  </form>
+  <button rcDialogActions type="button" class="rc-btn" (click)="inviteDialog.close()">{{ 'platform.cancel' | t }}</button>
+  <button rcDialogActions type="submit" form="invite-form" class="rc-btn rc-btn-primary" [disabled]="inviteState.busy()" [attr.aria-busy]="inviteState.busy()">{{ 'platform.admins.send' | t }}</button>
+</rc-dialog>
+
+<rc-dialog #editDialog [heading]="editing()?.fullName ?? ''">
+  @if (editing(); as a) {
+    <form id="edit-form" class="rc-stack" [formGroup]="editForm" (ngSubmit)="save()" novalidate>
+      @if (editState.summary()) {<rc-alert [requestId]="editState.requestId()">{{ editState.summary() }}</rc-alert>}
+      <rc-field [label]="'platform.field.role' | t" [hint]="'platform.admins.roleHint' | t"><select rcInput formControlName="role">@for (r of roles; track r) {<option [value]="r">{{ roleLabel[r] | t }}</option>}</select></rc-field>
+      <label class="rc-check"><input type="checkbox" formControlName="enabled" />{{ 'platform.admins.enabled' | t }}</label>
+    </form>
+    <div class="rc-row">
+      @if (a.status === 'invited') {<button type="button" class="rc-btn" (click)="inviteAgain(a)">{{ 'platform.inviteAgain' | t }}</button>}
+      @if (a.sessions) {<button type="button" class="rc-btn" (click)="act(signOut(a))">{{ 'platform.admins.signOut' | t: { n: a.sessions } }}</button>}
+      @if (a.twoStep) {<button type="button" class="rc-btn" (click)="act(resetTwoStep(a))">{{ 'platform.admins.resetTwoStep' | t }}</button>}
+    </div>
+  }
+  <button rcDialogActions type="button" class="rc-btn" (click)="editDialog.close()">{{ 'platform.cancel' | t }}</button>
+  <button rcDialogActions type="submit" form="edit-form" class="rc-btn rc-btn-primary" [disabled]="editState.busy()" [attr.aria-busy]="editState.busy()">{{ 'platform.save' | t }}</button>
+</rc-dialog>

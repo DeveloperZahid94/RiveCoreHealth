@@ -3,13 +3,22 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 /** 24 x 24 stroke icons. Add a path here when a screen needs one. */
 const PATHS = {
   alert: 'M12 3 2 20h20L12 3ZM12 10v4M12 17v.5',
+  back: 'M19 12H5M11 6l-6 6 6 6',
   building: 'M4 21V4h11v17M15 9h5v12M2 21h20M8 8h3M8 12h3M8 16h3',
   calendar: 'M4 6h16v15H4zM4 11h16M8 3v5M16 3v5',
   check: 'm5 13 4 4L19 7',
+  chart: 'M4 20h16M7 20v-7M12 20V5M17 20v-10',
   close: 'M6 6l12 12M18 6 6 18',
   info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 11v5M12 8v-.5',
+  layers: 'm12 3 9 5-9 5-9-5 9-5ZM3 13l9 5 9-5',
+  list: 'M9 6h11M9 12h11M9 18h11M4 6h.5M4 12h.5M4 18h.5',
+  lock: 'M6 11h12v10H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
   menu: 'M4 7h16M4 12h16M4 17h16',
+  plus: 'M12 5v14M5 12h14',
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM20 20l-4-4',
+  signOut: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',
+  user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 21c1-4 4-6 8-6s7 2 8 6',
+  users: 'M9 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM2 20c.8-3.5 3.5-5 7-5s6.200 1.500 7 5M16 5.500a3.500 3.500 0 0 1 0 6.500M18 15.500c2 .7 3.300 2.200 4 4.500',
 } as const;
 export type IconName = keyof typeof PATHS;
 

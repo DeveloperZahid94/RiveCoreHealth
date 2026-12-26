@@ -13,6 +13,7 @@ export const clinicSchema = z.object({
   currency: z.string(),
   locale: z.string(),
   theme: z.string(),
+  trialEndsAt: z.string().nullable(),
   features: z.array(z.enum(FEATURES)),
   user: z.object({
     id: z.uuid(),

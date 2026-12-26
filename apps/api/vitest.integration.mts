@@ -4,5 +4,5 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   root: import.meta.dirname,
   resolve: { tsconfigPaths: true },
-  test: { name: 'api-integration', globals: true, environment: 'node', include: ['src/**/*.int.ts'] },
+  test: { name: 'api-integration', globals: true, environment: 'node', include: ['src/**/*.int.ts'], fileParallelism: false },
 });

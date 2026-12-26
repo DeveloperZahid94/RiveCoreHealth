@@ -34,10 +34,10 @@ Proof:
 
 See [02-solution-architecture.md](02-solution-architecture.md) section 2.8. Additional rules:
 
-- Password policy: minimum 12 characters, checked against a breached-password list, no forced rotation.
+- Password policy: minimum 12 characters, checked against a breached-password list, no forced rotation. The check asks Have I Been Pwned and sends only the first 5 characters of a hash. It is on in production (`PASSWORD_BREACH_CHECK`); if the service is down, the password is accepted.
 - Password change and reset end all other sessions.
-- TOTP secrets are encrypted at rest with a key held outside the database. Recovery codes are single-use and hashed.
-- Platform console: TOTP mandatory, optional IP allow-list, shorter session lifetime.
+- TOTP secrets are encrypted at rest with a key held outside the database (`DATA_ENCRYPTION_KEY`). Losing the key means everyone with two-step sign-in must set it up again, so keep it with the backups' keys, not with the backups. Recovery codes are single-use and hashed.
+- Platform console: TOTP mandatory (`PLATFORM_TWO_STEP`; may be off only in development, the API logs a warning in production), optional IP allow-list, shorter session lifetime.
 - Signing out in one tab signs out the other tabs.
 
 ## 6.4 Application security

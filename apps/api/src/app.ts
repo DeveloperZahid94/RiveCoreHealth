@@ -9,20 +9,28 @@ import { API_BASE, BUILD_HEADER, CLIENT_HEADER, IDEMPOTENCY_HEADER } from '@rive
 import { authenticate } from './common/middleware/authenticate';
 import { errorHandler, notFoundHandler } from './common/middleware/error-handler';
 import { limiter } from './common/rate-limit';
+import { requireTrustedOrigin } from './common/middleware/trusted-origin';
+import { SecretBox } from './common/security/secrets';
+import { SessionGuard } from './common/security/session-guard';
 import type { TokenService } from './common/security/tokens';
 import type { Env } from './config/env';
 import type { Database } from './infrastructure/database/db';
+import type { Mailer } from './infrastructure/mail/mailer';
+import { accountRoutes, authRoutes } from './modules/auth/auth.routes';
+import { SignIn, type SignInDeps } from './modules/auth/sign-in';
 import { clinicRoutes } from './modules/clinic/clinic.routes';
 import { healthRoutes } from './modules/health/health.routes';
+import { platformRoutes } from './modules/platform/platform.routes';
 
 export interface AppDeps {
   env: Env;
   db: Database;
   tokens: TokenService;
+  mailer: Mailer;
   logger: Logger;
 }
 
-export function createApp({ env, db, tokens, logger }: AppDeps) {
+export function createApp({ env, db, tokens, mailer, logger }: AppDeps) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', env.TRUST_PROXY);
@@ -62,14 +70,26 @@ export function createApp({ env, db, tokens, logger }: AppDeps) {
   app.use(healthRoutes(db));
   app.use(limiter({ windowMinutes: 1, limit: env.NODE_ENV === 'production' ? 600 : 6000 }));
 
+  const production = env.NODE_ENV === 'production';
+  const guard = new SessionGuard(db);
+  const deps: SignInDeps = {
+    db, tokens, guard, mailer, box: new SecretBox(env.DATA_ENCRYPTION_KEY), appUrl: env.APP_URL,
+    platformTwoStep: env.PLATFORM_TWO_STEP === 'on',
+    checkBreaches: env.PASSWORD_BREACH_CHECK ? env.PASSWORD_BREACH_CHECK === 'on' : production,
+  };
+  const staff = new SignIn('staff', deps), platform = new SignIn('platform', deps);
+
   const api = express.Router();
   api.use(healthRoutes(db)); // also here, where the web app can reach it to see when the connection is back
   // Sign-in is checked before the body is even read (rule A-7).
-  api.use('/staff', authenticate(tokens, 'staff'));
-  api.use('/platform', authenticate(tokens, 'platform'));
-  api.use('/portal', authenticate(tokens, 'patient'));
+  api.use('/auth', requireTrustedOrigin(env.CORS_ORIGINS));
+  api.use('/staff', authenticate(tokens, guard, 'staff'));
+  api.use('/platform', authenticate(tokens, guard, 'platform'));
+  api.use('/portal', authenticate(tokens, guard, 'patient'));
   api.use(compression(), express.json({ limit: '100kb' }));
-  api.use('/staff', clinicRoutes(db));
+  api.use(authRoutes('staff', staff, production), authRoutes('platform', platform, production));
+  api.use('/staff', accountRoutes('staff', staff, production), clinicRoutes(db));
+  api.use('/platform', accountRoutes('platform', platform, production), platformRoutes(db, guard, staff, platform));
 
   app.use(API_BASE, api);
   app.use(notFoundHandler);

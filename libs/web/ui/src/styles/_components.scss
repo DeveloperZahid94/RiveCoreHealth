@@ -10,11 +10,91 @@
   margin-inline: auto;
   padding: var(--rc-space-6) var(--rc-space-4);
 }
+.rc-narrow {
+  display: block;
+  max-inline-size: 40rem;
+  margin-inline: auto;
+  padding: var(--rc-space-8) var(--rc-space-4);
+}
+// Page heading with its main action.
+.rc-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rc-space-3);
+  margin-block-end: var(--rc-space-6);
+  .rc-page-title {
+    margin: 0;
+  }
+}
+// Vertical rhythm for pages, cards and forms.
+.rc-stack {
+  display: grid;
+  gap: var(--rc-space-4);
+  min-inline-size: 0;
+}
+.rc-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rc-space-3);
+}
+.rc-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--rc-space-4);
+}
+.rc-muted {
+  color: var(--rc-text-muted);
+}
+.rc-group {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  legend {
+    padding: 0;
+    font-weight: 600;
+  }
+}
+.rc-check {
+  display: flex;
+  align-items: center;
+  gap: var(--rc-space-3);
+  min-block-size: var(--rc-target);
+  cursor: pointer;
+  input {
+    flex: none;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    margin: 0;
+    accent-color: var(--rc-brand);
+  }
+}
+.rc-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--rc-space-4);
+  margin: 0;
+  dt {
+    color: var(--rc-text-muted);
+    font-size: var(--rc-text-xs);
+  }
+  dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}
 .rc-card {
   background: var(--rc-surface-raised);
   border: 1px solid var(--rc-border);
   border-radius: var(--rc-radius-card);
   padding: var(--rc-space-6);
+  h2 {
+    font-size: var(--rc-text-lg);
+  }
 }
 
 // Buttons. One .rc-btn-primary per screen.
