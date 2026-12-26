@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, type ElementRef, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, type ElementRef, inject, input, signal, viewChild } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AREA_AUTH, TranslatePipe } from '@rivecore/web-core';
 import { Icon, type IconName } from './icon';
+import { IdleDialog } from './idle-dialog';
 
 export interface NavItem {
   /** Language-file key. */
@@ -13,10 +14,14 @@ export interface NavItem {
   exact?: boolean;
 }
 
+/** A value, or a signal that follows changes, such as a new clinic name. */
+type Live<T> = T | (() => T);
+const now = <T>(v: Live<T>): T => (typeof v === 'function' ? (v as () => T)() : v);
+
 /** Frame of the staff and platform areas: side navigation, a drawer on small screens. Inputs come from route data. */
 @Component({
   selector: 'rc-shell',
-  imports: [Icon, RouterLink, RouterLinkActive, RouterOutlet, TranslatePipe],
+  imports: [Icon, IdleDialog, RouterLink, RouterLinkActive, RouterOutlet, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(keydown.escape)': 'closeMenu()' },
   template: `
@@ -26,7 +31,7 @@ export interface NavItem {
               [attr.aria-label]="(open() ? 'app.closeMenu' : 'app.menu') | t" (click)="open.set(!open())">
         <rc-icon [name]="open() ? 'close' : 'menu'" />
       </button>
-      <strong>{{ 'app.name' | t }}</strong><span class="area">{{ (area() ?? '') | t }}</span>
+      <strong>{{ 'app.name' | t }}</strong><span class="area">{{ areaNow() | t }}</span>
       @if (auth && auth.session(); as s) {
         <a class="rc-btn rc-btn-quiet person" [routerLink]="auth.base + '/account'" [attr.aria-label]="'app.account' | t: { name: s.user.fullName }">
           <rc-icon name="user" /><span>{{ s.user.fullName }}</span></a>
@@ -34,13 +39,14 @@ export interface NavItem {
       }
     </header>
     <nav id="rc-nav" [class.open]="open()" [attr.aria-label]="'app.mainNav' | t">
-      @for (item of nav(); track item.link) {
+      @for (item of navNow(); track item.link) {
         <a [routerLink]="item.link" routerLinkActive="active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: !!item.exact }">
           <rc-icon [name]="item.icon" />{{ item.label | t }}
         </a>
       }
     </nav>
     <main #main id="main" tabindex="-1"><router-outlet /></main>
+    <rc-idle-dialog />
   `,
   styles: `
     :host { display: grid; grid-template: 'head head' auto 'nav main' 1fr / var(--rc-nav-width) minmax(0, 1fr); min-block-size: 100dvh; }
@@ -73,8 +79,10 @@ export interface NavItem {
 })
 export class Shell {
   /** A language-file key, or the clinic's own name. */
-  readonly area = input<string>();
-  readonly nav = input<readonly NavItem[]>([]);
+  readonly area = input<Live<string | undefined>>();
+  readonly nav = input<Live<readonly NavItem[]>>([]);
+  protected readonly areaNow = computed(() => now(this.area()) ?? '');
+  protected readonly navNow = computed(() => now(this.nav()));
   protected readonly auth = inject(AREA_AUTH, { optional: true });
   protected readonly open = signal(false);
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');

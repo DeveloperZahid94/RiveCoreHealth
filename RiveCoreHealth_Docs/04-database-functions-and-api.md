@@ -99,7 +99,7 @@ Messages are written for the user and say how to recover. No stack traces, table
 | Auth (`sys`), staff and platform | `auth_password_get`, `auth_password_of`, `auth_failed`, `auth_begin`, `auth_challenge_get`, `auth_challenge_passed`, `auth_totp_start`, `auth_totp_get`, `auth_totp_confirm`, `auth_totp_off`, `auth_session_rotate`, `auth_session_active`, `auth_session_list`, `auth_session_end`, `auth_sign_out`, `auth_reset_request`, `auth_link_get`, `auth_password_set`, `auth_password_change` |
 | Portal auth (`sys`) | `public_clinic_get`, `public_availability_get`, `otp_request`, `otp_verify`, `portal_rotate_session` |
 | Platform (`plat`) | Built: `me_get`, `overview_get`, `reference_get`, `plan_list`, `plan_save`, `tenant_list`, `tenant_get`, `tenant_create`, `tenant_update`, `subscription_set` (plan, limits, modules), `tenant_status_set`, `owner_invite`, `admin_list`, `admin_invite`, `admin_reinvite`, `admin_update`, `admin_two_step_reset`, `admin_sign_out`, `audit_list`. Phase 10: `tenant_delete_start`, `tenant_delete_finish`, `category_save`, `pack_publish`, `usage_get`, `support_access_request`, `support_access_approve`, `announcement_save` |
-| Clinic (`app`) | `tenant_get`, `tenant_update`, `branch_save`, `branch_hours_set`, `room_save`, `service_save`, `staff_invite`, `staff_update`, `staff_deactivate`, `practitioner_save`, `schedule_set`, `schedule_exception_save`, `settings_get`, `settings_update` |
+| Clinic (`app`) | `tenant_get`, `setup_get`, `settings_get`, `settings_update` (one section at a time), `number_format_set`, `tax_rate_save`, `payment_method_save`, `branch_list`, `branch_get`, `branch_save`, `branch_hours_set`, `branch_archive`, `room_save`, `service_list`, `service_save`, `staff_reference_get`, `staff_list`, `staff_save` (without an id: invites), `staff_reinvite`, `staff_enable`, `staff_two_step_reset`, `practitioner_save`, `practitioner_list`, `schedule_get`, `schedule_set`, `schedule_exception_add`, `schedule_exception_cancel` |
 | Patients (`app`) | `patient_create`, `patient_search`, `patient_get`, `patient_update`, `patient_duplicates_find`, `patient_merge`, `allergy_save`, `condition_save`, `medication_save`, `consent_record`, `document_add`, `document_list`, `patient_timeline_get` |
 | Scheduling (`app`) | `availability_get`, `appointment_book`, `appointment_reschedule`, `appointment_cancel`, `appointment_check_in`, `appointment_no_show`, `calendar_get`, `walk_in_create`, `queue_get`, `queue_call_next`, `queue_update` |
 | EMR (`app`) | `encounter_start`, `encounter_get`, `vitals_save`, `note_save`, `diagnosis_save`, `procedure_add`, `encounter_sign`, `addendum_add`, `template_list`, `template_save`, `form_response_save`, `prescription_save`, `prescription_issue`, `prescription_cancel`, `rx_favourite_save` |
@@ -137,6 +137,13 @@ The contract for each function (parameters, return shape, permission, errors) is
 
 | Method | Endpoint | Purpose |
 |---|---|---|
+| GET | `/staff/setup` | First-run checklist, counted from the data |
+| GET / PUT | `/staff/settings`, `/staff/settings/:section` | Clinic settings |
+| PUT | `/staff/branches/:id/hours` | Opening hours and holidays |
+| GET / POST | `/staff/services` | List, add; `PUT /staff/services/:id` changes one |
+| GET / POST | `/staff/people` | List, invite; `PUT /staff/people/:id` changes access |
+| PUT | `/staff/people/:id/practitioner` | Makes someone a person who sees patients |
+| GET / PUT | `/staff/practitioners/:id/schedule` | Normal week |
 | GET | `/staff/patients?q=` | Search |
 | POST | `/staff/patients` | Register |
 | GET | `/staff/patients/:id` | Profile with banner data |

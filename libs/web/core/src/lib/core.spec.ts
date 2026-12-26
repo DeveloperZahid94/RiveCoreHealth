@@ -64,7 +64,7 @@ it('loads a new version at the next navigation, but not over unsaved work', asyn
   expect(update.available()).toBe(false);
   update.seen(6);
   expect(update.available()).toBe(true);
-  const saved = update.holdUnsaved();
+  const saved = update.watchUnsaved(() => true);
   await router.navigateByUrl('/one');
   expect(load).not.toHaveBeenCalled();
   saved();

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DOCUMENT, effect, inject, signal } from '@angular/core';
-import { Alert, Dialog, EmptyState, Field, Icon, InputDirective } from '@rivecore/ui';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { Alert, Dialog, EmptyState, Field, Icon, InputDirective, type Period, WeekHours } from '@rivecore/ui';
 import { ToastService } from '@rivecore/web-core';
 
 /**
@@ -8,7 +9,7 @@ import { ToastService } from '@rivecore/web-core';
  */
 @Component({
   selector: 'rc-gallery-page',
-  imports: [Alert, Dialog, EmptyState, Field, Icon, InputDirective],
+  imports: [Alert, Dialog, EmptyState, Field, Icon, InputDirective, ReactiveFormsModule, WeekHours],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './gallery.page.html',
   styles: `
@@ -25,6 +26,10 @@ export default class GalleryPage {
   protected readonly kinds = ['danger', 'warning', 'success', 'info'] as const;
   protected readonly theme = signal('teal');
   protected readonly dark = signal(false);
+  protected readonly rooms = [{ id: '1', name: 'Room 1' }, { id: '2', name: 'Chair 2' }];
+  protected readonly week = new FormControl<Period[]>([
+    { weekday: 1, from: '09:00', to: '13:00', roomId: '1' }, { weekday: 1, from: '14:00', to: '18:00' }, { weekday: 3, from: '09:00', to: '13:00' }, { weekday: 3, from: '12:00', to: '15:00' },
+  ]);
   protected readonly lastResult = signal('');
 
   constructor() {

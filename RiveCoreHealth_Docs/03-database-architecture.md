@@ -65,7 +65,8 @@ Tables marked *(later)* are not built in v1.
 | `clinic_categories` | Dental, General Practice and others |
 | `tenant_categories` | Categories a tenant uses |
 | `usage_counters` | Staff, patients, storage, emails sent per tenant and month |
-| `number_sequences` | Gap-free counters per tenant (MRN, invoice, receipt, purchase order) |
+| `number_sequences` | Gap-free counters per tenant (MRN, invoice, receipt, purchase order), with prefix and digits. The next number can only be raised |
+| `branch_hours`, `branch_holidays` | When a branch is open, in its local time |
 | `platform_admins` | Super Admin team: name, email, role (`super_admin`, `support`, `billing`). No tenant |
 | `platform_audit` | Append-only. What the platform team did, with the reason |
 | `announcements` | Platform notices |
@@ -111,14 +112,14 @@ Failed sign-ins and locks are written to the audit log of the clinic or the plat
 | Table | Notes |
 |---|---|
 | `specialties` | Platform catalogue |
-| `tenant_specialties` | Specialties a tenant offers |
-| `practitioners` | One per clinician user: registration number, title, fee, signature, portal visibility |
-| `practitioner_specialties`, `practitioner_branches` | |
-| `rooms` | Type: consultation room, dental chair, procedure room |
-| `service_categories`, `services` | Duration, price, tax rate, module, portal bookable |
-| `practitioner_services` | Who offers what, optional price override |
-| `schedules` | Weekly template per practitioner and branch, with breaks |
-| `schedule_exceptions` | Leave, blocked time, extra sessions |
+| `practitioners` | One per clinician user: registration number, title, portal visibility; signature image in Phase 3. The branches are those of the user |
+| `practitioner_specialties` | |
+| `rooms` | Per branch. Kind: consultation room, dental chair, procedure room |
+| `service_categories`, `services` | Duration, price (empty = not set yet), tax rate, portal bookable |
+| `practitioner_services` | Who offers what, with the person's own fee where it differs |
+| `schedules` | Normal week per practitioner and branch, in the branch's local time. A break is the gap between two rows. No overlaps, also not between branches |
+| `schedule_exceptions` | Leave (whole days or some hours; one branch or all) and extra sessions. Cancelled, never deleted |
+| `pack_services` | Services each clinic category starts with. A clinic gets its own copy |
 
 ### `patient`
 
@@ -198,7 +199,7 @@ Ledger movement types: `receipt`, `dispense`, `sale`, `patient_return`, `transfe
 
 | Table | Notes |
 |---|---|
-| `tax_rates`, `payment_methods` | Per tenant |
+| `tax_rates`, `payment_methods` | Per tenant. A rate's percentage never changes: a new percentage is a new rate |
 | `invoices` | Kind (`visit`, `pharmacy`), number, patient, branch, status (`draft`, `issued`, `partly_paid`, `paid`, `void`), totals |
 | `invoice_items` | Source (service, procedure, plan item, dispensation, manual), quantity, price, discount, tax. Price and name are snapshots |
 | `payments` | Method, amount, reference, received by, idempotency key. Append-only |

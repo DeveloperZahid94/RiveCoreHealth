@@ -1,0 +1,116 @@
+<a class="rc-btn rc-btn-quiet back" routerLink="/settings/staff"><rc-icon name="back" />{{ 'staff.people.title' | t }}</a>
+<rc-load-state [of]="data" />
+@if (data.hasValue()) {
+  @let d = data.value();
+  @let p = d.person;
+  <h1 class="rc-page-title">{{ p ? p.fullName : ('staff.people.invite' | t) }}</h1>
+  <div class="rc-stack">
+    <section class="rc-card" aria-labelledby="p-access">
+      <form class="rc-stack" [formGroup]="access" (ngSubmit)="saveAccess(p)" novalidate>
+        <h2 id="p-access">{{ 'staff.person.access' | t }}</h2>
+        @if (locked()) {<p class="rc-muted">{{ 'staff.person.ownAccess' | t }}</p>}
+        @if (accessState.summary()) {<rc-alert [requestId]="accessState.requestId()">{{ accessState.summary() }}</rc-alert>}
+        <div class="rc-fields">
+          <rc-field [label]="'staff.field.fullName' | t" [error]="accessState.error('fullName')" [required]="true"><input rcInput formControlName="fullName" autocomplete="off" /></rc-field>
+          <rc-field [label]="'staff.field.email' | t" [hint]="(p ? 'staff.person.emailFixed' : 'staff.person.emailHint') | t" [error]="accessState.error('email')" [required]="true"><input rcInput type="email" formControlName="email" autocomplete="off" /></rc-field>
+        </div>
+        <fieldset class="rc-group" [disabled]="locked()">
+          <legend>{{ 'staff.field.roles' | t }}</legend>
+          <div class="rc-fields">
+            @for (r of roles(); track r.code) {
+              <label class="rc-check"><input type="checkbox" [checked]="access.controls.roles.value.includes(r.code)" [disabled]="isSelf() && r.code === 'owner'" (change)="toggle(access.controls.roles, r.code, $any($event.target).checked)" />{{ r.name }}</label>
+            }
+          </div>
+          @if (accessState.error('roles')) {<rc-alert>{{ 'staff.person.chooseRole' | t }}</rc-alert>}
+        </fieldset>
+        @if (everyBranch()) {
+          <p class="rc-muted">{{ 'staff.person.everyBranch' | t }}</p>
+        } @else {
+          <fieldset class="rc-group" [disabled]="locked()">
+            <legend>{{ 'staff.branches.title' | t }}</legend>
+            <div class="rc-fields">
+              @for (b of d.branches; track b.id) {
+                <label class="rc-check"><input type="checkbox" [checked]="access.controls.branchIds.value.includes(b.id)" (change)="toggle(access.controls.branchIds, b.id, $any($event.target).checked)" />{{ b.name }}</label>
+              }
+            </div>
+            @if (accessState.error('branchIds')) {<rc-alert>{{ 'staff.person.chooseBranch' | t }}</rc-alert>}
+          </fieldset>
+        }
+        @if (!locked()) {
+          <div><button class="rc-btn" [class.rc-btn-primary]="!p" [disabled]="accessState.busy()" [attr.aria-busy]="accessState.busy()">{{ (p ? 'staff.person.saveAccess' : 'staff.person.send') | t }}</button></div>
+        }
+      </form>
+    </section>
+
+    @if (p) {
+      <section class="rc-card" aria-labelledby="p-practice">
+        <form class="rc-stack" [formGroup]="practice" (ngSubmit)="savePractice(p)" novalidate>
+          <h2 id="p-practice">{{ 'staff.person.practice' | t }}</h2>
+          @if (practiceState.summary()) {<rc-alert [requestId]="practiceState.requestId()">{{ practiceState.summary() }}</rc-alert>}
+          <label class="rc-check"><input type="checkbox" formControlName="active" />{{ 'staff.person.sees' | t }}</label>
+          @if (sees()) {
+            @if (!p.roles.includes('doctor')) {<rc-alert kind="info">{{ 'staff.person.needsRole' | t }}</rc-alert>}
+            <div class="rc-fields">
+              <rc-field [label]="'staff.person.jobTitle' | t" [hint]="'staff.person.jobTitleHint' | t" [error]="practiceState.error('title')"><input rcInput formControlName="title" autocomplete="off" /></rc-field>
+              <rc-field [label]="'staff.person.registration' | t" [hint]="'staff.person.registrationHint' | t" [error]="practiceState.error('registrationNo')"><input rcInput formControlName="registrationNo" autocomplete="off" /></rc-field>
+            </div>
+            <fieldset class="rc-group">
+              <legend>{{ 'staff.person.specialties' | t }}</legend>
+              <div class="rc-fields">
+                @for (s of d.reference.specialties; track s.code) {
+                  <label class="rc-check"><input type="checkbox" [checked]="practice.controls.specialties.value.includes(s.code)" (change)="toggle(practice.controls.specialties, s.code, $any($event.target).checked)" />{{ s.name }}</label>
+                }
+              </div>
+            </fieldset>
+            @if (store.has('portal')) {<label class="rc-check"><input type="checkbox" formControlName="portalVisible" />{{ 'staff.person.portal' | t }}</label>}
+            @if (p.practitioner && d.services.length) {
+              <h3 id="p-services">{{ 'staff.person.services' | t }}</h3>
+              <p class="rc-muted">{{ 'staff.person.servicesText' | t }}</p>
+              <div class="rc-table-wrap" tabindex="0" role="region" aria-labelledby="p-services">
+                <table class="rc-table">
+                  <thead><tr><th scope="col">{{ 'staff.service.name' | t }}</th><th scope="col" class="rc-num">{{ 'staff.service.price' | t }}</th><th scope="col">{{ 'staff.person.ownPrice' | t }}</th></tr></thead>
+                  <tbody>
+                    @for (s of d.services; track s.id) {
+                      @let o = offer(s.id);
+                      <tr>
+                        <th scope="row"><label class="rc-check"><input type="checkbox" [checked]="!!o" (change)="setOffer(s.id, $any($event.target).checked)" />{{ s.name }}</label></th>
+                        <td class="rc-num">{{ s.price }}</td>
+                        <td><input class="rc-input price" inputmode="decimal" autocomplete="off" [value]="o?.price ?? ''" [disabled]="!o" [attr.aria-label]="'staff.person.ownPriceFor' | t: { name: s.name }" [attr.aria-invalid]="(o && wrongPrice(o)) || null" (change)="setOffer(s.id, true, $any($event.target).value)" /></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              @if (practiceState.error('services')) {<rc-alert>{{ 'staff.service.amount' | t }}</rc-alert>}
+            }
+          }
+          @if (sees() || p.practitioner) {
+            <div class="rc-row">
+              <button class="rc-btn" [class.rc-btn-primary]="!p.practitioner" [disabled]="practiceState.busy()" [attr.aria-busy]="practiceState.busy()">{{ 'staff.person.savePractice' | t }}</button>
+              @if (p.practitioner?.active && store.can('settings.manage')) {<a class="rc-btn" routerLink="/settings/schedules" [queryParams]="{ person: p.practitioner.id }"><rc-icon name="calendar" />{{ 'staff.person.setHours' | t }}</a>}
+            </div>
+          }
+        </form>
+      </section>
+
+      <section class="rc-card rc-stack" aria-labelledby="p-signin">
+        <h2 id="p-signin">{{ 'staff.person.signIn' | t }}</h2>
+        @if (signInState.summary()) {<rc-alert [requestId]="signInState.requestId()">{{ signInState.summary() }}</rc-alert>}
+        <dl class="rc-facts">
+          <div><dt>{{ 'staff.field.status' | t }}</dt><dd>{{ label[p.status] | t }}</dd></div>
+          <div><dt>{{ 'staff.people.lastSignIn' | t }}</dt><dd>{{ p.lastSignInAt ? (p.lastSignInAt | date: 'd MMM y, HH:mm') : ('staff.person.never' | t) }}</dd></div>
+          <div><dt>{{ 'staff.person.twoStep' | t }}</dt><dd>{{ (p.twoStep ? 'staff.person.on' : 'staff.person.off') | t }}</dd></div>
+        </dl>
+        @if (!isSelf()) {
+          <div class="rc-row">
+            @if (p.status === 'invited') {<button type="button" class="rc-btn" [disabled]="signInState.busy()" (click)="inviteAgain(p)">{{ 'staff.person.inviteAgain' | t }}</button>}
+            @if (p.twoStep) {<button type="button" class="rc-btn" [disabled]="signInState.busy()" (click)="resetTwoStep(p)">{{ 'staff.person.resetTwoStep' | t }}</button>}
+            @if (p.status === 'disabled') {<button type="button" class="rc-btn" [disabled]="signInState.busy()" (click)="enable(p, true)">{{ 'staff.person.enable' | t }}</button>}
+            @else {<button type="button" class="rc-btn rc-btn-danger" [disabled]="signInState.busy()" (click)="enable(p, false)">{{ 'staff.person.disable' | t }}</button>}
+          </div>
+          <p class="rc-muted">{{ 'staff.person.disableText' | t }}</p>
+        }
+      </section>
+    }
+  </div>
+}

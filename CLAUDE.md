@@ -24,4 +24,5 @@ Multi-tenant clinic management. `RiveCoreHealth_Docs/` is the reference: read `0
 - `npm run test:api`: API tests against that database.
 - `npm run dev`: API on 3100, web on 4300. Email is caught at http://localhost:8027.
 - `npm run admin:create -- --email … --name …`: first Super Admin (prints the invitation link).
+- `npm run demo`: a demo clinic and accounts on the local database. The sign-in page offers them in development builds only.
 - `npx nx e2e web-e2e -- --project=chromium` (also `mobile-chrome`, `webkit`). Test clinics use the slug prefix `test-`, test admins `@team.rivecore.test`; both are removed afterwards.

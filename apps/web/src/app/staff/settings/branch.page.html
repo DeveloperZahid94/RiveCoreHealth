@@ -1,0 +1,81 @@
+<a class="rc-btn rc-btn-quiet back" routerLink="/settings/branches"><rc-icon name="back" />{{ 'staff.branches.title' | t }}</a>
+<rc-load-state [of]="branch" />
+@if (branch.hasValue()) {
+  @let b = branch.value();
+  <h1 class="rc-page-title">{{ b.name }}</h1>
+  <div class="rc-stack">
+    <section class="rc-card" aria-labelledby="b-hours">
+      <form class="rc-stack" [formGroup]="times" (ngSubmit)="saveTimes(b)" novalidate>
+        <h2 id="b-hours">{{ 'staff.branch.hours' | t }}</h2>
+        <p class="rc-muted">{{ 'staff.branch.hoursText' | t }}</p>
+        @if (timesState.summary()) {<rc-alert [requestId]="timesState.requestId()">{{ timesState.summary() }}</rc-alert>}
+        <rc-week-hours formControlName="hours" [empty]="'staff.branch.closed' | t" />
+        <h3>{{ 'staff.branch.holidays' | t }}</h3>
+        <div class="rc-stack" formArrayName="holidays">
+          @for (h of times.controls.holidays.controls; track h; let i = $index) {
+            <div class="holiday" role="group" [formGroupName]="i" [attr.aria-label]="'staff.branch.holidayNumber' | t: { n: i + 1 }">
+              <input class="rc-input" type="date" formControlName="day" [attr.aria-label]="'staff.branch.holidayDay' | t" [attr.aria-invalid]="!!timesState.error('holidays.' + i + '.day') || null" />
+              <input class="rc-input" formControlName="name" autocomplete="off" [attr.aria-label]="'staff.branch.holidayName' | t" [placeholder]="'staff.branch.holidayName' | t" [attr.aria-invalid]="!!timesState.error('holidays.' + i + '.name') || null" />
+              <button type="button" class="rc-btn rc-btn-quiet rc-btn-icon" [attr.aria-label]="'staff.branch.holidayRemove' | t: { n: i + 1 }" (click)="removeHoliday(i)"><rc-icon name="close" /></button>
+            </div>
+          } @empty {<p class="rc-muted">{{ 'staff.branch.noHolidays' | t }}</p>}
+        </div>
+        <div class="rc-row">
+          <button class="rc-btn rc-btn-primary" [disabled]="timesState.busy()" [attr.aria-busy]="timesState.busy()">{{ 'staff.branch.saveHours' | t }}</button>
+          <button type="button" class="rc-btn" (click)="addHoliday()"><rc-icon name="plus" />{{ 'staff.branch.addHoliday' | t }}</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="rc-card rc-stack" aria-labelledby="b-rooms">
+      <h2 id="b-rooms">{{ 'staff.branch.rooms' | t }}</h2>
+      @if (b.rooms.length) {
+        <div class="rc-table-wrap" tabindex="0" role="region" aria-labelledby="b-rooms">
+          <table class="rc-table">
+            <thead><tr><th scope="col">{{ 'staff.field.name' | t }}</th><th scope="col">{{ 'staff.field.kind' | t }}</th><th scope="col">{{ 'staff.action' | t }}</th></tr></thead>
+            <tbody>@for (r of b.rooms; track r.id) {
+              <tr><th scope="row">{{ r.name }}</th><td>{{ kindLabel[r.kind] | t }}</td><td><button type="button" class="rc-btn" [attr.aria-label]="'staff.editLabel' | t: { name: r.name }" (click)="editRoom(r)">{{ 'staff.edit' | t }}</button></td></tr>
+            }</tbody>
+          </table>
+        </div>
+      } @else {<p class="rc-muted">{{ 'staff.branch.noRooms' | t }}</p>}
+      <div><button type="button" class="rc-btn" (click)="editRoom(null)"><rc-icon name="plus" />{{ 'staff.branch.addRoom' | t }}</button></div>
+    </section>
+
+    <section class="rc-card" aria-labelledby="b-details">
+      <form class="rc-stack" [formGroup]="details" (ngSubmit)="saveDetails(b)" novalidate>
+        <h2 id="b-details">{{ 'staff.branch.details' | t }}</h2>
+        @if (detailsState.summary()) {<rc-alert [requestId]="detailsState.requestId()">{{ detailsState.summary() }}</rc-alert>}
+        <div class="rc-fields">
+          <rc-field [label]="'staff.branch.name' | t" [error]="detailsState.error('name')" [required]="true"><input rcInput formControlName="name" /></rc-field>
+          <rc-field [label]="'staff.branch.timezone' | t" [error]="detailsState.error('timezone')" [required]="true"><select rcInput formControlName="timezone">@for (z of timezones; track z) {<option>{{ z }}</option>}
+            @if (!timezones.includes(b.timezone)) {<option>{{ b.timezone }}</option>}</select></rc-field>
+          <rc-field [label]="'staff.field.phone' | t" [error]="detailsState.error('phone')"><input rcInput type="tel" formControlName="phone" autocomplete="off" /></rc-field>
+          <rc-field [label]="'staff.field.email' | t" [error]="detailsState.error('email')"><input rcInput type="email" formControlName="email" autocomplete="off" /></rc-field>
+        </div>
+        <rc-field [label]="'staff.field.address' | t" [error]="detailsState.error('address')"><textarea rcInput rows="2" formControlName="address"></textarea></rc-field>
+        <div class="rc-row">
+          <button class="rc-btn" [disabled]="detailsState.busy()" [attr.aria-busy]="detailsState.busy()">{{ 'staff.branch.saveDetails' | t }}</button>
+          @if (store.managesClinic()) {<button type="button" class="rc-btn rc-btn-danger" (click)="archiveState.reset(); archiveDialog.open()">{{ 'staff.branch.archive' | t }}</button>}
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <rc-dialog #roomDialog [heading]="(room() ? 'staff.branch.editRoom' : 'staff.branch.addRoom') | t">
+    <form id="room-form" class="rc-stack" [formGroup]="roomForm" (ngSubmit)="saveRoom(b)" novalidate>
+      @if (roomState.summary()) {<rc-alert [requestId]="roomState.requestId()">{{ roomState.summary() }}</rc-alert>}
+      <rc-field [label]="'staff.field.name' | t" [error]="roomState.error('name')" [required]="true"><input rcInput formControlName="name" autocomplete="off" /></rc-field>
+      <rc-field [label]="'staff.field.kind' | t"><select rcInput formControlName="kind">@for (k of kinds(); track k) {<option [value]="k">{{ kindLabel[k] | t }}</option>}</select></rc-field>
+    </form>
+    @if (room()) {<button rcDialogActions type="button" class="rc-btn rc-btn-danger" (click)="saveRoom(b, true)">{{ 'staff.archive' | t }}</button>}
+    <button rcDialogActions type="button" class="rc-btn" (click)="roomDialog.close()">{{ 'staff.cancel' | t }}</button>
+    <button rcDialogActions type="submit" form="room-form" class="rc-btn rc-btn-primary" [disabled]="roomState.busy()" [attr.aria-busy]="roomState.busy()">{{ 'staff.save' | t }}</button>
+  </rc-dialog>
+  <rc-dialog #archiveDialog [heading]="'staff.branch.archiveTitle' | t: { name: b.name }">
+    @if (archiveState.summary()) {<rc-alert [requestId]="archiveState.requestId()">{{ archiveState.summary() }}</rc-alert>}
+    <p>{{ 'staff.branch.archiveText' | t }}</p>
+    <button rcDialogActions type="button" class="rc-btn" (click)="archiveDialog.close()">{{ 'staff.cancel' | t }}</button>
+    <button rcDialogActions type="button" class="rc-btn rc-btn-danger" [disabled]="archiveState.busy()" [attr.aria-busy]="archiveState.busy()" (click)="archive(b, archiveDialog)">{{ 'staff.branch.archive' | t }}</button>
+  </rc-dialog>
+}

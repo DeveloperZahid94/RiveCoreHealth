@@ -11,8 +11,11 @@ npm install
 npm run setup        # creates .env with random passwords and keys
 npm run db:up        # PostgreSQL and a local mail catcher
 npm run db:migrate
+npm run demo         # optional: a demo clinic and accounts to try
 npm run dev
 ```
+
+With the demo data, the sign-in pages list an account for each role: click one to fill in the form, then sign in. Production builds do not contain this list.
 
 After pulling changes run `npm run setup` (adds only new settings to `.env`) and `npm run db:migrate`.
 

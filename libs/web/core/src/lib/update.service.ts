@@ -1,5 +1,6 @@
-import { DOCUMENT, inject, Injectable, InjectionToken, signal } from '@angular/core';
-import { NavigationStart, Router } from '@angular/router';
+import { DestroyRef, DOCUMENT, inject, Injectable, InjectionToken, signal } from '@angular/core';
+import { type CanDeactivateFn, NavigationStart, Router } from '@angular/router';
+import { I18n } from './i18n';
 
 /** Opens an address with a full page load. Replaced in tests. */
 export const PAGE_LOAD = new InjectionToken<(url: string) => void>('PAGE_LOAD', {
@@ -16,24 +17,34 @@ export class UpdateService {
   private readonly router = inject(Router);
   private readonly load = inject(PAGE_LOAD);
   private readonly mine = Number(inject(DOCUMENT).querySelector<HTMLMetaElement>('meta[name=rc-build]')?.content ?? 0);
-  private readonly unsaved = new Set<object>();
+  private readonly i18n = inject(I18n);
+  private readonly work = new Set<() => boolean>();
+
+  readonly unsaved = () => [...this.work].some((isUnsaved) => isUnsaved());
 
   start(): void {
     this.router.events.subscribe((e) => {
-      if (e instanceof NavigationStart && this.available() && !this.unsaved.size) this.load(e.url);
+      if (e instanceof NavigationStart && this.available() && !this.unsaved()) this.load(e.url);
     });
   }
   /** Build number seen on an API response. 0 on either side means development. */
   seen(build: number): void {
     if (this.mine > 0 && build > this.mine) this.available.set(true);
   }
-  /** Marks work in progress. Call the returned function once it is saved or abandoned. */
-  holdUnsaved(): () => void {
-    const hold = {};
-    this.unsaved.add(hold);
-    return () => void this.unsaved.delete(hold);
+  /** Asks `isUnsaved` before anything would throw work away. Call the returned function to stop. */
+  watchUnsaved(isUnsaved: () => boolean): () => void {
+    this.work.add(isUnsaved);
+    return () => void this.work.delete(isUnsaved);
   }
+  /** True when nothing is unsaved, or the person agrees to lose it. */
+  mayLeave = () => !this.unsaved() || confirm(this.i18n.t('app.unsaved'));
   reload(): void {
     this.load(this.router.url);
   }
 }
+
+/** In a page's constructor: `protectUnsaved(() => this.form.dirty)`. Its route needs `canDeactivate: [mayLeave]`. */
+export function protectUnsaved(isUnsaved: () => boolean): void {
+  inject(DestroyRef).onDestroy(inject(UpdateService).watchUnsaved(isUnsaved));
+}
+export const mayLeave: CanDeactivateFn<unknown> = () => inject(UpdateService).mayLeave();

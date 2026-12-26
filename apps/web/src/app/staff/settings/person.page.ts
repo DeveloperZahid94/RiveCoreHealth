@@ -1,0 +1,143 @@
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, resource } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NonNullableFormBuilder, ReactiveFormsModule, type ValidatorFn, Validators } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import type { Person, Role } from '@rivecore/contracts';
+import { Alert, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
+import { ApiError, FormState, I18n, protectUnsaved, TranslatePipe } from '@rivecore/web-core';
+import { type Access, ClinicApi } from '../clinic-api';
+import { ClinicStore } from '../clinic.store';
+import { PERSON_LABEL } from './person-label';
+import { AMOUNT, injectNotices, orNull, refill, toggle } from './shared';
+
+/** A service this person offers, with their own fee; '' = the service's price. */
+interface Offer {
+  id: string;
+  price: string;
+}
+const wrongPrice = (o: Offer) => !!o.price && !AMOUNT.test(o.price);
+const validPrices: ValidatorFn = (c) => ((c.value as Offer[]).some(wrongPrice) ? { price: true } : null);
+
+/** Invites someone, or changes one person: access, seeing patients, sign-in. */
+@Component({
+  selector: 'rc-person-page',
+  imports: [Alert, DatePipe, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TranslatePipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './person.page.html',
+  styles: `:host { display: block; max-inline-size: 60rem; } .back { margin-block-end: var(--rc-space-3); } .price { inline-size: 8rem; }`,
+})
+export default class PersonPage {
+  /** Missing on the "new" page. */
+  readonly id = input<string>();
+  protected readonly store = inject(ClinicStore);
+  private readonly api = inject(ClinicApi);
+  private readonly router = inject(Router);
+  private readonly i18n = inject(I18n);
+  private readonly notices = injectNotices();
+  private readonly fb = inject(NonNullableFormBuilder);
+  protected readonly toggle = toggle;
+  protected readonly label = PERSON_LABEL;
+  protected readonly wrongPrice = wrongPrice;
+
+  protected readonly data = resource({
+    params: () => ({ id: this.id() }),
+    loader: async ({ params: { id } }) => {
+      const [reference, branches, services, people] = await Promise.all([this.api.reference(), this.api.branches(), this.api.services(), id ? this.api.people() : []]);
+      const person = people.find((p) => p.id === id) ?? null;
+      if (id && !person) throw new ApiError(404, 'not_found', this.i18n.t('staff.person.notFound'));
+      return { reference, branches, services, person };
+    },
+  });
+
+  protected readonly access = this.fb.group({
+    fullName: ['', Validators.required], email: ['', [Validators.required, Validators.email]], roles: [[] as Role[], Validators.required], branchIds: [[] as string[]],
+  });
+  protected readonly accessState = new FormState(this.access);
+  private readonly chosen = toSignal(this.access.controls.roles.valueChanges, { initialValue: [] as Role[] });
+  protected readonly isSelf = computed(() => !!this.id() && this.id() === this.store.clinic()?.user.id);
+  /** Nobody widens their own access; an owner may take on more roles. */
+  protected readonly locked = computed(() => this.isSelf() && !this.store.isOwner());
+  /** Only what this person may give; what somebody already has stays visible. */
+  protected readonly roles = computed(() =>
+    this.data.hasValue()
+      ? this.data.value().reference.roles.filter((r) => this.data.value()?.person?.roles.includes(r.code) || (r.code === 'owner' ? this.store.isOwner() : !r.everyBranch || this.store.can('branch.all')))
+      : []);
+  protected readonly everyBranch = computed(() => this.roles().some((r) => r.everyBranch && this.chosen().includes(r.code)));
+
+  protected readonly practice = this.fb.group({
+    active: [false], title: [''], registrationNo: [''], portalVisible: [true], specialties: [[] as string[]], services: [[] as Offer[], validPrices],
+  });
+  protected readonly practiceState = new FormState(this.practice);
+  protected readonly sees = toSignal(this.practice.controls.active.valueChanges, { initialValue: false });
+  protected readonly signInState = new FormState(this.fb.group({}));
+
+  constructor() {
+    protectUnsaved(() => this.access.dirty || this.practice.dirty);
+    effect(() => {
+      if (!this.data.hasValue()) return;
+      const { person, branches } = this.data.value();
+      // The only branch is the obvious choice.
+      refill(this.access, person ?? { fullName: '', email: '', roles: [], branchIds: branches.length === 1 ? [branches[0].id] : [] });
+      const p = person?.practitioner;
+      refill(this.practice, {
+        active: !!p?.active, title: p?.title ?? '', registrationNo: p?.registrationNo ?? '', portalVisible: p?.portalVisible ?? true,
+        specialties: p?.specialties ?? [], services: p?.services.map((s) => ({ id: s.id, price: s.price ?? '' })) ?? [],
+      });
+      if (person) this.access.controls.email.disable();
+      if (this.locked()) this.access.disable();
+    });
+  }
+
+  protected async saveAccess(person: Person | null): Promise<void> {
+    if (!this.everyBranch() && !this.access.controls.branchIds.value.length) this.access.controls.branchIds.setErrors({ required: true });
+    else this.access.controls.branchIds.setErrors(null);
+    const { email, ...access } = this.access.getRawValue();
+    const data: Access = this.everyBranch() ? { ...access, branchIds: [] } : access;
+    if (person) {
+      if ((await this.accessState.submit(() => this.api.savePerson(person.id, person.version, data))) === undefined) return;
+      this.notices.saved();
+      if (this.isSelf()) await this.store.refresh();
+      this.data.reload();
+    } else {
+      const invited = await this.accessState.submit(() => this.api.invite({ ...data, email }));
+      if (!invited) return;
+      this.notices.invited(invited.emailSent, email);
+      void this.router.navigate(['/settings/staff', invited.id]);
+    }
+  }
+
+  protected offer = (id: string) => this.practice.controls.services.value.find((s) => s.id === id);
+  protected setOffer(id: string, on: boolean, price = ''): void {
+    const c = this.practice.controls.services;
+    const others = c.value.filter((s) => s.id !== id);
+    c.setValue(on ? [...others, { id, price: price.trim() }] : others);
+    c.markAsDirty();
+  }
+  protected async savePractice(person: Person): Promise<void> {
+    const { active, portalVisible, specialties, services, ...text } = this.practice.getRawValue();
+    const saved = await this.practiceState.submit(() =>
+      this.api.savePractitioner(person.id, {
+        version: person.practitioner?.version ?? null, active, portalVisible, specialties, title: orNull(text.title), registrationNo: orNull(text.registrationNo),
+        services: person.practitioner ? services.map((s) => ({ id: s.id, price: s.price || null })) : null,
+      }));
+    if (!saved) return;
+    this.notices.saved();
+    this.data.reload();
+  }
+
+  protected async enable(p: Person, on: boolean): Promise<void> {
+    if ((await this.signInState.submit(() => this.api.enable(p.id, p.version, on))) === undefined) return;
+    this.notices.saved();
+    this.data.reload();
+  }
+  protected async resetTwoStep(p: Person): Promise<void> {
+    if ((await this.signInState.submit(() => this.api.resetTwoStep(p.id))) === undefined) return;
+    this.notices.saved();
+    this.data.reload();
+  }
+  protected async inviteAgain(p: Person): Promise<void> {
+    const invited = await this.signInState.submit(() => this.api.inviteAgain(p.id));
+    if (invited) this.notices.invited(invited.emailSent, p.email);
+  }
+}

@@ -99,7 +99,7 @@ export function accountRoutes(realm: AuthRealm, signIn: SignIn, production: bool
   });
   router.get('/account/two-step', async (req, res) => {
     const s = await signIn.twoStep(ownIdentity(req, realm).subject, meta(req));
-    res.json({ on: s.confirmed, recoveryCodesLeft: s.recoveryCodesLeft ?? 0 } satisfies TwoStepState);
+    res.json({ on: s.confirmed, recoveryCodesLeft: s.recoveryCodesLeft ?? 0, required: realm === 'platform' || !!s.required } satisfies TwoStepState);
   });
   router.post('/account/two-step/start', limits, async (req, res) => {
     res.json(await signIn.startTwoStep(ownIdentity(req, realm).subject, confirmPasswordSchema.parse(req.body).password, meta(req)));

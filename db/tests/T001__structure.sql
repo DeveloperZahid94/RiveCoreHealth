@@ -90,11 +90,12 @@ BEGIN
       AND NOT coalesce(p.proconfig @> ARRAY['search_path=pg_catalog, pg_temp'], false);
     IF v IS NOT NULL THEN RAISE EXCEPTION 'FAIL D-3: search_path not pinned: %', v; END IF;
 
-    -- D-6: the application deletes nothing except staff links.
+    -- D-6: the application deletes nothing except links and lists that are replaced as a whole.
     SELECT string_agg(c.oid::regclass::text, ', ') INTO v
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE c.relkind IN ('r','p') AND n.nspname = ANY (table_schemas)
-      AND c.oid NOT IN ('core.user_roles'::regclass, 'core.user_branches'::regclass)
+      AND c.oid NOT IN ('core.user_roles'::regclass, 'core.user_branches'::regclass, 'core.branch_hours'::regclass, 'core.branch_holidays'::regclass,
+                        'clinic.practitioner_specialties'::regclass, 'clinic.practitioner_services'::regclass, 'clinic.schedules'::regclass)
       AND has_table_privilege('rivecore_exec', c.oid, 'DELETE,TRUNCATE');
     IF v IS NOT NULL THEN RAISE EXCEPTION 'FAIL D-6: functions could delete from: %', v; END IF;
 

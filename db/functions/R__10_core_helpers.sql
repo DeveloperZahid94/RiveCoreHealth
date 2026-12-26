@@ -177,6 +177,57 @@ BEGIN
     END IF;
 END $$;
 
+-- Settings that belong to the clinic as a whole: a branch manager may see but not change them.
+CREATE OR REPLACE FUNCTION core.assert_clinic_settings() RETURNS void
+LANGUAGE plpgsql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+    PERFORM core.assert_tenant_writable();
+    PERFORM core.assert_permission('settings.manage');
+    PERFORM core.assert_permission('branch.all');
+END $$;
+
+-- What the clinic chose, over the defaults. Sections: see settingsSchema in the contracts.
+CREATE OR REPLACE FUNCTION core.tenant_settings(p_tenant uuid) RETURNS jsonb
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+    SELECT jsonb_object_agg(d.key, d.value || coalesce(t.settings -> d.key, '{}'))
+    FROM core.tenants t CROSS JOIN jsonb_each('{
+        "profile":  {"legalName": null, "taxNumber": null, "phone": null, "email": null, "website": null},
+        "security": {"idleMinutes": 30, "twoStepRoles": []},
+        "booking":  {"slotMinutes": 15, "noticeHours": 2, "daysAhead": 60, "cancelHours": 24, "reminderHours": [24]},
+        "print":    {"invoiceNote": null, "prescriptionNote": null},
+        "setup":    {"done": false}}') d
+    WHERE t.id = p_tenant
+$$;
+
+-- After an UPDATE that matched nothing: the row is not there, or someone else changed it.
+CREATE OR REPLACE FUNCTION core.raise_stale(p_exists boolean, p_what text) RETURNS void
+LANGUAGE plpgsql IMMUTABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+    IF p_exists THEN
+        RAISE EXCEPTION 'Someone else changed this %. Reload to see the latest version.', p_what USING ERRCODE = 'RC409', HINT = 'version_conflict';
+    END IF;
+    RAISE EXCEPTION '% not found', upper(left(p_what, 1)) || substr(p_what, 2) USING ERRCODE = 'RC404', HINT = 'not_found';
+END $$;
+
+-- The next patient, invoice, receipt or order number. Holds the row until the transaction
+-- ends, so a rolled-back document leaves no gap (F-5).
+CREATE OR REPLACE FUNCTION core.next_number(p_kind text) RETURNS text
+LANGUAGE plpgsql VOLATILE
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE s core.number_sequences%ROWTYPE; v_used text;
+BEGIN
+    UPDATE core.number_sequences SET next_value = next_value + 1 WHERE tenant_id = core.current_tenant() AND kind = p_kind RETURNING * INTO STRICT s;
+    v_used := (s.next_value - 1)::text;
+    RETURN s.prefix || lpad(v_used, greatest(s.digits, length(v_used)), '0');
+END $$;
+
 CREATE OR REPLACE FUNCTION core.audit(p_action text, p_entity_type text, p_entity_id uuid,
                                       p_changes jsonb DEFAULT '{}', p_branch_id uuid DEFAULT NULL) RETURNS void
 LANGUAGE sql VOLATILE

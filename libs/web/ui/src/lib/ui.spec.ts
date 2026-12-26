@@ -1,7 +1,8 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ToastService } from '@rivecore/web-core';
-import { Field, InputDirective, Toasts } from '../index';
+import { FormControl } from '@angular/forms';
+import { Field, InputDirective, type Period, Toasts, validWeek, WeekHours } from '../index';
 
 @Component({
   selector: 'rc-host',
@@ -43,4 +44,35 @@ it('keeps errors until dismissed; other messages leave by themselves', async () 
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('edits a week: a break, the same hours on another day, and what does not fit', async () => {
+  const f = TestBed.createComponent(WeekHours);
+  f.componentRef.setInput('empty', 'Closed');
+  let value: readonly Period[] = [];
+  f.componentInstance.registerOnChange((v) => (value = v));
+  await f.whenStable();
+  const root: HTMLElement = f.nativeElement;
+  const day = (n: number) => root.querySelectorAll<HTMLElement>('[role=group]')[n - 1];
+  const press = async (n: number, button: number) => {
+    day(n).querySelectorAll<HTMLElement>('.actions button')[button].click();
+    await f.whenStable();
+  };
+  const type = async (n: number, field: number, time: string) => {
+    const input = day(n).querySelectorAll('input')[field];
+    input.value = time;
+    input.dispatchEvent(new Event('change'));
+    await f.whenStable();
+  };
+  expect(day(1).querySelectorAll('.actions button')).toHaveLength(1); // nothing to copy yet
+  await press(1, 0);
+  await type(1, 1, '13:00');
+  await press(1, 0);
+  await press(2, 1);
+  const hours = (weekday: number) => value.filter((p) => p.weekday === weekday).map((p) => `${p.from}-${p.to}`);
+  expect([hours(1), hours(2), hours(3)]).toEqual([['09:00-13:00', '14:00-18:00'], ['09:00-13:00', '14:00-18:00'], []]);
+  expect(validWeek(new FormControl(value))).toBeNull();
+  await type(2, 2, '12:00');
+  expect(root.querySelectorAll('[role=alert]')).toHaveLength(2);
+  expect(validWeek(new FormControl(value))).toEqual({ week: true });
 });

@@ -43,6 +43,7 @@
   "auth.twoStep.title": "Two-step sign-in",
   "auth.twoStep.off": "Off. Turn it on to ask for a code from your phone as well as your password.",
   "auth.twoStep.on": "On. Recovery codes left: {n}.",
+  "auth.twoStep.required": "It is required for your role, so it cannot be turned off.",
   "auth.twoStep.start": "Turn on",
   "auth.twoStep.stop": "Turn off",
   "auth.twoStep.confirm": "Turn on",

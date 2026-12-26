@@ -47,6 +47,7 @@ export class FormState {
     try {
       const result = await work();
       this.sent.set(false);
+      this.form.markAsPristine();
       return result;
     } catch (e) {
       const known = e instanceof ApiError ? e : new ApiError(0, 'unexpected', this.i18n.t('error.unexpected'));

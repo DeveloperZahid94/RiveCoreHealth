@@ -1,0 +1,73 @@
+<h1 class="rc-page-title">{{ 'staff.billing.title' | t }}</h1>
+<rc-load-state [of]="settings" />
+@if (settings.hasValue()) {
+  @let s = settings.value();
+  <div class="rc-stack">
+    <section class="rc-card rc-stack" aria-labelledby="m-tax">
+      <h2 id="m-tax">{{ 'staff.billing.taxes' | t }}</h2>
+      <p class="rc-muted">{{ 'staff.billing.taxesText' | t }}</p>
+      @if (s.taxes.length) {
+        <div class="rc-table-wrap" tabindex="0" role="region" aria-labelledby="m-tax"><table class="rc-table">
+          <thead><tr><th scope="col">{{ 'staff.field.name' | t }}</th><th scope="col" class="rc-num">{{ 'staff.billing.rate' | t }}</th><th scope="col">{{ 'staff.action' | t }}</th></tr></thead>
+          <tbody>@for (x of s.taxes; track x.id) {<tr><th scope="row">{{ x.name }}</th><td class="rc-num">{{ x.rate }}%</td><td><button type="button" class="rc-btn" [attr.aria-label]="'staff.editLabel' | t: { name: x.name }" (click)="editTax(x)">{{ 'staff.edit' | t }}</button></td></tr>}</tbody>
+        </table></div>
+      }
+      <div><button type="button" class="rc-btn" (click)="editTax(null)"><rc-icon name="plus" />{{ 'staff.billing.addTax' | t }}</button></div>
+    </section>
+
+    <section class="rc-card rc-stack" aria-labelledby="m-pay">
+      <h2 id="m-pay">{{ 'staff.billing.methods' | t }}</h2>
+      <div class="rc-table-wrap" tabindex="0" role="region" aria-labelledby="m-pay"><table class="rc-table">
+        <thead><tr><th scope="col">{{ 'staff.field.name' | t }}</th><th scope="col">{{ 'staff.field.kind' | t }}</th><th scope="col">{{ 'staff.action' | t }}</th></tr></thead>
+        <tbody>@for (m of s.paymentMethods; track m.id) {<tr><th scope="row">{{ m.name }}</th><td>{{ kindLabel[m.kind] | t }}</td><td><button type="button" class="rc-btn" [attr.aria-label]="'staff.editLabel' | t: { name: m.name }" (click)="editMethod(m)">{{ 'staff.edit' | t }}</button></td></tr>}</tbody>
+      </table></div>
+      <div><button type="button" class="rc-btn" (click)="editMethod(null)"><rc-icon name="plus" />{{ 'staff.billing.addMethod' | t }}</button></div>
+    </section>
+
+    <section class="rc-card rc-stack" aria-labelledby="m-numbers">
+      <h2 id="m-numbers">{{ 'staff.billing.numbers' | t }}</h2>
+      <p class="rc-muted">{{ 'staff.billing.numbersText' | t }}</p>
+      <div class="rc-table-wrap" tabindex="0" role="region" aria-labelledby="m-numbers"><table class="rc-table">
+        <thead><tr><th scope="col">{{ 'staff.billing.document' | t }}</th><th scope="col">{{ 'staff.billing.next' | t }}</th><th scope="col">{{ 'staff.action' | t }}</th></tr></thead>
+        <tbody>@for (n of s.numbers; track n.kind) {
+          @let name = numberLabel[n.kind] | t;
+          <tr><th scope="row">{{ name }}</th><td>{{ sample(n) }}</td><td><button type="button" class="rc-btn" [attr.aria-label]="'staff.editLabel' | t: { name }" (click)="editNumber(n)">{{ 'staff.edit' | t }}</button></td></tr>
+        }</tbody>
+      </table></div>
+    </section>
+  </div>
+}
+
+<rc-dialog #taxDialog [heading]="(tax() ? 'staff.billing.editTax' : 'staff.billing.addTax') | t">
+  <form id="tax-form" class="rc-stack" [formGroup]="taxForm" (ngSubmit)="saveTax()" novalidate>
+    @if (taxState.summary()) {<rc-alert [requestId]="taxState.requestId()">{{ taxState.summary() }}</rc-alert>}
+    <rc-field [label]="'staff.field.name' | t" [error]="taxState.error('name')" [required]="true"><input rcInput formControlName="name" autocomplete="off" /></rc-field>
+    <rc-field [label]="'staff.billing.ratePercent' | t" [hint]="'staff.billing.rateHint' | t" [error]="taxState.error('rate')" [required]="true"><input rcInput inputmode="decimal" formControlName="rate" autocomplete="off" /></rc-field>
+  </form>
+  @if (tax()) {<button rcDialogActions type="button" class="rc-btn rc-btn-danger" (click)="saveTax(true)">{{ 'staff.archive' | t }}</button>}
+  <button rcDialogActions type="button" class="rc-btn" (click)="taxDialog.close()">{{ 'staff.cancel' | t }}</button>
+  <button rcDialogActions type="submit" form="tax-form" class="rc-btn rc-btn-primary" [disabled]="taxState.busy()" [attr.aria-busy]="taxState.busy()">{{ 'staff.save' | t }}</button>
+</rc-dialog>
+<rc-dialog #methodDialog [heading]="(method() ? 'staff.billing.editMethod' : 'staff.billing.addMethod') | t">
+  <form id="method-form" class="rc-stack" [formGroup]="methodForm" (ngSubmit)="saveMethod()" novalidate>
+    @if (methodState.summary()) {<rc-alert [requestId]="methodState.requestId()">{{ methodState.summary() }}</rc-alert>}
+    <rc-field [label]="'staff.field.name' | t" [error]="methodState.error('name')" [required]="true"><input rcInput formControlName="name" autocomplete="off" /></rc-field>
+    <rc-field [label]="'staff.field.kind' | t"><select rcInput formControlName="kind">@for (k of kinds; track k) {<option [value]="k">{{ kindLabel[k] | t }}</option>}</select></rc-field>
+  </form>
+  @if (method()) {<button rcDialogActions type="button" class="rc-btn rc-btn-danger" (click)="saveMethod(true)">{{ 'staff.archive' | t }}</button>}
+  <button rcDialogActions type="button" class="rc-btn" (click)="methodDialog.close()">{{ 'staff.cancel' | t }}</button>
+  <button rcDialogActions type="submit" form="method-form" class="rc-btn rc-btn-primary" [disabled]="methodState.busy()" [attr.aria-busy]="methodState.busy()">{{ 'staff.save' | t }}</button>
+</rc-dialog>
+<rc-dialog #numberDialog [heading]="number() ? (numberLabel[number()!.kind] | t) : ''">
+  <form id="number-form" class="rc-stack" [formGroup]="numberForm" (ngSubmit)="saveNumber()" novalidate>
+    @if (numberState.summary()) {<rc-alert [requestId]="numberState.requestId()">{{ numberState.summary() }}</rc-alert>}
+    <rc-field [label]="'staff.billing.prefix' | t" [hint]="'staff.billing.prefixHint' | t" [error]="numberState.error('prefix')"><input rcInput formControlName="prefix" autocomplete="off" /></rc-field>
+    <div class="rc-fields">
+      <rc-field [label]="'staff.billing.digits' | t" [error]="numberState.error('digits')" [required]="true"><input rcInput type="number" min="3" max="10" formControlName="digits" /></rc-field>
+      <rc-field [label]="'staff.billing.nextNumber' | t" [hint]="'staff.billing.nextHint' | t" [error]="numberState.error('nextValue')" [required]="true"><input rcInput type="number" min="1" formControlName="nextValue" /></rc-field>
+    </div>
+    <p>{{ 'staff.billing.sample' | t: { number: sample(numberForm.getRawValue()) } }}</p>
+  </form>
+  <button rcDialogActions type="button" class="rc-btn" (click)="numberDialog.close()">{{ 'staff.cancel' | t }}</button>
+  <button rcDialogActions type="submit" form="number-form" class="rc-btn rc-btn-primary" [disabled]="numberState.busy()" [attr.aria-busy]="numberState.busy()">{{ 'staff.save' | t }}</button>
+</rc-dialog>

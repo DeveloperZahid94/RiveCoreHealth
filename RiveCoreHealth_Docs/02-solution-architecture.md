@@ -175,8 +175,8 @@ A tenant, branch or patient ID in a URL or body is only ever a *request*. It is 
 | Session length | Staff: 12 hours unused, 30 days in all. Platform: 1 hour unused, 12 hours in all |
 | Lost answers | For 10 seconds a used refresh token still works, so a dropped connection does not sign anyone out. After that, reuse ends the session |
 | Session check | The session ID rides in the token and is checked on every request, so sign-out and suspension take effect at once |
-| Two-step sign-in | TOTP is mandatory for platform admins, optional for clinic staff, and can be required by an owner for chosen roles. `PLATFORM_TWO_STEP=off` lifts it for platform admins during development; when the setting is missing it is on |
-| Idle limit | Clinic-set idle timeout with a "still there?" prompt; shared front-desk computers need this |
+| Two-step sign-in | TOTP is mandatory for platform admins, optional for clinic staff, and can be required by the clinic for chosen roles: those people set it up at their next sign-in and cannot turn it off. `PLATFORM_TWO_STEP=off` lifts it for platform admins during development; when the setting is missing it is on |
+| Idle limit | Set by the clinic, 5 to 240 minutes, 30 by default. The app asks "still there?" in the last minute, then signs out; time while the browser was closed or asleep counts. It guards an unattended screen and runs in the browser: the server only knows the session length above |
 | Patient sign-in | Email address and one-time code, see [05](05-patient-portal.md) |
 | Invitations | Staff join by a single-use email link (7 days) and set their own password. Reset links work for 30 minutes. The token is after the `#`, so it never reaches a server log |
 | Suspended clinic | Staff cannot sign in and their sessions end. The owner can sign in but only sees a notice. A closed clinic: nobody |

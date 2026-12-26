@@ -55,4 +55,6 @@ export type Device = z.infer<typeof deviceSchema>;
 export interface TwoStepState {
   on: boolean;
   recoveryCodesLeft: number;
+  /** The clinic requires it for this person's role: it cannot be turned off. */
+  required: boolean;
 }

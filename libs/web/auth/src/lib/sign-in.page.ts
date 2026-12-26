@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { NgComponentOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, inject, input, signal, type Type } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import type { SignInResult } from '@rivecore/contracts';
@@ -7,9 +8,12 @@ import { AREA_AUTH, FormState, TranslatePipe } from '@rivecore/web-core';
 import { AuthFrame } from './auth-frame';
 import { SecondStep } from './second-step';
 
+/** The build sets it to false for production and then drops the code behind it. */
+declare const ngDevMode: unknown;
+
 @Component({
   selector: 'rc-sign-in-page',
-  imports: [Alert, AuthFrame, Field, InputDirective, ReactiveFormsModule, RouterLink, SecondStep, TranslatePipe],
+  imports: [Alert, AuthFrame, Field, InputDirective, NgComponentOutlet, ReactiveFormsModule, RouterLink, SecondStep, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (next(); as step) {
@@ -31,6 +35,7 @@ import { SecondStep } from './second-step';
           <button class="rc-btn rc-btn-primary" [disabled]="state.busy()" [attr.aria-busy]="state.busy()">{{ 'auth.signIn.submit' | t }}</button>
         </form>
         <a class="rc-btn rc-btn-quiet" [routerLink]="auth.base + '/forgot-password'">{{ 'auth.signIn.forgot' | t }}</a>
+        @if (demo(); as accounts) {<ng-container *ngComponentOutlet="accounts; inputs: demoInputs" />}
       </rc-auth-frame>
     }
   `,
@@ -43,6 +48,12 @@ export default class SignInPage {
   protected readonly form = inject(NonNullableFormBuilder).group({ email: ['', [Validators.required, Validators.email]], password: ['', Validators.required] });
   protected readonly state = new FormState(this.form);
   private readonly router = inject(Router);
+  protected readonly demo = signal<Type<unknown> | undefined>(undefined);
+  protected readonly demoInputs = { realm: this.auth.realm, pick: (email: string, password: string) => this.form.setValue({ email, password }) };
+
+  constructor() {
+    if (typeof ngDevMode !== 'undefined' && ngDevMode) void import('../dev/demo-accounts').then((m) => this.demo.set(m.DemoAccounts));
+  }
 
   protected async send(): Promise<void> {
     const { email, password } = this.form.getRawValue();

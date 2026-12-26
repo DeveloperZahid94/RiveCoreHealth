@@ -1,0 +1,65 @@
+<div class="rc-page-head">
+  <h1 class="rc-page-title">{{ 'staff.services.title' | t }}</h1>
+  @if (services.hasValue()) {
+    <div class="rc-row">
+      @if (prices()) {
+        <button type="button" class="rc-btn" [disabled]="busy()" (click)="prices.set(null)">{{ 'staff.cancel' | t }}</button>
+        <button type="button" class="rc-btn rc-btn-primary" [disabled]="busy()" [attr.aria-busy]="busy()" (click)="savePrices()">{{ 'staff.services.savePrices' | t }}</button>
+      } @else {
+        <button type="button" class="rc-btn" (click)="startPrices()">{{ 'staff.services.enterPrices' | t }}</button>
+        <button type="button" class="rc-btn rc-btn-primary" (click)="edit(null)"><rc-icon name="plus" />{{ 'staff.services.add' | t }}</button>
+      }
+    </div>
+  }
+</div>
+<rc-load-state [of]="services" />
+@if (services.hasValue()) {
+  <div class="rc-stack">
+    <p class="rc-muted">{{ 'staff.services.text' | t }}</p>
+    @if (prices() && tried() && anyWrong()) {<rc-alert>{{ 'staff.service.amount' | t }}</rc-alert>}
+    <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'staff.services.title' | t">
+      <table class="rc-table">
+        <thead><tr><th scope="col">{{ 'staff.service.name' | t }}</th><th scope="col" class="rc-num">{{ 'staff.service.duration' | t }}</th><th scope="col" class="rc-num">{{ 'staff.service.price' | t }}</th>
+          <th scope="col">{{ 'staff.service.tax' | t }}</th><th scope="col" class="rc-num">{{ 'staff.service.offeredBy' | t }}</th><th scope="col">{{ 'staff.action' | t }}</th></tr></thead>
+        @for (g of groups(); track g.name) {
+          <tbody>
+            <tr class="group"><th colspan="6" scope="colgroup">{{ g.name }}</th></tr>
+            @for (s of g.services; track s.id) {
+              <tr>
+                <th scope="row">{{ s.name }}</th><td class="rc-num">{{ 'staff.service.minutes' | t: { n: s.durationMin } }}</td>
+                <td class="rc-num">
+                  @if (prices(); as all) {
+                    <input class="rc-input price" inputmode="decimal" autocomplete="off" [value]="all[s.id]" [disabled]="busy()" [attr.aria-label]="'staff.service.priceOf' | t: { name: s.name }" [attr.aria-invalid]="wrong(s.id) || null" (input)="type(s.id, $any($event.target).value)" />
+                  } @else if (s.price !== null) {{{ money(s.price) }}} @else {<span class="rc-badge rc-badge-warning">{{ 'staff.service.noPrice' | t }}</span>}
+                </td>
+                <td>{{ taxName(s.taxRateId) }}</td><td class="rc-num">{{ s.practitioners }}</td>
+                <td><button type="button" class="rc-btn" [disabled]="!!prices()" [attr.aria-label]="'staff.editLabel' | t: { name: s.name }" (click)="edit(s)">{{ 'staff.edit' | t }}</button></td>
+              </tr>
+            }
+          </tbody>
+        }
+      </table>
+    </div>
+  </div>
+}
+
+<rc-dialog #dialog [heading]="editing()?.name ?? ('staff.services.add' | t)">
+  <form id="service-form" class="rc-stack" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (state.summary()) {<rc-alert [requestId]="state.requestId()">{{ state.summary() }}</rc-alert>}
+    <rc-field [label]="'staff.service.name' | t" [error]="state.error('name')" [required]="true"><input rcInput formControlName="name" autocomplete="off" /></rc-field>
+    <rc-field [label]="'staff.service.category' | t" [hint]="'staff.service.categoryHint' | t" [error]="state.error('category')" [required]="true"><input rcInput formControlName="category" list="service-categories" autocomplete="off" /></rc-field>
+    <datalist id="service-categories">@for (g of groups(); track g.name) {<option [value]="g.name"></option>}</datalist>
+    <div class="rc-fields">
+      <rc-field [label]="'staff.service.durationMinutes' | t" [error]="state.error('durationMin')" [required]="true"><input rcInput type="number" min="5" max="480" step="5" formControlName="durationMin" /></rc-field>
+      <rc-field [label]="'staff.service.priceIn' | t: { currency: store.clinic()?.currency ?? '' }" [error]="state.error('price') && ('staff.service.amount' | t)"><input rcInput inputmode="decimal" formControlName="price" autocomplete="off" /></rc-field>
+    </div>
+    @if (taxes().length) {
+      <rc-field [label]="'staff.service.tax' | t"><select rcInput formControlName="taxRateId"><option value="">{{ 'staff.service.noTax' | t }}</option>@for (x of taxes(); track x.id) {<option [value]="x.id">{{ x.name }} ({{ x.rate }}%)</option>}</select></rc-field>
+    }
+    @if (store.has('portal')) {<label class="rc-check"><input type="checkbox" formControlName="portalBookable" />{{ 'staff.service.portal' | t }}</label>}
+    @if (!editing()) {<p class="rc-muted">{{ 'staff.service.newText' | t }}</p>}
+  </form>
+  @if (editing()) {<button rcDialogActions type="button" class="rc-btn rc-btn-danger" (click)="save(true)">{{ 'staff.archive' | t }}</button>}
+  <button rcDialogActions type="button" class="rc-btn" (click)="dialog.close()">{{ 'staff.cancel' | t }}</button>
+  <button rcDialogActions type="submit" form="service-form" class="rc-btn rc-btn-primary" [disabled]="state.busy()" [attr.aria-busy]="state.busy()">{{ 'staff.save' | t }}</button>
+</rc-dialog>

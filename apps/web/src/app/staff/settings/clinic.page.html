@@ -1,0 +1,46 @@
+<h1 class="rc-page-title">{{ 'staff.clinic.title' | t }}</h1>
+<rc-load-state [of]="settings" />
+@if (settings.hasValue()) {
+  @let s = settings.value();
+  <div class="rc-stack">
+    <section class="rc-card" aria-labelledby="s-profile">
+      <form class="rc-stack" [formGroup]="profile" (ngSubmit)="saveProfile(s)" novalidate>
+        <h2 id="s-profile">{{ 'staff.clinic.profile' | t }}</h2>
+        <p class="rc-muted">{{ 'staff.clinic.profileText' | t }}</p>
+        @if (profileState.summary()) {<rc-alert [requestId]="profileState.requestId()">{{ profileState.summary() }}</rc-alert>}
+        <div class="rc-fields">
+          <rc-field [label]="'staff.clinic.name' | t" [error]="profileState.error('name')" [required]="true"><input rcInput formControlName="name" /></rc-field>
+          <rc-field [label]="'staff.clinic.look' | t"><select rcInput formControlName="theme">@for (x of themes; track x) {<option [value]="x">{{ themeLabel[x] | t }}</option>}</select></rc-field>
+          <rc-field [label]="'staff.field.phone' | t" [error]="profileState.error('phone')"><input rcInput type="tel" formControlName="phone" autocomplete="off" /></rc-field>
+          <rc-field [label]="'staff.field.email' | t" [error]="profileState.error('email')"><input rcInput type="email" formControlName="email" autocomplete="off" /></rc-field>
+          <rc-field [label]="'staff.clinic.website' | t" [error]="profileState.error('website')"><input rcInput formControlName="website" autocomplete="off" /></rc-field>
+          <rc-field [label]="'staff.clinic.legalName' | t" [hint]="'staff.clinic.legalNameHint' | t" [error]="profileState.error('legalName')"><input rcInput formControlName="legalName" /></rc-field>
+          <rc-field [label]="'staff.clinic.taxNumber' | t" [error]="profileState.error('taxNumber')"><input rcInput formControlName="taxNumber" autocomplete="off" /></rc-field>
+        </div>
+        <div><button class="rc-btn rc-btn-primary" [disabled]="profileState.busy()" [attr.aria-busy]="profileState.busy()">{{ 'staff.clinic.saveProfile' | t }}</button></div>
+      </form>
+    </section>
+
+    <section class="rc-card" aria-labelledby="s-security">
+      <form class="rc-stack" [formGroup]="security" (ngSubmit)="saveSecurity(s)" novalidate>
+        <h2 id="s-security">{{ 'staff.clinic.security' | t }}</h2>
+        @if (securityState.summary()) {<rc-alert [requestId]="securityState.requestId()">{{ securityState.summary() }}</rc-alert>}
+        <div class="rc-fields">
+          <rc-field [label]="'staff.clinic.idle' | t" [hint]="'staff.clinic.idleHint' | t" [error]="securityState.error('idleMinutes')" [required]="true"><input rcInput type="number" min="5" max="240" formControlName="idleMinutes" /></rc-field>
+        </div>
+        @if (reference.hasValue()) {
+          <fieldset class="rc-group">
+            <legend>{{ 'staff.clinic.twoStep' | t }}</legend>
+            <p class="rc-muted">{{ 'staff.clinic.twoStepText' | t }}</p>
+            <div class="rc-fields">
+              @for (r of reference.value().roles; track r.code) {
+                <label class="rc-check"><input type="checkbox" [checked]="security.controls.twoStepRoles.value.includes(r.code)" (change)="toggle(security.controls.twoStepRoles, r.code, $any($event.target).checked)" />{{ r.name }}</label>
+              }
+            </div>
+          </fieldset>
+        }
+        <div><button class="rc-btn" [disabled]="securityState.busy()" [attr.aria-busy]="securityState.busy()">{{ 'staff.clinic.saveSecurity' | t }}</button></div>
+      </form>
+    </section>
+  </div>
+}

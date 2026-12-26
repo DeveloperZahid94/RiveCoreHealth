@@ -10,6 +10,19 @@ export const PERMISSIONS = [
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
+export const ROLES = [
+  'owner', 'admin', 'branch_manager', 'doctor', 'nurse', 'receptionist', 'pharmacist', 'inventory_manager', 'cashier', 'accountant',
+] as const;
+export type Role = (typeof ROLES)[number];
+
+export const ROOM_KINDS = ['consultation', 'dental_chair', 'procedure'] as const;
+export type RoomKind = (typeof ROOM_KINDS)[number];
+export const PAYMENT_KINDS = ['cash', 'card', 'transfer', 'other'] as const;
+export type PaymentKind = (typeof PAYMENT_KINDS)[number];
+/** Documents that are numbered without gaps. */
+export const NUMBER_KINDS = ['patient', 'invoice', 'receipt', 'purchase_order'] as const;
+export type NumberKind = (typeof NUMBER_KINDS)[number];
+
 export const FEATURES = ['appointments', 'emr', 'dental', 'inventory', 'pharmacy', 'billing', 'portal', 'reports'] as const;
 export type Feature = (typeof FEATURES)[number];
 

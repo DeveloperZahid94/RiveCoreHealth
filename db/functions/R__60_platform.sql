@@ -182,8 +182,14 @@ CREATE OR REPLACE FUNCTION auth.set_categories(p_tenant uuid, p_categories jsonb
 LANGUAGE plpgsql VOLATILE
 SET search_path = pg_catalog, pg_temp
 AS $$
+DECLARE v_new text;
 BEGIN
     DELETE FROM core.tenant_categories WHERE tenant_id = p_tenant AND NOT p_categories ? category_code;
+    FOR v_new IN SELECT code FROM core.clinic_categories c WHERE p_categories ? code AND is_active
+                    AND NOT EXISTS (SELECT 1 FROM core.tenant_categories x WHERE x.tenant_id = p_tenant AND x.category_code = c.code) ORDER BY position
+    LOOP
+        PERFORM clinic.apply_pack(p_tenant, v_new); -- a kind of clinic brings its services
+    END LOOP;
     INSERT INTO core.tenant_categories (tenant_id, category_code)
     SELECT p_tenant, code FROM core.clinic_categories WHERE p_categories ? code AND is_active ON CONFLICT DO NOTHING;
     IF NOT EXISTS (SELECT 1 FROM core.tenant_categories WHERE tenant_id = p_tenant) THEN
@@ -210,6 +216,7 @@ BEGIN
             CASE WHEN (p_data ->> 'trialDays')::int > 0 THEN 'trial' ELSE 'active' END,
             CASE WHEN (p_data ->> 'trialDays')::int > 0 THEN now() + make_interval(days => (p_data ->> 'trialDays')::int) END)
     RETURNING id INTO v_tenant;
+    PERFORM clinic.prepare_tenant(v_tenant);
     PERFORM auth.set_categories(v_tenant, p_data -> 'categories');
     INSERT INTO core.branches (tenant_id, name, timezone) VALUES (v_tenant, btrim(p_data ->> 'branchName'), p_data ->> 'timezone');
     INSERT INTO core.users (tenant_id, email, full_name) VALUES (v_tenant, v_email, btrim(p_data ->> 'ownerName')) RETURNING id INTO v_user;

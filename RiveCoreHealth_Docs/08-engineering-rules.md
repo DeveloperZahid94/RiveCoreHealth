@@ -29,7 +29,7 @@ These are the non-negotiable rules of the project. Each has an ID so reviews and
 | D-3 | Functions go in `R__` files and follow the checklist: `search_path`, tenant status, feature, permission, branch, version check, audit, event |
 | D-4 | `app` and `portal` functions are owned by `rivecore_exec`. `sys` and `plat` functions are few and get a second reviewer |
 | D-5 | No dynamic SQL in `app` or `portal` |
-| D-6 | The application does not delete. Rows are archived. The only true delete is the verified tenant-deletion procedure |
+| D-6 | The application does not delete. Rows are archived. Exception: a list that belongs to one parent row (opening hours, a week, someone's roles) is replaced as a whole, and the audit log keeps each version. The only true delete of a clinic is the verified tenant-deletion procedure |
 | D-7 | Editable rows carry `version`; updates check it |
 | D-8 | Never `RAISE` after a write that must be kept |
 | D-9 | Status values are `text` with a `CHECK`, not enum types |

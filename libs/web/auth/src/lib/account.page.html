@@ -35,7 +35,9 @@
     @if (twoStep.hasValue()) {
       @let on = twoStep.value().on;
       <p>{{ (on ? 'auth.twoStep.on' : 'auth.twoStep.off') | t: { n: twoStep.value().recoveryCodesLeft } }}</p>
-      @if (auth.realm === 'staff') {
+      @if (on && twoStep.value().required) {
+        <p class="rc-muted">{{ 'auth.twoStep.required' | t }}</p>
+      } @else if (auth.realm === 'staff') {
         <form class="rc-stack" [formGroup]="confirmForm" (ngSubmit)="startOrStop(on)" novalidate>
           @if (confirmState.summary() && !confirmState.error('password')) {<rc-alert [requestId]="confirmState.requestId()">{{ confirmState.summary() }}</rc-alert>}
           <rc-field [label]="'auth.currentPassword' | t" [error]="confirmState.error('password')" [required]="true">

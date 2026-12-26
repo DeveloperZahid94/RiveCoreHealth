@@ -42,7 +42,7 @@ function routes(): string[] {
 }
 
 it('finds the routes it is meant to protect', () => {
-  expect(routes()).toEqual(expect.arrayContaining([...PUBLIC, 'GET /clinic', 'PUT /branches/:id', 'POST /clinics/:id/status', 'DELETE /account/sessions/:id']));
+  expect(routes()).toEqual(expect.arrayContaining([...PUBLIC, 'GET /clinic', 'PUT /branches/:id', 'PUT /settings/:section', 'POST /people', 'PUT /practitioners/:id/schedule', 'POST /clinics/:id/status', 'DELETE /account/sessions/:id']));
 });
 
 describe.each(['staff', 'platform', 'portal'] as const)('the %s realm', (area) => {
@@ -60,11 +60,13 @@ describe.each(['staff', 'platform', 'portal'] as const)('the %s realm', (area) =
     // Express 5 does not expose mount paths, so every known path is tried under every realm.
     const paths = [...routes().filter((r) => !PUBLIC.includes(r)), 'GET /no-such-route'];
     for (const token of tokens) {
-      for (const r of paths) {
+      const answers = await Promise.all(paths.map(async (r) => {
         const [method, path] = r.split(' ');
         const res = await t.request(method, `/api/v1/${area}${path.replace(/:\w+/g, randomUUID())}`, token);
-        expect([r, res.status]).toEqual([r, 401]);
-      }
+        await res.arrayBuffer();
+        return [r, res.status];
+      }));
+      expect(answers).toEqual(paths.map((r) => [r, 401]));
     }
     expect(touched).toEqual([]);
   });

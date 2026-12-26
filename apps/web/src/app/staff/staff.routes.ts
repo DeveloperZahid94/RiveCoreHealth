@@ -1,12 +1,20 @@
-import { inject, provideEnvironmentInitializer } from '@angular/core';
+import { computed, inject, provideEnvironmentInitializer } from '@angular/core';
 import type { Routes } from '@angular/router';
 import { type NavItem, NotFoundPage, Shell } from '@rivecore/ui';
 import { accountPage, authPages, provideAreaAuth } from '@rivecore/web-auth';
 import { I18n, signedIn, StaffAuth } from '@rivecore/web-core';
-import { ClinicStore, clinicLoaded } from './clinic.store';
+import { allowed, ClinicStore, clinicLoaded } from './clinic.store';
 import en from './en.json';
 
-const nav: NavItem[] = [{ label: 'staff.nav.today', link: '/', icon: 'calendar', exact: true }];
+const managesSomething = (s: ClinicStore) => s.can('settings.manage') || s.can('staff.manage');
+/** Items appear only if the role and plan allow them (docs 7.4). */
+function navigation() {
+  const store = inject(ClinicStore);
+  return computed((): NavItem[] => [
+    { label: 'staff.nav.today', link: '/', icon: 'calendar', exact: true },
+    ...(managesSomething(store) ? [{ label: 'staff.nav.settings', link: '/settings', icon: 'settings' } as const] : []),
+  ]);
+}
 
 const routes: Routes = [
   {
@@ -23,9 +31,13 @@ const routes: Routes = [
             path: '',
             component: Shell,
             canActivate: [clinicLoaded],
-            data: { nav },
-            resolve: { area: () => inject(ClinicStore).clinic()?.name },
-            children: [{ path: '', pathMatch: 'full', loadComponent: () => import('./today.page') }, accountPage],
+            // Signals, so the frame follows a new name or role.
+            resolve: { area: () => inject(ClinicStore).name, nav: navigation },
+            children: [
+              { path: '', pathMatch: 'full', loadComponent: () => import('./today.page') },
+              { path: 'settings', canActivate: [allowed(managesSomething)], loadChildren: () => import('./settings/settings.routes') },
+              accountPage,
+            ],
           },
         ],
       },

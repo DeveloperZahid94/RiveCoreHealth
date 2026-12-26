@@ -13,6 +13,7 @@
     "db:status": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tools/db/migrate.mjs --status",
     "db:test": "node tools/db/run-sql-tests.mjs",
     "db:psql": "docker compose exec db psql -U rivecore_owner -d rivecore",
+    "demo": "node tools/dev/demo-data.mjs",
     "admin:create": "node tools/platform/create-admin.mjs",
     "test:api": "vitest run --config apps/api/vitest.integration.mts",
     "check": "nx run-many -t lint test typecheck build"

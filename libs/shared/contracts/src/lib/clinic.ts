@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { FEATURES, PERMISSIONS, TENANT_STATUSES } from './codes';
+import { FEATURES, PERMISSIONS, ROLES, TENANT_STATUSES } from './codes';
 
-const optionalText = (max: number) =>
+export const optionalText = (max: number) =>
   z.string().trim().max(max).nullish().transform((v) => v || null);
 
 /** app.tenant_get: the signed-in person's clinic, modules and permissions. */
@@ -14,11 +14,16 @@ export const clinicSchema = z.object({
   locale: z.string(),
   theme: z.string(),
   trialEndsAt: z.string().nullable(),
+  /** Sign out after this long without activity. */
+  idleMinutes: z.number().int(),
+  /** The owner has put the first-run checklist away. */
+  setupDone: z.boolean(),
   features: z.array(z.enum(FEATURES)),
   user: z.object({
     id: z.uuid(),
     fullName: z.string(),
     email: z.string(),
+    roles: z.array(z.enum(ROLES)),
     permissions: z.array(z.enum(PERMISSIONS)),
   }),
 });
@@ -36,12 +41,14 @@ export const branchSchema = z.object({
 });
 export type Branch = z.infer<typeof branchSchema>;
 
+export const optionalEmail = z.union([z.literal('').transform(() => null), z.email().max(254)]).nullish().transform((v) => v ?? null);
+
 /** app.branch_save */
 export const branchInputSchema = z.object({
   name: z.string().trim().min(2).max(120),
   timezone: z.string().min(1).max(64),
   phone: optionalText(40),
-  email: z.union([z.literal('').transform(() => null), z.email().max(254)]).nullish().transform((v) => v ?? null),
+  email: optionalEmail,
   address: optionalText(500),
 });
 export type BranchInput = z.infer<typeof branchInputSchema>;

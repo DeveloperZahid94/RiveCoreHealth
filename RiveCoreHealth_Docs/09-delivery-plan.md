@@ -70,6 +70,10 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 
 ### Phase 2: Clinic setup
 
+**Status**: built 27 December 2026; all local checks pass. Open: CI on GitHub; the 15-minute exit with a real owner (the automated journey passes, but a person has not been timed). Moved: signature image and staff photo to Phase 3, with file storage; the forms for booking policy and reminder timing to Phase 4 and for print layout to Phases 5 and 6, with the screens they change.
+
+**Who manages whom**: the owner and admins manage everyone, but only an owner can make or change an owner. A branch manager manages people who work only in the manager's branches, and never someone with access to every branch. Nobody changes their own access, except that an owner can take on more roles.
+
 **Builds** (CS-1 to CS-9)
 
 - Clinic profile, branches, hours, holidays, rooms and chairs.

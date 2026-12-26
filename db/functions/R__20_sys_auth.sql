@@ -55,6 +55,15 @@ BEGIN
     END IF;
 END $$;
 
+-- Has the clinic made two-step sign-in a must for one of this person's roles?
+CREATE OR REPLACE FUNCTION auth.clinic_requires_two_step(p_user uuid) RETURNS boolean
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+    SELECT EXISTS (SELECT 1 FROM core.user_roles r
+                    WHERE r.user_id = p_user AND core.tenant_settings(r.tenant_id) #> '{security,twoStepRoles}' ? r.role_code)
+$$;
+
 CREATE OR REPLACE FUNCTION auth.end_sessions(p_account uuid, p_reason text, p_keep uuid DEFAULT NULL) RETURNS void
 LANGUAGE sql VOLATILE
 SET search_path = pg_catalog, pg_temp
@@ -147,7 +156,7 @@ END $$;
 --   signed_in  the session is open and p_token_hash is its refresh token
 --   code       p_token_hash is the challenge; a two-step code must follow
 --   setup      the same, and two-step sign-in must be set up first (platform admins,
---              unless p_platform_two_step is false). Who has it set up is always asked for a code.
+--              unless p_platform_two_step is false; staff, if the clinic requires it). Who has it set up is always asked for a code.
 -- The failure count is NOT reset before the last step, or knowing the password would
 -- give unlimited tries at the code.
 DROP FUNCTION IF EXISTS sys.auth_begin(uuid, bytea, text); -- it had no last parameter before
@@ -167,7 +176,8 @@ BEGIN
                              ELSE 'This clinic''s account is suspended. Please ask the clinic owner.' END
               USING ERRCODE = 'RC403', HINT = p.blocked;
     END IF;
-    IF a.totp_confirmed_at IS NULL AND (p.realm = 'staff' OR NOT coalesce(p_platform_two_step, true)) THEN
+    IF a.totp_confirmed_at IS NULL AND NOT (CASE p.realm WHEN 'staff' THEN auth.clinic_requires_two_step(p.subject_id)
+                                                         ELSE coalesce(p_platform_two_step, true) END) THEN
         RETURN jsonb_build_object('step', 'signed_in', 'session', auth.open_session(p_account, p_token_hash, p_device));
     END IF;
     PERFORM auth.issue_token(p_account, 'sign_in', p_token_hash, interval '10 minutes');
@@ -255,6 +265,7 @@ LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
     SELECT jsonb_build_object('accountId', a.id, 'secret', a.totp_secret, 'confirmed', a.totp_confirmed_at IS NOT NULL,
+             'required', p_realm = 'platform' OR auth.clinic_requires_two_step(p_subject),
              'recoveryCodesLeft', (SELECT count(*) FROM auth.recovery_codes c WHERE c.account_id = a.id AND c.used_at IS NULL))
     FROM auth.accounts a WHERE a.id = auth.account_of(p_realm, p_subject)
 $$;
@@ -280,6 +291,9 @@ SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE v uuid := auth.account_of('staff', p_subject);
 BEGIN
+    IF auth.clinic_requires_two_step(p_subject) THEN
+        RAISE EXCEPTION 'Your clinic requires two-step sign-in for your role' USING ERRCODE = 'RC403', HINT = 'two_step_required';
+    END IF;
     PERFORM auth.clear_totp(v);
     PERFORM auth.log(v, 'auth.two_step_off');
 END $$;

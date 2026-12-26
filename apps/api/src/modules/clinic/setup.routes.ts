@@ -1,0 +1,81 @@
+import { type Request, Router } from 'express';
+import {
+  archiveSchema, branchDetailSchema, branchHoursSchema, NUMBER_KINDS, numberFormatInputSchema, paymentMethodInputSchema, paymentMethodUpdateSchema,
+  roomInputSchema, roomUpdateSchema, savedSchema, serviceInputSchema, serviceSchema, serviceUpdateSchema, settingsInputs, settingsSchema, type SettingsSection,
+  setupSchema, taxRateInputSchema, taxRateUpdateSchema, versionSchema,
+} from '@rivecore/contracts';
+import { AppError } from '../../common/errors';
+import { idParam } from '../../common/http';
+import { tenantContext } from '../../common/middleware/authenticate';
+import type { Call, Database } from '../../infrastructure/database/db';
+
+/** How the clinic works: settings, opening hours, rooms, services, taxes, payment methods. */
+export function setupRoutes(db: Database) {
+  const router = Router();
+  const run = <T>(req: Request, work: (call: Call<'app'>) => Promise<T>) => db.tenant(tenantContext(req), work);
+  const oneOf = <T extends string>(req: Request, name: string, allowed: readonly T[]): T => {
+    const value = req.params[name] as T;
+    if (!allowed.includes(value)) throw AppError.notFound();
+    return value;
+  };
+
+  router.get('/setup', async (req, res) => void res.json(setupSchema.parse(await run(req, (call) => call('app.setup_get')))));
+  router.get('/settings', async (req, res) => void res.json(settingsSchema.parse(await run(req, (call) => call('app.settings_get')))));
+  router.put('/settings/:section', async (req, res) => {
+    const section = oneOf(req, 'section', Object.keys(settingsInputs) as SettingsSection[]);
+    const { version, ...data } = settingsInputs[section].parse(req.body);
+    res.json(versionSchema.parse({ version: await run(req, (call) => call('app.settings_update', version, section, data)) }));
+  });
+  router.put('/numbers/:kind', async (req, res) => {
+    const kind = oneOf(req, 'kind', NUMBER_KINDS);
+    const { prefix, digits, nextValue } = numberFormatInputSchema.parse(req.body);
+    await run(req, (call) => call('app.number_format_set', kind, prefix, digits, nextValue));
+    res.status(204).end();
+  });
+
+  // Small records with the same shape: add one, change or archive one.
+  for (const [path, fn, input, update] of [
+    ['/tax-rates', 'app.tax_rate_save', taxRateInputSchema, taxRateUpdateSchema],
+    ['/payment-methods', 'app.payment_method_save', paymentMethodInputSchema, paymentMethodUpdateSchema],
+    ['/services', 'app.service_save', serviceInputSchema, serviceUpdateSchema],
+  ] as const) {
+    router.post(path, async (req, res) => {
+      const data = input.parse(req.body);
+      res.status(201).json(savedSchema.parse(await run(req, (call) => call(fn, null, null, data))));
+    });
+    router.put(`${path}/:id`, async (req, res) => {
+      const id = idParam(req);
+      const { version, ...data } = update.parse(req.body);
+      res.json(savedSchema.parse(await run(req, (call) => call(fn, id, version, data))));
+    });
+  }
+  router.get('/services', async (req, res) => void res.json(serviceSchema.array().parse(await run(req, (call) => call('app.service_list')))));
+
+  router.get('/branches/:id', async (req, res) => {
+    const id = idParam(req);
+    res.json(branchDetailSchema.parse(await run(req, (call) => call('app.branch_get', id))));
+  });
+  router.put('/branches/:id/hours', async (req, res) => {
+    const id = idParam(req);
+    const { version, hours, holidays } = branchHoursSchema.parse(req.body);
+    // As text: the driver would turn a JavaScript array into a PostgreSQL array, not into JSON.
+    res.json(versionSchema.parse({ version: await run(req, (call) => call('app.branch_hours_set', id, version, JSON.stringify(hours), JSON.stringify(holidays))) }));
+  });
+  router.post('/branches/:id/archive', async (req, res) => {
+    const id = idParam(req);
+    const { version } = archiveSchema.parse(req.body);
+    await run(req, (call) => call('app.branch_archive', id, version));
+    res.status(204).end();
+  });
+  router.post('/branches/:id/rooms', async (req, res) => {
+    const branch = idParam(req);
+    const data = roomInputSchema.parse(req.body);
+    res.status(201).json(savedSchema.parse(await run(req, (call) => call('app.room_save', null, null, branch, data))));
+  });
+  router.put('/branches/:id/rooms/:roomId', async (req, res) => {
+    const branch = idParam(req), room = idParam(req, 'roomId');
+    const { version, ...data } = roomUpdateSchema.parse(req.body);
+    res.json(savedSchema.parse(await run(req, (call) => call('app.room_save', room, version, branch, data))));
+  });
+  return router;
+}

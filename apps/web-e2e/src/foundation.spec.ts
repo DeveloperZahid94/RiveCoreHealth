@@ -29,6 +29,15 @@ test('when the server cannot be reached, the page says so and opens on retry', a
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
 
+test('a demo account fills in the sign-in form', async ({ page }) => {
+  for (const [url, label, email] of [['/login', 'Receptionist', 'reception@demo.test'], ['/platform/login', 'Super Admin', 'admin@demo.test']]) {
+    await page.goto(url);
+    await page.getByRole('button', { name: label }).click();
+    await expect(page.getByLabel('Email')).toHaveValue(email);
+    await expect(page.getByLabel('Password')).not.toHaveValue('');
+  }
+});
+
 test('an unknown address says so', async ({ page }) => {
   await page.goto('/no/such/page');
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();

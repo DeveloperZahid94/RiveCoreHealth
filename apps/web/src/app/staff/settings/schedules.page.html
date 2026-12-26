@@ -1,0 +1,91 @@
+<h1 class="rc-page-title">{{ 'staff.schedules.title' | t }}</h1>
+<rc-load-state [of]="options" />
+@if (options.hasValue()) {
+  @if (who(); as p) {
+    <div class="rc-stack">
+      <div class="rc-fields">
+        <rc-field [label]="'staff.schedules.person' | t">
+          <select rcInput #person (change)="show({ person: person.value }, person, p.id)">@for (x of options.value().practitioners; track x.id) {<option [value]="x.id" [selected]="x.id === p.id">{{ x.title }} {{ x.fullName }}</option>}</select>
+        </rc-field>
+        @if (branches().length > 1 && where(); as here) {
+          <rc-field [label]="'staff.schedules.branch' | t">
+            <select rcInput #place (change)="show({ branch: place.value }, place, here.id)">@for (b of branches(); track b.id) {<option [value]="b.id" [selected]="b.id === here.id">{{ b.name }}</option>}</select>
+          </rc-field>
+        }
+      </div>
+      <rc-load-state [of]="schedule" />
+      @if (schedule.hasValue()) {
+        <section class="rc-card" aria-labelledby="w-week">
+          <form class="rc-stack" [formGroup]="form" (ngSubmit)="save()" novalidate>
+            <h2 id="w-week">{{ 'staff.schedules.week' | t }}</h2>
+            <p class="rc-muted">{{ 'staff.schedules.weekText' | t }}</p>
+            @if (state.summary()) {<rc-alert [requestId]="state.requestId()">{{ state.summary() }}</rc-alert>}
+            <rc-week-hours formControlName="week" [empty]="'staff.schedules.off' | t" [rooms]="place.hasValue() ? place.value().rooms : []" />
+            @if (elsewhere().length) {
+              <div><strong>{{ 'staff.schedules.elsewhere' | t }}</strong><ul>@for (w of elsewhere(); track $index) {<li>{{ branchName(w.branchId) }}: {{ dayLabel[w.weekday] | t }} {{ w.from }} – {{ w.to }}</li>}</ul></div>
+            }
+            <div class="rc-row">
+              <button class="rc-btn rc-btn-primary" [disabled]="state.busy()" [attr.aria-busy]="state.busy()">{{ 'staff.schedules.save' | t }}</button>
+              @if (place.hasValue() && place.value().hours.length) {<button type="button" class="rc-btn" (click)="openingHours()">{{ 'staff.schedules.useOpening' | t }}</button>}
+            </div>
+          </form>
+        </section>
+
+        <section class="rc-card rc-stack" aria-labelledby="w-away">
+          <h2 id="w-away">{{ 'staff.schedules.exceptions' | t }}</h2>
+          @if (cancelState.summary()) {<rc-alert [requestId]="cancelState.requestId()">{{ cancelState.summary() }}</rc-alert>}
+          @if (schedule.value().exceptions.length) {
+            <div class="rc-table-wrap" tabindex="0" role="region" aria-labelledby="w-away">
+              <table class="rc-table">
+                <thead><tr><th scope="col">{{ 'staff.schedules.when' | t }}</th><th scope="col">{{ 'staff.field.kind' | t }}</th><th scope="col">{{ 'staff.schedules.branch' | t }}</th><th scope="col">{{ 'staff.schedules.note' | t }}</th><th scope="col">{{ 'staff.action' | t }}</th></tr></thead>
+                <tbody>
+                  @for (e of schedule.value().exceptions; track e.id) {
+                    @let when = e.firstDay | date: 'd MMM y';
+                    <tr>
+                      <th scope="row">{{ when }}@if (e.lastDay !== e.firstDay) { – {{ e.lastDay | date: 'd MMM y' }}}@if (e.from) {, {{ e.from }} – {{ e.to }}}</th>
+                      <td>{{ (e.kind === 'leave' ? 'staff.schedules.leave' : 'staff.schedules.extra') | t }}</td>
+                      <td>{{ e.branchId ? branchName(e.branchId) : ('staff.schedules.everyBranch' | t) }}</td><td>{{ e.note }}</td>
+                      <td>@if (e.branchId || store.can('branch.all')) {<button type="button" class="rc-btn" [disabled]="cancelState.busy()" [attr.aria-label]="'staff.schedules.removeLabel' | t: { date: when ?? '' }" (click)="cancel(e.id)">{{ 'staff.schedules.remove' | t }}</button>}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {<p class="rc-muted">{{ 'staff.schedules.noExceptions' | t }}</p>}
+          <div><button type="button" class="rc-btn" (click)="addException()"><rc-icon name="plus" />{{ 'staff.schedules.addException' | t }}</button></div>
+        </section>
+      }
+    </div>
+
+    <rc-dialog #dialog [heading]="'staff.schedules.addException' | t">
+      <form id="exception-form" class="rc-stack" [formGroup]="extra" (ngSubmit)="saveException(p.id)" novalidate>
+        @if (extraState.summary()) {<rc-alert [requestId]="extraState.requestId()">{{ extraState.summary() }}</rc-alert>}
+        @let extraSession = extra.controls.kind.value === 'extra';
+        <rc-field [label]="'staff.field.kind' | t"><select rcInput formControlName="kind"><option value="leave">{{ 'staff.schedules.leave' | t }}</option><option value="extra">{{ 'staff.schedules.extra' | t }}</option></select></rc-field>
+        @if (branches().length > 1) {
+          <rc-field [label]="'staff.schedules.branch' | t" [error]="extraState.error('branchId')">
+            <select rcInput formControlName="branchId">@if (store.can('branch.all') && !extraSession) {<option value="">{{ 'staff.schedules.everyBranch' | t }}</option>}@for (b of branches(); track b.id) {<option [value]="b.id">{{ b.name }}</option>}</select>
+          </rc-field>
+        }
+        <div class="rc-fields">
+          <rc-field [label]="(extraSession ? 'staff.schedules.day' : 'staff.schedules.firstDay') | t" [error]="extraState.error('firstDay')" [required]="true"><input rcInput type="date" formControlName="firstDay" /></rc-field>
+          @if (!extraSession) {<rc-field [label]="'staff.schedules.lastDay' | t" [hint]="'staff.schedules.lastDayHint' | t" [error]="extraState.error('lastDay')"><input rcInput type="date" formControlName="lastDay" /></rc-field>}
+        </div>
+        @if (!extraSession) {<label class="rc-check"><input type="checkbox" formControlName="wholeDay" />{{ 'staff.schedules.wholeDay' | t }}</label>}
+        @if (extraSession || !extra.controls.wholeDay.value) {
+          <div class="rc-fields">
+            <rc-field [label]="'staff.schedules.from' | t" [error]="extraState.error('from')" [required]="true"><input rcInput type="time" formControlName="from" /></rc-field>
+            <rc-field [label]="'staff.schedules.to' | t" [error]="extraState.error('to')" [required]="true"><input rcInput type="time" formControlName="to" /></rc-field>
+          </div>
+        }
+        <rc-field [label]="'staff.schedules.note' | t" [hint]="'staff.schedules.noteHint' | t" [error]="extraState.error('note')"><input rcInput formControlName="note" maxlength="200" autocomplete="off" /></rc-field>
+      </form>
+      <button rcDialogActions type="button" class="rc-btn" (click)="dialog.close()">{{ 'staff.cancel' | t }}</button>
+      <button rcDialogActions type="submit" form="exception-form" class="rc-btn rc-btn-primary" [disabled]="extraState.busy()" [attr.aria-busy]="extraState.busy()">{{ 'staff.save' | t }}</button>
+    </rc-dialog>
+  } @else {
+    <rc-empty-state icon="users" [heading]="'staff.schedules.emptyTitle' | t" [text]="'staff.schedules.emptyText' | t">
+      @if (store.can('staff.manage')) {<a class="rc-btn rc-btn-primary" routerLink="/settings/staff">{{ 'staff.schedules.toStaff' | t }}</a>}
+    </rc-empty-state>
+  }
+}

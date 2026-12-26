@@ -31,6 +31,7 @@ interface TwoStep {
   secret: string | null;
   confirmed: boolean;
   recoveryCodesLeft?: number;
+  required?: boolean;
 }
 /** A session plus the refresh token that belongs in the cookie. */
 export interface Issued {

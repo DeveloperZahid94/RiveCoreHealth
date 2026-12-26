@@ -2,10 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHmac, randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { workspaceRoot } from '@nx/devkit';
-import { sound } from './helpers';
-
-const PASSWORD = 'copper lantern drift';
-const MAIL = process.env['MAIL_URL'] ?? 'http://localhost:8027';
+import { linkMailedTo, openFromMenu, PASSWORD, sound } from './helpers';
 
 /** What the authenticator app shows. */
 function codeFor(secret: string): string {
@@ -15,30 +12,11 @@ function codeFor(secret: string): string {
   const mac = createHmac('sha1', Buffer.from((bits.match(/.{8}/g) ?? []).map((b) => parseInt(b, 2)))).update(counter).digest();
   return String((mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }
-/** The link in the newest email to this address, as a path. */
-async function linkMailedTo(email: string, subject: string): Promise<string> {
-  let link = '';
-  await expect(async () => {
-    const { messages } = await (await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:"${email}" subject:"${subject}"`)}`)).json();
-    expect(messages.length).toBeGreaterThan(0);
-    const { Text } = await (await fetch(`${MAIL}/api/v1/message/${messages[0].ID}`)).json();
-    link = /https?:\/\/[^/\s]+(\/\S*#[\w-]+)/.exec(Text)?.[1] ?? '';
-    expect(link).not.toBe('');
-  }).toPass({ timeout: 15_000 });
-  return link;
-}
 const signIn = async (page: Page, email: string, password: string) => {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
 };
-/** On a phone the navigation is behind the menu button. */
-const openFromMenu = async (page: Page, link: string) => {
-  const menu = page.getByRole('button', { name: 'Menu' });
-  if (await menu.isVisible()) await menu.click();
-  await page.getByRole('navigation').getByRole('link', { name: link }).click();
-};
-
 /** Always runs in CI. On a developer's machine PLATFORM_TWO_STEP may be off. */
 const setUpTwoStep = async (admin: Page) => {
   const setup = admin.getByRole('heading', { name: 'Set up two-step sign-in' });
@@ -106,7 +84,7 @@ test('a Super Admin adds a clinic, its owner gets in, and suspension closes it a
   await expect(page.getByRole('heading', { name: `Welcome to ${clinic}` })).toBeVisible();
   await page.getByLabel('New password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Save and sign in' }).click();
-  await expect(page.getByRole('heading', { name: `${clinic} is ready to set up` })).toBeVisible();
+  await expect(page.getByRole('heading', { name: `Set up ${clinic}` })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'forest');
   await sound(page);
   await page.getByRole('link', { name: 'My account: Olive Owner' }).click();

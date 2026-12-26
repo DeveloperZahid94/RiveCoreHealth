@@ -9,3 +9,5 @@ export * from './lib/status-bar';
 export * from './lib/toasts';
 export * from './lib/alert';
 export * from './lib/load-state';
+export * from './lib/idle-dialog';
+export * from './lib/week-hours';

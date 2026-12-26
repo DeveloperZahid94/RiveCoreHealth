@@ -1,5 +1,6 @@
 export * from './lib/codes';
 export * from './lib/http';
 export * from './lib/clinic';
+export * from './lib/setup';
 export * from './lib/auth';
 export * from './lib/platform';

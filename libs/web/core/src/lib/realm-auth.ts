@@ -4,6 +4,7 @@ import { type CanActivateFn, Router } from '@angular/router';
 import { API_BASE, type AuthRealm, type LinkInfo, type Session, type SignInResult } from '@rivecore/contracts';
 import { catchError, firstValueFrom, from, switchMap, throwError } from 'rxjs';
 import { ApiError } from './api';
+import { noteActivity } from './idle.service';
 import { PAGE_LOAD } from './update.service';
 
 /**
@@ -62,14 +63,17 @@ export abstract class RealmAuth {
 
   private async step(answer: Promise<SignInResult>): Promise<SignInResult> {
     const result = await answer;
-    if (result.step === 'signed_in') this.keep(result.session);
+    if (result.step === 'signed_in') {
+      noteActivity(this.realm);
+      this.keep(result.session);
+    }
     return result;
   }
 
-  async signOut(): Promise<void> {
+  async signOut(returnUrl?: string): Promise<void> {
     await this.post('sign-out'); // if this fails the person is still signed in, and must see that
     this.tabs?.postMessage(this.realm);
-    this.leave();
+    this.leave(returnUrl);
   }
   /** A full page load, so nothing about patients stays in memory (P-10). */
   leave(returnUrl?: string): void {

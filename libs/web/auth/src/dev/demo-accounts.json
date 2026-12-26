@@ -1,0 +1,13 @@
+{
+  "password": "demo-local-only-1",
+  "staff": [
+    { "label": "Owner", "email": "owner@demo.test" },
+    { "label": "Branch manager", "email": "manager@demo.test" },
+    { "label": "Dentist", "email": "dentist@demo.test" },
+    { "label": "Doctor", "email": "doctor@demo.test" },
+    { "label": "Receptionist", "email": "reception@demo.test" },
+    { "label": "Pharmacist", "email": "pharmacy@demo.test" },
+    { "label": "Cashier", "email": "cashier@demo.test" }
+  ],
+  "platform": [{ "label": "Super Admin", "email": "admin@demo.test" }]
+}
