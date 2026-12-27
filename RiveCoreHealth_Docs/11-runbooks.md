@@ -101,6 +101,7 @@ It restores into a new database beside the real one, compares the number of rows
 | Drill | Set | Result |
 |---|---|---|
 | December 2026, trial installation with test data | 1.7 GB, 41 clinics | Good, 38 seconds. A wrong key, a damaged file and a changed list were each refused |
+| December 2026, trial installation with uploaded files | 60 files, database after heavy use | Good, 15 seconds. Again with files appearing, growing and going while the backup ran: good, 35 seconds |
 
 ## 11.5 Stop, delete or bring back one clinic
 

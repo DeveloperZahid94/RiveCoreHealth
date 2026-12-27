@@ -21,7 +21,8 @@ export default defineConfig({
   globalTeardown: './src/clean-up.ts',
   // Needs the database and Mailpit: npm run db:up && npm run db:migrate
   // The options after the project keep Nx from starting the servers itself, which fails when `npm run dev` is open.
-  webServer: [
+  // With BASE_URL the servers are yours: a second API on the same database would take jobs and events away from the first.
+  webServer: process.env['BASE_URL'] ? undefined : [
     // The development server: the component gallery only exists there.
     { command: 'npx nx serve web --configuration=e2e', url: 'http://localhost:4300' },
     { command: 'npx nx serve api --output-style=stream', url: 'http://localhost:3100/health' },

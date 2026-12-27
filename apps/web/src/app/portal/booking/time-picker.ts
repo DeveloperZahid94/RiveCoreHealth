@@ -22,8 +22,8 @@ const PARTS = [{ label: 'portal.when.morning', until: '12:00' }, { label: 'porta
         <button type="button" class="rc-btn rc-btn-icon" [disabled]="!canGoOn()" [attr.aria-label]="'portal.when.later' | t" (click)="go(7)"><rc-icon class="flip" name="back" /></button></div>
       <div class="days" role="group" [attr.aria-label]="'portal.when.day' | t">
         @for (d of w.days; track d.day) {
-          <button type="button" class="rc-btn day" [disabled]="!d.times.length" [attr.aria-pressed]="d.day === day()" [attr.aria-label]="(d.day | day) + (d.times.length ? '' : ', ' + ('portal.when.full' | t))" (click)="wanted.set(d.day)">
-            <span>{{ d.day | day: 'week' }}</span><strong>{{ +d.day.slice(8) }}</strong></button>
+          <button type="button" class="rc-btn day" [disabled]="!d.times.length" [attr.aria-pressed]="d.day === day()" (click)="wanted.set(d.day)">
+            <span>{{ d.day | day: 'week' }}</span>&ngsp;<strong>{{ +d.day.slice(8) }}</strong>&ngsp;<span class="rc-spoken">{{ d.day | day: 'month' }}@if (!d.times.length) {, {{ 'portal.when.full' | t }}}</span></button>
         }
       </div>
       @if (day(); as chosen) {
@@ -40,7 +40,7 @@ const PARTS = [{ label: 'portal.when.morning', until: '12:00' }, { label: 'porta
   `,
   styles: `
     :host { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--rc-space-4); } .head { display: flex; align-items: center; justify-content: space-between; } .flip { rotate: 180deg; }
-    .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--rc-space-1); } .day { display: grid; justify-items: center; gap: 0; min-block-size: 60px; padding: var(--rc-space-1) 0; } .day span { font-size: var(--rc-text-xs); }
+    .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--rc-space-1); } .day { position: relative; display: grid; justify-items: center; gap: 0; min-block-size: 60px; padding: var(--rc-space-1) 0; } .day span { font-size: var(--rc-text-xs); }
     h3 { font-size: var(--rc-text-lg); } h4 { margin-block-end: var(--rc-space-2); color: var(--rc-text-muted); font-size: var(--rc-text-sm); }
     .times { display: grid; grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr)); gap: var(--rc-space-2); } .times .rc-btn { padding-inline: 0; font-variant-numeric: tabular-nums; } .none { justify-items: start; }
   `,

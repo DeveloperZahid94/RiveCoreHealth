@@ -19,7 +19,7 @@
           @if (l.overrideReason) {<span>{{ l.overrideReason }}</span>}
           @if (!l.checked) {<span class="rc-muted">{{ 'staff.rx.unchecked' | t }}</span>}
           <div class="rc-row">
-            <button type="button" class="rc-btn" [class.rc-btn-quiet]="!unclear(l)" [attr.aria-label]="'staff.editLabel' | t: { name: l.name }" (click)="edit(l, l)">{{ (unclear(l) ? 'staff.rx.giveReason' : 'staff.edit') | t }}</button>
+            <button type="button" class="rc-btn" [class.rc-btn-quiet]="!unclear(l)" [attr.aria-label]="unclear(l) ? ('staff.rx.giveReason' | t) + ': ' + l.name : ('staff.editLabel' | t: { name: l.name })" (click)="edit(l, l)">{{ (unclear(l) ? 'staff.rx.giveReason' : 'staff.edit') | t }}</button>
             <button type="button" class="rc-btn rc-btn-quiet" [disabled]="action.busy()" [attr.aria-label]="'staff.consult.removeLabel' | t: { name: l.name }" (click)="remove(l)">{{ 'staff.consult.remove' | t }}</button>
           </div>
         </li>

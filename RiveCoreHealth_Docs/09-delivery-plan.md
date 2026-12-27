@@ -215,6 +215,8 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 
 ### Phase 11: Hardening and pilot
 
+**Status**: what can be built is built, 28 December 2026. All local checks pass; the browser tests also run against the production images over TLS, on desktop, phone and Safari, without a violation of the security policy. Done: production images and example server, encrypted backup with a checked restore, runbooks ([11](11-runbooks.md)), load test within the targets, security review by two independent reviewers ([06](06-security-and-quality.md) section 6.13), accessibility at 400% zoom, in contrast themes and by keyboard, CSV import with review and undo, help and shortcuts. **Open, and only people can do it**: the penetration test, the legal review with privacy notice and terms, a screen-reader pass by somebody who uses one, the two pilots, and the reviews by a pharmacist, a clinician and a dentist named in Phases 5 and 8. Open until chosen: hosting, email provider (then reports of undeliverable email), launch country, real plans and prices. CI on GitHub has not run yet. Changed: the load tool is a script of our own, not k6.
+
 **Builds**
 
 - `PLATFORM_TWO_STEP` on in production (off in development since December 2026).

@@ -144,7 +144,7 @@ test('a visit from the queue to the signature', async ({ page, browser }) => {
   await sound(dana);
   await dana.getByRole('button', { name: 'Start visit' }).click();
   await dana.getByRole('button', { name: /^Prescribe again/ }).click();
-  await expect(dana.getByRole('button', { name: 'Give a reason' }).or(dana.getByRole('button', { name: /^Edit Amoxicillin/ })).first()).toBeVisible();
+  await expect(dana.getByRole('button', { name: /^Give a reason: Amoxicillin/ })).toBeVisible();
   await dana.getByRole('region', { name: 'History' }).getByRole('button', { name: /caries/i }).click();
   await expect(dana.getByText('Toothache, lower left, for three days')).toBeVisible();
   await sound(dana);

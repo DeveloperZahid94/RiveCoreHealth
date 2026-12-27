@@ -306,6 +306,16 @@
   }
 }
 
+// Only for screen readers and voice control. A button's spoken name begins with what it shows (WCAG 2.5.3).
+.rc-spoken {
+  position: absolute;
+  overflow: hidden;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 // Windows contrast themes replace our colours, so what is chosen or open is drawn in the theme's own way.
 @media (forced-colors: active) {
   [aria-pressed='true']:not([data-tooth]),

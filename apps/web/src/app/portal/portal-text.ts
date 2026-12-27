@@ -40,7 +40,7 @@ export const BILL_STATUS: Record<InvoiceStatus, { label: string; badge: string }
 
 /** A day is a day, whatever the time zone of this phone. */
 const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' });
-const DAY = { long: format({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), short: format({ day: 'numeric', month: 'short', year: 'numeric' }), week: format({ weekday: 'short' }), date: format({ day: 'numeric', month: 'short' }) };
+const DAY = { long: format({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), short: format({ day: 'numeric', month: 'short', year: 'numeric' }), week: format({ weekday: 'short' }), date: format({ day: 'numeric', month: 'short' }), month: format({ month: 'long', year: 'numeric' }) };
 export const dayText = (day: string, length: keyof typeof DAY = 'long') => DAY[length].format(new Date(`${day}T00:00:00Z`));
 export const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 

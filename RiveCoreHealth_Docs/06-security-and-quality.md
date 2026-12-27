@@ -110,7 +110,17 @@ Audit rows hold field-level changes for key fields, not whole documents, and nev
 | Accessibility | axe in Playwright | No serious or critical issues on key pages |
 | Load | `tools/ops/load-test.mjs` | A round of work (search, record, calendar, free times, today) in a clinic with 100,000 patients, beside 40 others |
 
-LOADRESULT
+Results of December 2026, everything on one laptop, a clinic with 100,000 patients and about 350,000 appointments beside 40 others, 40 people at work (41 requests a second):
+
+| | p95 | Target |
+|---|---|---|
+| Patient search | 251 ms | 300 ms |
+| Calendar, one day | 202 ms | 500 ms |
+| Free times, a week, any practitioner | 275 ms | |
+| Outstanding balances, the whole clinic | 1.3 s | |
+
+The targets are missed from about 90 requests a second. Measure again on the real server: a laptop says how the queries behave, not how large the server must be.
+
 
 ### 6.10 End-to-end journeys that must stay green
 

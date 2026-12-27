@@ -38,7 +38,7 @@ import { toothName } from './dental-text';
       <div class="rc-row">
         @for (i of images(); track i.id) {
           @if (i.mime === 'application/pdf') {<a class="rc-btn" [routerLink]="['/patients', store.id(), 'documents']"><rc-icon name="file" />{{ i.title }}</a>}
-          @else {<button type="button" class="image" [attr.aria-label]="'staff.openLabel' | t: { name: i.title }" (click)="look(i)"><rc-private-image [path]="'documents/' + i.id + '/file'" empty="file" /><span>{{ i.title }}<br /><span class="rc-muted">{{ i.dated | day }}</span></span></button>}
+          @else {<button type="button" class="image" [attr.aria-label]="'staff.openLabel' | t: { name: i.title + ' ' + (i.dated | day) }" (click)="look(i)"><rc-private-image [path]="'documents/' + i.id + '/file'" empty="file" /><span>{{ i.title }}&ngsp;<br /><span class="rc-muted">{{ i.dated | day }}</span></span></button>}
         }
         @if (store.manages()) {<button type="button" class="rc-btn" (click)="startImage(file)"><rc-icon name="plus" />{{ 'staff.dental.addImage' | t }}</button>}
       </div></section>
