@@ -1,10 +1,11 @@
-import { randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { createHmac, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { workspaceRoot } from '@nx/devkit';
-import { expect, type Page, test } from '@playwright/test';
-import { addTestClinic, openTestClinic, remindNow } from '../../../tools/db/test-data.mjs';
+import { type Browser, expect, type Page, test } from '@playwright/test';
+import { addPrescription, addTestClinic, addVisitToBill, closedLongAgo, openTestClinic, openTestPortal, remindNow } from '../../../tools/db/test-data.mjs';
 
 export const PASSWORD = 'copper lantern drift';
 const MAIL = process.env['MAIL_URL'] ?? 'http://localhost:8027';
@@ -12,7 +13,7 @@ const SHOTS = process.env['SHOTS'];
 let shot = 0;
 
 export const accessible = async (page: Page) => {
-  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([]);
 };
 export const noSideScroll = async (page: Page) =>
@@ -46,20 +47,93 @@ const env = join(workspaceRoot, '.env');
 if (existsSync(env)) process.loadEnvFile(env);
 
 /** A new clinic, with its owner signed in. */
-export const newClinic = async (page: Page) => {
+export const newClinic = async (page: Page, planCode?: string) => {
   const run = randomUUID().slice(0, 8);
-  const token = await addTestClinic(process.env['DATABASE_MIGRATION_URL'] as string, { run });
+  const token = await addTestClinic(process.env['DATABASE_MIGRATION_URL'] as string, { run, planCode });
   await page.goto(`/set-password#${token}`);
   await page.getByLabel('New password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Save and sign in' }).click();
   await expect(page.getByRole('heading', { name: `Set up Test ${run}` })).toBeVisible();
   return run;
 };
-/** The same clinic, ready to work. Returns the link that signs the receptionist in. */
-export const openClinic = async (run: string) => `/set-password#${await openTestClinic(process.env['DATABASE_MIGRATION_URL'] as string, run)}`;
+/** The same clinic, ready to work, with the links that sign its people in. */
+export const openClinicFor = (run: string) => openTestClinic(process.env['DATABASE_MIGRATION_URL'] as string, run);
+/** Only the receptionist's. */
+export const openClinic = async (run: string) => `/set-password#${(await openClinicFor(run)).receptionist}`;
 export const sendReminder = (run: string) => remindNow(process.env['DATABASE_MIGRATION_URL'] as string, run);
+/** Somebody finished a visit and comes to pay. */
+export const visitToBill = (run: string, name: string) => addVisitToBill(process.env['DATABASE_MIGRATION_URL'] as string, run, name);
+/** Somebody comes to the pharmacy with a prescription. */
+export const prescriptionToDispense = (run: string, name: string) => addPrescription(process.env['DATABASE_MIGRATION_URL'] as string, run, name);
+/** Signs a colleague in, in a browser of their own. */
+export const joinAs = async (browser: Browser, page: Page, token: string) => {
+  const other = await (await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: page.viewportSize(), reducedMotion: 'reduce' })).newPage();
+  await other.goto(`/set-password#${token}`);
+  await other.getByLabel('New password').fill(PASSWORD);
+  await other.getByRole('button', { name: 'Save and sign in' }).click();
+  await heading(other, 'Today');
+  return other;
+};
 export const heading = (page: Page, name: string) => expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
 export const saved = async (page: Page) => {
   await expect(page.getByText('Saved', { exact: true }).last()).toBeVisible();
   await page.getByRole('button', { name: 'Dismiss' }).last().click();
 };
+
+/** The clinic's patient portal, open for two of its services. */
+export const openPortal = (run: string, settings: object = {}) => openTestPortal(process.env['DATABASE_MIGRATION_URL'] as string, run, settings);
+/** The six digits in the newest code sent to this address, after `before` earlier ones. */
+export async function codeMailedTo(email: string, before = 0): Promise<string> {
+  let code = '';
+  await expect(async () => {
+    const { messages } = await (await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:"${email}" subject:"code"`)}`)).json();
+    expect(messages.length).toBeGreaterThan(before);
+    const { Text } = await (await fetch(`${MAIL}/api/v1/message/${messages[0].ID}`)).json();
+    code = (/\b(\d{3}) (\d{3})\b/.exec(Text) ?? []).slice(1).join('');
+    expect(code).toHaveLength(6);
+  }).toPass({ timeout: 15_000 });
+  return code;
+}
+
+/** What the authenticator app shows. */
+function codeFor(secret: string): string {
+  const bits = [...secret].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const mac = createHmac('sha1', Buffer.from((bits.match(/.{8}/g) ?? []).map((b) => parseInt(b, 2)))).update(counter).digest();
+  return String((mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
+/** Always runs in CI. On a developer's machine PLATFORM_TWO_STEP may be off. Gives the next code when one is asked for; '' without two-step sign-in. */
+export const setUpTwoStep = async (admin: Page) => {
+  const setup = admin.getByRole('heading', { name: 'Set up two-step sign-in' });
+  await expect(setup.or(admin.getByRole('heading', { level: 1, name: 'Overview' }))).toBeVisible();
+  if (!process.env['CI'] && !(await setup.isVisible())) return async () => '';
+  await expect(setup).toBeVisible();
+  await sound(admin);
+  await admin.getByText("Can't scan?").click();
+  const secret = await admin.locator('rc-totp-setup code').innerText();
+  let last = codeFor(secret);
+  await admin.getByLabel('Code').fill(last);
+  await admin.getByRole('button', { name: 'Continue' }).click();
+  await expect(admin.getByRole('list', { name: 'Recovery codes' }).getByRole('listitem')).toHaveCount(10);
+  await sound(admin);
+  await admin.getByRole('button', { name: 'I have saved them' }).click();
+  // Each code works once: wait for the next one.
+  return async () => {
+    await expect.poll(() => codeFor(secret), { timeout: 35_000 }).not.toBe(last);
+    return (last = codeFor(secret));
+  };
+};
+/** A Super Admin of their own, signed in, and what gives their next code. */
+export const newAdmin = async (browser: Browser, page: Page, run: string) => {
+  const out = execFileSync('node', ['tools/platform/create-admin.mjs', '--email', `root-${run}@team.rivecore.test`, '--name', 'Rita Root'], { cwd: workspaceRoot, encoding: 'utf8' });
+  const admin = await (await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: page.viewportSize(), reducedMotion: 'reduce' })).newPage();
+  await admin.goto(new URL(/https?:\S+/.exec(out)?.[0] as string).href.replace(/^https?:\/\/[^/]+/, ''));
+  await admin.getByLabel('New password').fill(PASSWORD);
+  await admin.getByRole('button', { name: 'Save and sign in' }).click();
+  const nextCode = await setUpTwoStep(admin);
+  await heading(admin, 'Overview');
+  return { admin, nextCode };
+};
+/** A closed clinic can be deleted after 30 days. */
+export const waitAMonth = (run: string) => closedLongAgo(process.env['DATABASE_MIGRATION_URL'] as string, run);

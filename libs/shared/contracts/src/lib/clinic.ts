@@ -14,6 +14,11 @@ export const clinicSchema = z.object({
   locale: z.string(),
   theme: z.string(),
   trialEndsAt: z.string().nullable(),
+  isDemo: z.boolean(),
+  /** What the calendar does next with the subscription. Only for people who manage the clinic. */
+  nextStep: z.object({ status: z.enum(TENANT_STATUSES), at: z.string() }).nullable(),
+  /** Set for a support guest of RiveCoreHealth: can only look, until then. */
+  supportUntil: z.string().nullable(),
   /** Sign out after this long without activity. */
   idleMinutes: z.number().int(),
   /** The owner has put the first-run checklist away. */
@@ -37,6 +42,8 @@ export const branchSchema = z.object({
   phone: z.string().nullable(),
   email: z.string().nullable(),
   address: z.string().nullable(),
+  /** Can be booked online. */
+  portalOpen: z.boolean(),
   version: z.number().int(),
 });
 export type Branch = z.infer<typeof branchSchema>;
@@ -50,6 +57,8 @@ export const branchInputSchema = z.object({
   phone: optionalText(40),
   email: optionalEmail,
   address: optionalText(500),
+  /** Left out: stays as it is. */
+  portalOpen: z.boolean().optional(),
 });
 export type BranchInput = z.infer<typeof branchInputSchema>;
 export const branchUpdateSchema = branchInputSchema.extend({ version: z.number().int().positive() });

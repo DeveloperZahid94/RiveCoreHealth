@@ -1,0 +1,52 @@
+<div class="rc-page-head">
+  <h1 class="rc-page-title">{{ 'staff.templates.title' | t }}</h1>
+  @if (!editing()) {<button type="button" class="rc-btn rc-btn-primary" (click)="edit(null)"><rc-icon name="plus" />{{ 'staff.templates.add' | t }}</button>}
+</div>
+@if (editing(); as e) {
+  <form class="rc-stack" (submit)="$event.preventDefault(); save()" novalidate>
+    @if (state.summary()) {<rc-alert [requestId]="state.requestId()">{{ state.summary() }}</rc-alert>}
+    <rc-field [label]="'staff.templates.name' | t" [required]="true"><input #name rcInput maxlength="120" autocomplete="off" [value]="e.name" (input)="rename(name.value)" /></rc-field>
+    @for (s of e.definition.sections; track $index; let i = $index; let first = $first; let last = $last) {
+      @let where = s.title || ('staff.templates.part' | t: { n: i + 1 });
+      <section class="rc-card rc-stack" [attr.aria-label]="where">
+        <rc-field [label]="'staff.templates.section' | t" [required]="true"><input #title rcInput maxlength="80" autocomplete="off" [value]="s.title" (input)="this.title(i, title.value)" /></rc-field>
+        @for (f of s.fields; track f.key; let j = $index; let top = $first; let end = $last) {
+          @let what = f.label || ('staff.templates.questionNo' | t: { n: j + 1 });
+          <div class="question" role="group" [attr.aria-label]="what">
+            <rc-field [label]="'staff.templates.question' | t" [required]="true"><input #label rcInput maxlength="80" autocomplete="off" [value]="f.label" (input)="change(i, j, { label: label.value })" /></rc-field>
+            <rc-field [label]="'staff.templates.type' | t"><select #type rcInput (change)="change(i, j, { type: $any(type.value) })">@for (x of types; track x) {<option [value]="x" [selected]="x === f.type">{{ typeLabel[x] | t }}</option>}</select></rc-field>
+            @if (f.type === 'choice') {<rc-field [label]="'staff.templates.answers' | t" [hint]="'staff.templates.answersHint' | t"><input #options rcInput autocomplete="off" [value]="(f.options ?? []).join(', ')" (change)="change(i, j, { options: answers(options.value) })" /></rc-field>}
+            @if (f.type === 'number') {<rc-field [label]="'staff.templates.unit' | t"><input #unit rcInput maxlength="20" autocomplete="off" [value]="f.unit ?? ''" (input)="change(i, j, { unit: unit.value.trim() || null })" /></rc-field>}
+            <div class="rc-row">
+              <label class="rc-check"><input #required type="checkbox" [checked]="!!f.required" (change)="change(i, j, { required: required.checked })" />{{ 'staff.templates.required' | t }}</label>
+              <button type="button" class="rc-btn rc-btn-quiet" [disabled]="top" [attr.aria-label]="('staff.templates.up' | t) + ': ' + what" (click)="moveField(i, j, -1)">{{ 'staff.templates.up' | t }}</button>
+              <button type="button" class="rc-btn rc-btn-quiet" [disabled]="end" [attr.aria-label]="('staff.templates.down' | t) + ': ' + what" (click)="moveField(i, j, 1)">{{ 'staff.templates.down' | t }}</button>
+              <button type="button" class="rc-btn rc-btn-quiet" [attr.aria-label]="('staff.templates.remove' | t) + ': ' + what" (click)="removeField(i, j)">{{ 'staff.templates.remove' | t }}</button>
+            </div>
+          </div>
+        }
+        <div class="rc-row">
+          <button type="button" class="rc-btn" [disabled]="s.fields.length >= 30" (click)="addField(i)"><rc-icon name="plus" />{{ 'staff.templates.addQuestion' | t }}</button>
+          <button type="button" class="rc-btn rc-btn-quiet" [disabled]="first" [attr.aria-label]="('staff.templates.up' | t) + ': ' + where" (click)="moveSection(i, -1)">{{ 'staff.templates.up' | t }}</button>
+          <button type="button" class="rc-btn rc-btn-quiet" [disabled]="last" [attr.aria-label]="('staff.templates.down' | t) + ': ' + where" (click)="moveSection(i, 1)">{{ 'staff.templates.down' | t }}</button>
+          <button type="button" class="rc-btn rc-btn-quiet" [disabled]="e.definition.sections.length === 1" [attr.aria-label]="('staff.templates.remove' | t) + ': ' + where" (click)="removeSection(i)">{{ 'staff.templates.remove' | t }}</button>
+        </div>
+      </section>
+    }
+    <div><button type="button" class="rc-btn" [disabled]="e.definition.sections.length >= 15" (click)="addSection()"><rc-icon name="plus" />{{ 'staff.templates.addSection' | t }}</button></div>
+    <div class="rc-row">
+      <button class="rc-btn rc-btn-primary" [disabled]="state.busy()" [attr.aria-busy]="state.busy()">{{ 'staff.save' | t }}</button>
+      <button type="button" class="rc-btn" (click)="close()">{{ 'staff.cancel' | t }}</button>
+      @if (e.template) {<button type="button" class="rc-btn rc-btn-danger" [disabled]="state.busy()" (click)="save(true)">{{ 'staff.archive' | t }}</button>}
+    </div>
+  </form>
+} @else {
+  <rc-load-state [of]="data" />
+  @if (data.hasValue()) {
+    <div class="rc-stack"><p class="rc-muted">{{ 'staff.templates.text' | t }}</p>
+      <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'staff.templates.title' | t"><table class="rc-table">
+        <thead><tr><th scope="col">{{ 'staff.templates.name' | t }}</th><th scope="col" class="rc-num">{{ 'staff.templates.questions' | t }}</th><th scope="col">{{ 'staff.action' | t }}</th></tr></thead>
+        <tbody>@for (t of data.value(); track t.id) {<tr><th scope="row">{{ t.name }}</th><td class="rc-num">{{ questions(t) }}</td><td><button type="button" class="rc-btn" [attr.aria-label]="'staff.editLabel' | t: { name: t.name }" (click)="edit(t)">{{ 'staff.edit' | t }}</button></td></tr>}</tbody>
+      </table></div></div>
+  }
+}

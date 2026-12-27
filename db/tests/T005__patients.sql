@@ -76,7 +76,7 @@ BEGIN
 
     -- ---- A's user in B's clinic, then nobody at all.
     FOR f IN SELECT unnest(ARRAY['app.patient_search('''')', format('app.patient_duplicates_find(%L)', pat), format('app.patient_get(%L)', bp), format('app.document_list(%L)', bp), format('app.document_open(%L)', b_doc),
-        format('app.patient_timeline_get(%L)', bp), format('app.patient_photo_get(%L)', bp), 'app.logo_get()', 'app.media_register(gen_random_uuid(), ''image/png'', 1, sha256(''x''))',
+        format('app.patient_timeline_get(%L)', bp), format('app.patient_photo_get(%L)', bp), 'app.logo_get()', 'app.media_register(gen_random_uuid(), ''image/png'', 1, sha256(''x''))', 'app.media_allowed()',
         format('app.health_item_save(%L, NULL, NULL, %L)', bp, allergy), format('app.document_archive(%L)', b_doc), format('app.consent_withdraw(%L)', b_con)])
     LOOP
         FOR s IN SELECT unnest(ARRAY[b::text, '']) LOOP
@@ -161,11 +161,15 @@ BEGIN
     v := app.patient_get(p2) ->> 'version';
     PERFORM app.patient_restrict(p2, v, true, ARRAY[doc]);
     PERFORM sys.t_ok(app.patient_get(p2) -> 'restrictedTo' = jsonb_build_array(doc), 'the owner sees who may');
-    PERFORM sys.t_as(a, doc); PERFORM app.patient_get(p2);
+    PERFORM sys.t_as(a, doc); v := sys.t_opened(p2, 'record');
+    PERFORM app.patient_timeline_get(p2); PERFORM app.document_list(p2);
+    PERFORM sys.t_ok(sys.t_opened(p2, 'record') = v + 1, 'also the parts of the page leave a trace, once');
+    PERFORM app.patient_get(p2);
     PERFORM sys.t_as(a, desk);
     r := app.patient_search('M. L') -> 0;
     PERFORM sys.t_ok(r ->> 'restricted' = 'true' AND r ->> 'phone' IS NULL AND r ->> 'birthDate' IS NULL AND app.patient_search('x-1') = '[]', 'a restricted patient in a list: ' || r::text);
     PERFORM sys.t_ok(NOT app.patient_search('0102030') @> jsonb_build_array(jsonb_build_object('id', p2)), 'not found by phone');
+    PERFORM sys.t_ok(NOT app.patient_duplicates_find(pat || '{"fullName":"Nobody","birthDate":"2001-01-01"}') @> jsonb_build_array(jsonb_build_object('id', p2)), 'nor as a possible duplicate');
     FOREACH s IN ARRAY ARRAY[format('app.patient_get(%L)', p2), format('app.document_list(%L)', p2), format('app.patient_timeline_get(%L)', p2), format('app.patient_photo_get(%L)', p2),
         format('app.patient_save(%L, 1, %L)', p2, pat), format('app.document_add(%L, ''{}'')', p2)]
     LOOP PERFORM sys.t_fails('SELECT ' || s, 'record_restricted'); END LOOP;

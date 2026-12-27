@@ -105,7 +105,8 @@ it('answers the same for a wrong password, an unknown person and an unknown rese
   expect(answers[0]).toEqual(answers[1]);
   const before = t.mails.length;
   const resets = await Promise.all([email, `nobody@${run}.test`].map(async (e) => (await post('/auth/staff/forgot-password', { email: e })).status));
-  expect([resets, t.mails.length - before]).toEqual([[202, 202], 1]);
+  expect(resets).toEqual([202, 202]);
+  await vi.waitFor(() => expect(t.mails.length).toBe(before + 1)); // sent after the answer
 });
 
 it('refuses sign-in requests from another website', async () => {
@@ -125,6 +126,14 @@ it('changes the own password and lists devices', async () => {
   expect((await t.request('GET', '/api/v1/staff/clinic', one)).status).toBe(200);
   expect((await t.request('GET', '/api/v1/staff/clinic', two)).status).toBe(401);
   expect((await signIn(PASSWORD)).error.code).toBe('invalid_credentials');
+});
+
+it('uses up the code that stops two-step sign-in', async () => {
+  const { session } = await (await post('/auth/staff/sign-in', { email, password: 'velvet anchor maple' })).json(), as = { token: session.accessToken };
+  const { secret } = await (await post('/staff/account/two-step/start', { password: 'velvet anchor maple' }, as)).json(), code = totpCode(secret, step());
+  const { recoveryCodes } = await (await post('/staff/account/two-step/confirm', { code }, as)).json();
+  const stop = async (proof: object) => { const res = await post('/staff/account/two-step/stop', { password: 'velvet anchor maple', ...proof }, as); return res.status === 204 ? 204 : (await res.json()).error.code; };
+  expect([await stop({}), await stop({ code }), await stop({ code: recoveryCodes[0] })]).toEqual(['code_required', 'invalid_code', 204]);
 });
 
 it('suspends a clinic: its data is closed on the next request, and opens again', async () => {

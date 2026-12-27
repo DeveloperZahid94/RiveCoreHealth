@@ -6,6 +6,7 @@
         <button type="button" class="rc-btn" [disabled]="busy()" (click)="prices.set(null)">{{ 'staff.cancel' | t }}</button>
         <button type="button" class="rc-btn rc-btn-primary" [disabled]="busy()" [attr.aria-busy]="busy()" (click)="savePrices()">{{ 'staff.services.savePrices' | t }}</button>
       } @else {
+        <rc-pack-news (added)="services.reload()" />
         <button type="button" class="rc-btn" (click)="startPrices()">{{ 'staff.services.enterPrices' | t }}</button>
         <button type="button" class="rc-btn rc-btn-primary" (click)="edit(null)"><rc-icon name="plus" />{{ 'staff.services.add' | t }}</button>
       }
@@ -56,6 +57,9 @@
     </div>
     @if (taxes().length) {
       <rc-field [label]="'staff.service.tax' | t"><select rcInput formControlName="taxRateId"><option value="">{{ 'staff.service.noTax' | t }}</option>@for (x of taxes(); track x.id) {<option [value]="x.id">{{ x.name }} ({{ x.rate }}%)</option>}</select></rc-field>
+    }
+    @if (store.has('dental')) {
+      <rc-field [label]="'staff.service.chart' | t" [hint]="'staff.service.chartHint' | t"><select rcInput formControlName="chartCode"><option value="">{{ 'staff.service.chartNone' | t }}</option>@for (c of chartCodes; track c) {<option [value]="c">{{ chartLabel[c] | t }}</option>}</select></rc-field>
     }
     @if (store.has('portal')) {<label class="rc-check"><input type="checkbox" formControlName="portalBookable" />{{ 'staff.service.portal' | t }}</label>}
     @if (!editing()) {<p class="rc-muted">{{ 'staff.service.newText' | t }}</p>}

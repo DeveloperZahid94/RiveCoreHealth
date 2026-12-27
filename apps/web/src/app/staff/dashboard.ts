@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import type { AppointmentLine } from '@rivecore/contracts';
 import { Alert, EmptyState, Icon, LoadState } from '@rivecore/ui';
 import { FormState, I18n, ToastService, TranslatePipe } from '@rivecore/web-core';
-import { STATUS } from './appointment-text';
+import { statusOf } from './appointment-text';
 import { BranchPicker } from './branch-picker';
 import { BranchStore } from './branch.store';
 import { onLiveChange } from './live';
@@ -37,7 +37,7 @@ import { SchedulingApi } from './scheduling-api';
           <ul class="next">
             @for (a of d.next; track a.id) {
               <li><strong>{{ a.from }}</strong><span class="who"><a routerLink="/appointments" [queryParams]="{ day: a.day, open: a.id }">{{ a.patient.fullName }}</a><br /><span class="rc-muted">{{ a.service }}, {{ a.practitioner }}</span></span>
-                <span class="rc-badge" [class]="status[a.status].badge"><rc-icon [name]="status[a.status].icon" />{{ status[a.status].label | t }}</span>
+                <span class="rc-badge" [class]="statusOf(a).badge"><rc-icon [name]="statusOf(a).icon" />{{ statusOf(a).label | t }}</span>
                 <button type="button" class="rc-btn" [disabled]="busy() === a.id" [attr.aria-label]="('staff.visit.checkIn' | t) + ': ' + a.patient.fullName" (click)="checkIn(a)">{{ 'staff.visit.checkIn' | t }}</button></li>
             }
           </ul>
@@ -64,7 +64,7 @@ export class DashboardView {
   private readonly toasts = inject(ToastService);
   private readonly i18n = inject(I18n);
   protected readonly branch = inject(BranchStore);
-  protected readonly status = STATUS;
+  protected readonly statusOf = statusOf;
   protected readonly data = resource({ params: () => this.branch.id(), loader: ({ params }) => this.api.dashboard(params) });
   protected readonly state = new FormState(inject(FormBuilder).group({}));
   protected readonly busy = signal('');

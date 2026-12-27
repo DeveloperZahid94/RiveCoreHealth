@@ -7,7 +7,11 @@ import { startApp } from './testing';
 const PUBLIC = [
   'GET /health', 'GET /ready',
   ...['staff', 'platform'].flatMap((r) => ['sign-in', 'code', 'refresh', 'sign-out', 'forgot-password', 'link', 'set-password'].map((p) => `POST /auth/${r}/${p}`)),
+  'POST /auth/staff/support', 'GET /download/:id', // each only with its own short-lived proof
   'POST /visit/link', 'POST /visit/confirm',
+  ...['code', 'sign-in', 'refresh', 'sign-out'].map((p) => `POST /auth/portal/:slug/${p}`),
+  ...['', '/manifest.webmanifest', '/logo', '/practitioners/:id/photo', '/times'].map((p) => `GET /public/clinics/:slug${p}`),
+  'POST /public/clinics/:slug/hold', 'POST /public/clinics/:slug/hold/release', 'POST /public/recall-emails/get', 'POST /public/recall-emails/stop', 'POST /public/queue-screen',
 ];
 
 const touched: string[] = [];
@@ -26,7 +30,7 @@ beforeAll(async () => void (t = await startApp(db)));
 afterAll(() => t.close());
 beforeEach(() => void (touched.length = 0));
 
-const id = { tenantId: randomUUID(), userId: randomUUID(), patientAccountId: randomUUID(), adminId: randomUUID(), sessionId: randomUUID() };
+const id = { tenantId: randomUUID(), userId: randomUUID(), patientAccountId: randomUUID(), codeAt: new Date().toISOString(), adminId: randomUUID(), sessionId: randomUUID() };
 
 interface Layer { route?: { path: string; methods: Record<string, boolean> }; handle: { stack?: Layer[] }; matchers?: unknown[] }
 /** Every route really registered on the app, found by walking Express's own router. */
@@ -43,7 +47,7 @@ function routes(): string[] {
 }
 
 it('finds the routes it is meant to protect', () => {
-  expect(routes()).toEqual(expect.arrayContaining([...PUBLIC, 'GET /clinic', 'PUT /branches/:id', 'PUT /settings/:section', 'POST /people', 'POST /files', 'POST /patients/search', 'GET /documents/:id/file', 'PUT /practitioners/:id/schedule', 'POST /appointments', 'GET /branches/:id/live', 'POST /clinics/:id/status', 'DELETE /account/sessions/:id']));
+  expect(routes()).toEqual(expect.arrayContaining([...PUBLIC, 'GET /clinic', 'PUT /branches/:id', 'PUT /settings/:section', 'POST /people', 'POST /files', 'POST /patients/search', 'GET /documents/:id/file', 'PUT /practitioners/:id/schedule', 'POST /appointments', 'GET /branches/:id/live', 'GET /encounters/:id', 'POST /encounters/:id/sign', 'POST /prescriptions/:id/issue', 'POST /invoices/:id/issue', 'POST /payments', 'POST /reports/export', 'POST /stock/receipts', 'POST /stock/adjustments', 'POST /prescriptions/:id/dispense', 'POST /sales', 'GET /patients/:id/dental', 'POST /treatment-plans/:id/move', 'GET /branches/:id/online', 'POST /visits', 'GET /people/:id/records', 'GET /files/:id', 'POST /plans/:id/accept', 'POST /clinics/:id/status', 'POST /logs/search', 'POST /copies', 'POST /copies/:id/download', 'POST /imports', 'POST /imports/:id/undo', 'POST /support/:id/answer', 'POST /support/:id/open', 'POST /clinics/:id/delete', 'GET /operations', 'DELETE /account/sessions/:id']));
 });
 
 describe.each(['staff', 'platform', 'portal'] as const)('the %s realm', (area) => {
@@ -61,12 +65,16 @@ describe.each(['staff', 'platform', 'portal'] as const)('the %s realm', (area) =
     // Express 5 does not expose mount paths, so every known path is tried under every realm.
     const paths = [...routes().filter((r) => !PUBLIC.includes(r)), 'GET /no-such-route'];
     for (const token of tokens) {
-      const answers = await Promise.all(paths.map(async (r) => {
-        const [method, path] = r.split(' ');
-        const res = await t.request(method, `/api/v1/${area}${path.replace(/:\w+/g, randomUUID())}`, token);
-        await res.arrayBuffer();
-        return [r, res.status];
-      }));
+      const answers: unknown[] = [];
+      // In groups: Windows refuses more than 200 connections that wait at once.
+      for (let i = 0; i < paths.length; i += 100) {
+        answers.push(...(await Promise.all(paths.slice(i, i + 100).map(async (r) => {
+          const [method, path] = r.split(' ');
+          const res = await t.request(method, `/api/v1/${area}${path.replace(/:\w+/g, randomUUID())}`, token);
+          await res.arrayBuffer();
+          return [r, res.status];
+        }))));
+      }
       expect(answers).toEqual(paths.map((r) => [r, 401]));
     }
     expect(touched).toEqual([]);

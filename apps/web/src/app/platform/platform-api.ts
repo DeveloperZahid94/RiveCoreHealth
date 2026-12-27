@@ -2,9 +2,10 @@ import { HttpClient, type HttpParams } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import type { CanActivateFn } from '@angular/router';
 import {
-  type Admin, API_BASE, type AuditList, type ClinicDetail, type ClinicList, type ClinicOnboard, type Invited, type Overview, type Plan,
-  type PlanInput, type PlatformMe, type PlatformRole, type Reference, type TenantStatus,
+  type Admin, type Announcement, type AnnouncementInput, API_BASE, type AuditList, type Backup, type CatalogueMedicineInput, type Category, type CategoryInput, type ClinicDelete, type ClinicDetail, type ClinicList, type ClinicOnboard, type Download, type Invited, type MedicinePage, type Operations, type Overview, type Plan,
+  type PlanInput, type PlatformMe, type PlatformRole, type Proof, type Reference, type SubscriptionPayment, type SubscriptionPaymentInput, type SupportAsk, type SupportGrant, type TenantStatus, type Usage,
 } from '@rivecore/contracts';
+import { idempotencyHeaders } from '@rivecore/web-core';
 import { firstValueFrom } from 'rxjs';
 
 type Query = Parameters<HttpClient['get']>[1] extends { params?: infer P } | undefined ? Exclude<P, HttpParams> : never;
@@ -22,6 +23,7 @@ export class PlatformApi {
   readonly me = signal<PlatformMe | null>(null);
   readonly isSuperAdmin = computed(() => this.me()?.role === 'super_admin');
   readonly managesPlans = computed(() => this.isSuperAdmin() || this.me()?.role === 'billing');
+  readonly supports = computed(() => this.isSuperAdmin() || this.me()?.role === 'support');
   loadMe = async () => this.me.set(await this.get<PlatformMe>('me'));
 
   overview = () => this.get<Overview>('overview');
@@ -44,6 +46,30 @@ export class PlatformApi {
   updateAdmin = (id: string, version: number, role: PlatformRole, enabled: boolean) => this.put(`admins/${id}`, { version, role, enabled });
   resetTwoStep = (id: string) => this.post(`admins/${id}/two-step-reset`);
   signOutAdmin = (id: string) => this.post(`admins/${id}/sign-out`);
+
+  payments = (clinic: string) => this.get<SubscriptionPayment[]>(`clinics/${clinic}/payments`);
+  addPayment = (key: string, clinic: string, input: SubscriptionPaymentInput) => firstValueFrom(this.http.post<null>(this.url(`clinics/${clinic}/payments`), input, { headers: idempotencyHeaders(key) }));
+  usage = () => this.get<Usage[]>('usage');
+
+  support = (clinic?: string) => this.get<SupportGrant[]>('support', { clinic });
+  askSupport = (clinic: string, input: SupportAsk) => this.post<{ id: string }>(`clinics/${clinic}/support`, input);
+  answerSupport = (id: string, give: boolean) => this.post(`support/${id}/answer`, { give });
+  openSupport = (id: string) => this.post<{ code: string }>(`support/${id}/open`);
+  endSupport = (id: string) => this.post(`support/${id}/end`);
+
+  news = () => this.get<Announcement[]>('announcements');
+  saveNews = (now: Announcement | null, input: AnnouncementInput) => (now ? this.put(`announcements/${now.id}`, { ...input, version: now.version }) : this.post('announcements', input));
+  categories = () => this.get<Category[]>('categories');
+  saveCategory = (now: Category | null, code: string, input: CategoryInput) => (now ? this.put(`categories/${now.code}`, { ...input, version: now.version }) : this.post('categories', { ...input, code }));
+  medicines = (q: string, cursor?: string) => this.get<MedicinePage>('medicines', { q, cursor });
+  saveMedicine = (now: MedicinePage['items'][number] | null, code: string, input: CatalogueMedicineInput) => (now ? this.put(`medicines/${now.code}`, { ...input, version: now.version }) : this.post('medicines', { ...input, code }));
+  operations = () => this.get<Operations>('operations');
+
+  backup = (clinic: string) => this.get<Backup>(`clinics/${clinic}/backup`);
+  startBackup = (clinic: string) => this.post(`clinics/${clinic}/backup`);
+  openBackup = (clinic: string, proof: Proof) => this.post<Download>(`clinics/${clinic}/backup/download`, proof);
+  deleteClinic = (clinic: string, input: ClinicDelete) => this.post(`clinics/${clinic}/delete`, input);
+  deleteDemo = (clinic: string) => this.post(`clinics/${clinic}/delete-demo`);
 
   audit = (clinic?: string, cursor?: string) => this.get<AuditList>('audit', { clinic, cursor });
 }

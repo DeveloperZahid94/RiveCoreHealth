@@ -20,6 +20,7 @@ import { injectNotices, refill, toggle } from './shared';
         <fieldset class="rc-group">
           <legend>{{ 'staff.booking.patients' | t }}</legend>
           <label class="rc-check"><input type="checkbox" formControlName="emails" />{{ 'staff.booking.emails' | t }}</label>
+          <label class="rc-check"><input type="checkbox" formControlName="recallEmails" />{{ 'staff.booking.recallEmails' | t }}</label>
           <p class="rc-muted">{{ 'staff.booking.emailsText' | t }}</p>
         </fieldset>
         <fieldset class="rc-group">
@@ -44,7 +45,7 @@ export default class BookingSettingsPage {
   protected readonly steps = [5, 10, 15, 20, 30, 60];
   protected readonly hours = [{ n: 72, label: 'staff.booking.days3' }, { n: 48, label: 'staff.booking.days2' }, { n: 24, label: 'staff.booking.day1' }, { n: 2, label: 'staff.booking.hours2' }];
   protected readonly settings = resource({ loader: () => this.api.settings() });
-  protected readonly form = inject(NonNullableFormBuilder).group({ slotMinutes: [15], emails: [true], reminderHours: [[] as number[]], daySheet: [false], noShow: [false] });
+  protected readonly form = inject(NonNullableFormBuilder).group({ slotMinutes: [15], emails: [true], recallEmails: [false], reminderHours: [[] as number[]], daySheet: [false], noShow: [false] });
   protected readonly state = new FormState(this.form);
 
   constructor() {

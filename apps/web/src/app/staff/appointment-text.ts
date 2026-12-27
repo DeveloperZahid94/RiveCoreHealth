@@ -1,5 +1,5 @@
 import { Pipe, type PipeTransform } from '@angular/core';
-import type { AppointmentStatus } from '@rivecore/contracts';
+import type { AppointmentLine, AppointmentStatus } from '@rivecore/contracts';
 import type { IconName } from '@rivecore/ui';
 
 /** Never by colour alone (U-5): every status has a word and an icon. */
@@ -14,6 +14,9 @@ export const STATUS: Record<AppointmentStatus, { label: string; icon: IconName; 
   cancelled: { label: 'staff.visit.cancelled', icon: 'close', badge: '' },
   no_show: { label: 'staff.visit.noShow', icon: 'alert', badge: 'rc-badge-danger' },
 };
+const ASKED = { label: 'staff.visit.asked', icon: 'alert', badge: 'rc-badge-warning' } as const;
+/** Asked for online and not answered yet is more than "booked". */
+export const statusOf = (a: Pick<AppointmentLine, 'status' | 'needsApproval'>) => (a.needsApproval ? ASKED : STATUS[a.status]);
 export const OPEN: readonly AppointmentStatus[] = ['booked', 'confirmed'];
 
 /** "Mon 14 Jan 2027": a day is a day, whatever the time zone of this computer. */

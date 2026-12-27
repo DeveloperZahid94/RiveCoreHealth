@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpEventType, type HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { API_BASE, BUILD_HEADER, CLIENT_HEADER, IDEMPOTENCY_HEADER, isErrorBody, type ErrorBody } from '@rivecore/contracts';
-import { catchError, tap, throwError } from 'rxjs';
+import { catchError, from, switchMap, tap, throwError } from 'rxjs';
 import { ConnectionService } from './connection.service';
 import { I18n } from './i18n';
 import { UpdateService } from './update.service';
@@ -43,9 +43,14 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => new ApiError(0, 'offline', i18n.t('error.offline')));
       }
       connection.restored();
-      if (!isErrorBody(err.error)) return throwError(() => new ApiError(err.status, 'unexpected', i18n.t('error.unexpected')));
-      const { code, message, requestId, details } = err.error.error;
-      return throwError(() => new ApiError(err.status, code, message, requestId, details));
+      const known = (body: unknown) => {
+        if (!isErrorBody(body)) return new ApiError(err.status, 'unexpected', i18n.t('error.unexpected'));
+        const { code, message, requestId, details } = body.error;
+        return new ApiError(err.status, code, message, requestId, details);
+      };
+      // A file was asked for, so the reason comes as one too.
+      if (err.error instanceof Blob) return from(err.error.text().then((t): unknown => JSON.parse(t)).catch(() => null)).pipe(switchMap((body) => throwError(() => known(body))));
+      return throwError(() => known(err.error));
     }),
   );
 };

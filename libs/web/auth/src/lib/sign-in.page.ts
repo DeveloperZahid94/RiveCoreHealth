@@ -4,7 +4,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { Router, RouterLink } from '@angular/router';
 import type { SignInResult } from '@rivecore/contracts';
 import { Alert, Field, InputDirective } from '@rivecore/ui';
-import { AREA_AUTH, FormState, TranslatePipe } from '@rivecore/web-core';
+import { FormState, injectPasswordAuth, TranslatePipe } from '@rivecore/web-core';
 import { AuthFrame } from './auth-frame';
 import { SecondStep } from './second-step';
 
@@ -43,7 +43,7 @@ declare const ngDevMode: unknown;
 export default class SignInPage {
   readonly returnUrl = input<string>();
   readonly ended = input<string>();
-  protected readonly auth = inject(AREA_AUTH);
+  protected readonly auth = injectPasswordAuth();
   protected readonly next = signal<Exclude<SignInResult, { step: 'signed_in' }> | undefined>(undefined);
   protected readonly form = inject(NonNullableFormBuilder).group({ email: ['', [Validators.required, Validators.email]], password: ['', Validators.required] });
   protected readonly state = new FormState(this.form);

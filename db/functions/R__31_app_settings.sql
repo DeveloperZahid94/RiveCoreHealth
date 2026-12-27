@@ -17,7 +17,7 @@ BEGIN
     RETURN (SELECT core.tenant_settings(t.id) || jsonb_build_object(
         'version', t.version, 'name', t.name, 'theme', t.theme,
         'numbers', (SELECT jsonb_agg(jsonb_build_object('kind', n.kind, 'prefix', n.prefix, 'digits', n.digits, 'nextValue', n.next_value)
-                                     ORDER BY array_position(ARRAY['patient', 'invoice', 'receipt', 'purchase_order'], n.kind))
+                                     ORDER BY array_position(ARRAY['patient', 'prescription', 'invoice', 'receipt', 'credit_note', 'purchase_order'], n.kind))
                       FROM core.number_sequences n WHERE n.tenant_id = t.id),
         'taxes', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'rate', x.rate::text, 'version', x.version) ORDER BY lower(x.name)), '[]')
                     FROM bill.tax_rates x WHERE x.tenant_id = t.id AND x.archived_at IS NULL),
@@ -39,6 +39,10 @@ BEGIN
     IF v_old IS NULL THEN RAISE EXCEPTION 'Unknown setting' USING ERRCODE = 'RC400', HINT = 'invalid_input'; END IF;
     IF p_section = 'security' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(p_data -> 'twoStepRoles') r WHERE NOT EXISTS (SELECT 1 FROM core.roles x WHERE x.code = r)) THEN
         RAISE EXCEPTION 'Choose roles that exist' USING ERRCODE = 'RC400', HINT = 'invalid_input';
+    END IF;
+    -- Who lets the platform team in, and how well the owner's own sign-in is protected, is the owner's to decide.
+    IF p_section = 'security' AND NOT core.is_owner() AND (p_data ->> 'supportBy' IS DISTINCT FROM v_old ->> 'supportBy' OR (v_old -> 'twoStepRoles' ? 'owner' AND NOT p_data -> 'twoStepRoles' ? 'owner')) THEN
+        RAISE EXCEPTION 'Only an owner can change this' USING ERRCODE = 'RC403', HINT = 'forbidden';
     END IF;
     UPDATE core.tenants
        SET settings = settings || jsonb_build_object(p_section, p_data - 'name' - 'theme'),
@@ -134,7 +138,7 @@ BEGIN
     PERFORM core.assert_staff();
     PERFORM core.assert_branch(p_id);
     SELECT jsonb_build_object(
-        'id', b.id, 'name', b.name, 'timezone', b.timezone, 'phone', b.phone, 'email', b.email, 'address', b.address, 'version', b.version,
+        'id', b.id, 'name', b.name, 'timezone', b.timezone, 'phone', b.phone, 'email', b.email, 'address', b.address, 'portalOpen', b.portal_open, 'version', b.version,
         'hours', (SELECT coalesce(jsonb_agg(jsonb_build_object('weekday', h.weekday, 'from', to_char(h.opens, 'HH24:MI'), 'to', to_char(h.closes, 'HH24:MI')) ORDER BY h.weekday, h.opens), '[]')
                     FROM core.branch_hours h WHERE h.branch_id = b.id),
         'holidays', (SELECT coalesce(jsonb_agg(jsonb_build_object('day', d.day, 'name', d.name) ORDER BY d.day), '[]') FROM core.branch_holidays d WHERE d.branch_id = b.id),
@@ -237,7 +241,7 @@ BEGIN
     PERFORM core.assert_staff();
     RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object(
                 'id', s.id, 'name', s.name, 'category', c.name, 'durationMin', s.duration_min, 'bufferMin', s.buffer_min, 'price', s.price::text, 'taxRateId', s.tax_rate_id,
-                'portalBookable', s.portal_bookable, 'version', s.version,
+                'portalBookable', s.portal_bookable, 'chartCode', s.chart_code, 'version', s.version,
                 'practitioners', (SELECT count(*) FROM clinic.practitioner_services ps JOIN clinic.practitioners p ON p.tenant_id = ps.tenant_id AND p.id = ps.practitioner_id
                                    WHERE ps.tenant_id = s.tenant_id AND ps.service_id = s.id AND p.archived_at IS NULL))
                 ORDER BY c.id, s.id), '[]')
@@ -255,21 +259,22 @@ AS $$
 DECLARE v_id uuid := p_id; v_version int; v_category uuid; v_name text := btrim(p_data ->> 'category'); v_tax uuid := (p_data ->> 'taxRateId')::uuid;
 BEGIN
     PERFORM core.assert_clinic_settings();
+    IF p_data ->> 'chartCode' IS NOT NULL AND NOT EXISTS (SELECT 1 FROM emr.dental_conditions WHERE code = p_data ->> 'chartCode' AND treatment) THEN PERFORM core.raise_stale(false, 'chart mark'); END IF;
     IF v_tax IS NOT NULL AND NOT EXISTS (SELECT 1 FROM bill.tax_rates WHERE tenant_id = core.current_tenant() AND id = v_tax AND archived_at IS NULL) THEN
         PERFORM core.raise_stale(false, 'tax rate');
     END IF;
     INSERT INTO clinic.service_categories (tenant_id, name) VALUES (core.current_tenant(), v_name) ON CONFLICT DO NOTHING;
     SELECT id INTO STRICT v_category FROM clinic.service_categories WHERE tenant_id = core.current_tenant() AND lower(name) = lower(v_name);
     IF p_id IS NULL THEN
-        INSERT INTO clinic.services (tenant_id, category_id, name, duration_min, buffer_min, price, tax_rate_id, portal_bookable)
-        VALUES (core.current_tenant(), v_category, btrim(p_data ->> 'name'), (p_data ->> 'durationMin')::int, coalesce((p_data ->> 'bufferMin')::int, 0), (p_data ->> 'price')::numeric, v_tax, (p_data ->> 'portalBookable')::boolean)
+        INSERT INTO clinic.services (tenant_id, category_id, name, duration_min, buffer_min, price, tax_rate_id, portal_bookable, chart_code)
+        VALUES (core.current_tenant(), v_category, btrim(p_data ->> 'name'), (p_data ->> 'durationMin')::int, coalesce((p_data ->> 'bufferMin')::int, 0), (p_data ->> 'price')::numeric, v_tax, (p_data ->> 'portalBookable')::boolean, p_data ->> 'chartCode')
         RETURNING id, version INTO v_id, v_version;
         INSERT INTO clinic.practitioner_services (tenant_id, practitioner_id, service_id)
         SELECT tenant_id, id, v_id FROM clinic.practitioners WHERE tenant_id = core.current_tenant() AND archived_at IS NULL;
     ELSE
         UPDATE clinic.services
            SET category_id = v_category, name = btrim(p_data ->> 'name'), duration_min = (p_data ->> 'durationMin')::int, buffer_min = coalesce((p_data ->> 'bufferMin')::int, 0), price = (p_data ->> 'price')::numeric,
-               tax_rate_id = v_tax, portal_bookable = (p_data ->> 'portalBookable')::boolean, archived_at = CASE WHEN (p_data ->> 'archived')::boolean THEN now() END
+               tax_rate_id = v_tax, portal_bookable = (p_data ->> 'portalBookable')::boolean, chart_code = p_data ->> 'chartCode', archived_at = CASE WHEN (p_data ->> 'archived')::boolean THEN now() END
          WHERE tenant_id = core.current_tenant() AND id = p_id AND version = p_version AND archived_at IS NULL RETURNING version INTO v_version;
         IF NOT FOUND THEN PERFORM core.raise_stale(EXISTS (SELECT 1 FROM clinic.services WHERE id = p_id), 'service'); END IF;
     END IF;

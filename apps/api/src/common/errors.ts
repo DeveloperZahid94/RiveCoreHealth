@@ -22,6 +22,7 @@ const OURS: Record<string, [status: number, code: string]> = {
   RC404: [404, 'not_found'],
   RC409: [409, 'conflict'],
   RC422: [422, 'business_rule'],
+  RC429: [429, 'rate_limited'],
 };
 /** Constraint errors caused by bad input: a plain 400, with nothing of PostgreSQL's own message. */
 const BAD_INPUT = new Set(['22001', '22003', '22007', '22008', '22P02', '23502', '23514']);

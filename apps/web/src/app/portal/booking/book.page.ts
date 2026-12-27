@@ -1,0 +1,198 @@
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, resource, signal } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import type { Hold, PortalAppointment } from '@rivecore/contracts';
+import { Alert, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
+import { ApiError, FormState, I18n, PatientAuth, TranslatePipe } from '@rivecore/web-core';
+import { CodeForm } from '../code-form';
+import { PersonForm } from '../person-form';
+import { PortalApi } from '../portal-api';
+import { DayPipe, MoneyPipe, RELATION } from '../portal-text';
+import { PortalStore } from '../portal.store';
+import { VisitTools } from '../visit-tools';
+import { type Picked, TimePicker } from './time-picker';
+
+const STEPS = ['what', 'when', 'who', 'confirm'] as const;
+type Step = (typeof STEPS)[number];
+const TITLE: Record<Step, string> = { what: 'portal.step.what', when: 'portal.step.when', who: 'portal.step.who', confirm: 'portal.step.confirm' };
+
+/** Booking in four steps (docs 5.3). The step is in the address, so the phone's back button goes one step back; the choices are not. */
+@Component({
+  selector: 'rc-book-page',
+  imports: [Alert, CodeForm, DayPipe, Field, Icon, InputDirective, LoadState, MoneyPipe, PersonForm, ReactiveFormsModule, RouterLink, TimePicker, TranslatePipe, VisitTools],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './book.page.html',
+  styleUrl: './book.page.scss',
+})
+export default class BookPage {
+  /** From the address: a step, a service, and a practitioner. */
+  readonly step = input<string>();
+  readonly service = input<string>();
+  readonly with = input<string>();
+
+  protected readonly store = inject(PortalStore);
+  protected readonly auth = inject(PatientAuth);
+  private readonly api = inject(PortalApi);
+  private readonly router = inject(Router);
+  private readonly i18n = inject(I18n);
+  protected readonly steps = STEPS;
+  protected readonly title = TITLE;
+  protected readonly relation = RELATION;
+
+  // ---- What
+  private readonly branchChoice = signal('');
+  protected readonly serviceId = signal('');
+  /** Empty: whoever is free. */
+  protected readonly practitionerId = signal('');
+  protected readonly branches = computed(() => this.store.clinic()?.branches.filter((b) => b.bookable) ?? []);
+  protected readonly branchId = computed(() => (this.branches().some((b) => b.id === this.branchChoice()) ? this.branchChoice() : this.branches().length === 1 ? this.branches()[0].id : ''));
+  private readonly atBranch = computed(() => this.store.clinic()?.practitioners.filter((p) => p.branchIds.includes(this.branchId())) ?? []);
+  /** Services somebody at this branch offers; after "book with …", those of that person. */
+  protected readonly services = computed(() => {
+    const here = new Set(this.atBranch().map((p) => p.id)), one = here.has(this.with() ?? '') ? this.with() : undefined;
+    return this.store.clinic()?.services.filter((s) => s.practitionerIds.some((id) => (one ? id === one : here.has(id)))) ?? [];
+  });
+  protected readonly chosenService = computed(() => this.services().find((s) => s.id === this.serviceId()));
+  protected readonly people = computed(() => this.atBranch().filter((p) => this.chosenService()?.practitionerIds.includes(p.id)));
+  /** Somebody who does not offer the chosen service is no choice. */
+  protected readonly practitioner = computed(() => this.people().find((p) => p.id === this.practitionerId()));
+  protected readonly branch = computed(() => this.branches().find((b) => b.id === this.branchId()));
+
+  // ---- When
+  protected readonly slot = signal<(Picked & Hold) | null>(null);
+  private readonly holdEnds = signal(0);
+  private readonly now = signal(Date.now());
+  protected readonly left = computed(() => (this.slot() ? Math.max(0, Math.ceil((this.holdEnds() - this.now()) / 1000)) : 0));
+  protected readonly clock = computed(() => `${Math.floor(this.left() / 60)}:${String(this.left() % 60).padStart(2, '0')}`);
+  protected readonly holding = signal(false);
+  protected readonly asked = signal(0);
+  protected readonly notice = signal('');
+
+  // ---- Who
+  protected readonly me = resource({ params: () => !!this.auth.session() || undefined, loader: () => this.api.me() });
+  protected readonly open = computed(() => (this.me.hasValue() ? this.me.value().people.filter((p) => !p.closed) : []));
+  protected readonly patientId = signal('');
+  protected readonly patient = computed(() => this.open().find((p) => p.patientId === this.patientId()));
+  protected readonly adding = signal(false);
+
+  // ---- Confirm
+  protected readonly form = new FormGroup({ note: new FormControl('', { nonNullable: true }) });
+  protected readonly state = new FormState(this.form);
+  private key = crypto.randomUUID();
+  protected readonly done = signal<PortalAppointment | null>(null);
+
+  /** The step of the address, but never one whose questions are still open. */
+  protected readonly at = computed<Step>(() => {
+    const wanted = STEPS.find((s) => s === this.step()) ?? 'what';
+    if (wanted === 'what' || !this.branchId() || !this.chosenService()) return 'what';
+    if (wanted === 'when' || !this.slot()) return 'when';
+    return wanted === 'who' || !this.patient() ? 'who' : 'confirm';
+  });
+  protected readonly number = computed(() => STEPS.indexOf(this.at()) + 1);
+
+  constructor() {
+    effect(() => {
+      if (this.service()) this.serviceId.set(String(this.service()));
+      if (this.with()) this.practitionerId.set(String(this.with()));
+    });
+    effect((onCleanup) => {
+      if (!this.slot()) return;
+      const tick = setInterval(() => {
+        this.now.set(Date.now());
+        if (!this.left() && !this.state.busy()) this.lost(this.i18n.t('portal.hold.over'));
+      }, 1000);
+      onCleanup(() => clearInterval(tick));
+    });
+    inject(DestroyRef).onDestroy(() => this.letGo());
+  }
+
+  protected go(step: Step, replaceUrl = false): void {
+    void this.router.navigate([], { queryParams: { step }, queryParamsHandling: 'merge', replaceUrl });
+  }
+  /** Another service or place: the time that was kept is no longer the right one. */
+  protected chooseBranch(id: string): void {
+    this.letGo();
+    this.branchChoice.set(id);
+  }
+  protected chooseService(id: string): void {
+    this.letGo();
+    this.serviceId.set(id);
+  }
+  protected choosePractitioner(id: string): void {
+    this.letGo();
+    this.practitionerId.set(id);
+  }
+
+  protected async pick({ day, time }: Picked): Promise<void> {
+    if (this.holding()) return;
+    this.holding.set(true);
+    this.notice.set('');
+    try {
+      await this.take(day, time, this.practitioner()?.id ?? null);
+      this.go('who');
+    } catch (e) {
+      this.notice.set((e as Error).message);
+      this.asked.update((n) => n + 1);
+    } finally {
+      this.holding.set(false);
+    }
+  }
+  private async take(day: string, time: string, practitionerId: string | null): Promise<void> {
+    const hold = await this.api.hold({ branchId: this.branchId(), serviceId: this.serviceId(), practitionerId, day, time, hold: this.slot()?.hold ?? null });
+    this.now.set(Date.now());
+    this.holdEnds.set(Date.now() + hold.seconds * 1000);
+    this.slot.set({ ...hold, day, time });
+    this.key = crypto.randomUUID();
+  }
+  /** Five minutes more, for whoever needs longer to type (WCAG 2.2.1). */
+  protected async keep(): Promise<void> {
+    const slot = this.slot();
+    if (!slot || this.holding()) return;
+    this.holding.set(true);
+    try {
+      await this.take(slot.day, slot.time, slot.practitionerId);
+    } catch (e) {
+      this.lost((e as Error).message);
+    } finally {
+      this.holding.set(false);
+    }
+  }
+  protected choosePerson(id: string): void {
+    this.patientId.set(id);
+    this.adding.set(false);
+    this.go('confirm');
+  }
+  protected async added(id: string): Promise<void> {
+    this.me.set(await this.api.me());
+    this.choosePerson(id);
+  }
+  protected async confirm(): Promise<void> {
+    const slot = this.slot();
+    if (!slot) return;
+    const visit = await this.state.submit(async () => {
+      try {
+        return await this.api.book(this.key, { hold: slot.hold, patientId: this.patientId(), note: this.form.getRawValue().note.trim() || null });
+      } catch (e) {
+        // Everything but the time stays as it was (docs 5.3).
+        if (!(e instanceof ApiError) || !['hold_expired', 'slot_taken'].includes(e.code)) throw e;
+        this.lost(e.message);
+        return null;
+      }
+    });
+    if (!visit) return;
+    this.slot.set(null); // it is an appointment now: nothing to give back
+    this.done.set(visit);
+  }
+
+  private lost(message: string): void {
+    this.slot.set(null);
+    this.notice.set(message);
+    this.asked.update((n) => n + 1);
+    this.go('when', true);
+  }
+  private letGo(): void {
+    const slot = this.slot();
+    this.slot.set(null);
+    if (slot) void this.api.release(slot.hold).catch(() => undefined); // it ends by itself too
+  }
+}

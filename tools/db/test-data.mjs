@@ -21,7 +21,7 @@ const assertLocal = (connectionString) => {
 const workspace = (folder = process.cwd()) => (existsSync(join(folder, 'nx.json')) || dirname(folder) === folder ? folder : workspace(dirname(folder)));
 
 /** A new clinic as the Super Admin console makes it. Returns the token of the owner's invitation link. */
-export async function addTestClinic(connectionString, { run, name = `Test ${run}`, categories = ['dental'] }) {
+export async function addTestClinic(connectionString, { run, name = `Test ${run}`, categories = ['dental'], planCode = 'clinic' }) {
   assertLocal(connectionString);
   const db = new pg.Client({ connectionString });
   await db.connect();
@@ -30,7 +30,7 @@ export async function addTestClinic(connectionString, { run, name = `Test ${run}
     await db.query(`INSERT INTO core.platform_admins (id, email, full_name, role, status) VALUES ($1, $2, 'Test Root', 'super_admin', 'active')`, [admin, `clinic-${run}${TEST_TEAM}`]);
     await db.query(`SELECT set_config('app.platform_admin_id', $1, false)`, [admin]);
     await db.query('SELECT plat.tenant_create($1, $2)', [{
-      name, slug: `${TEST_SLUG}${run}`, categories, planCode: 'clinic', currency: 'USD', theme: 'teal', trialDays: 14,
+      name, slug: `${TEST_SLUG}${run}`, categories, planCode, currency: 'USD', theme: 'teal', trialDays: 14,
       branchName: 'Main', timezone: 'UTC', ownerName: 'Olive Owner', ownerEmail: `owner-${run}@example.test`,
     }, createHash('sha256').update(token).digest()]);
     return token;
@@ -48,14 +48,89 @@ export async function openTestClinic(connectionString, run) {
   try {
     const { rows: [{ tenant, owner }] } = await db.query('SELECT t.id AS tenant, u.id AS owner FROM core.tenants t JOIN core.users u ON u.tenant_id = t.id WHERE t.slug = $1', [`${TEST_SLUG}${run}`]);
     await db.query(`SELECT set_config('app.tenant_id', $1, false), set_config('app.user_id', $2, false)`, [tenant, owner]);
-    const [{ id: branch }] = await call('app.branch_list'), token = randomBytes(32).toString('base64url'), hash = (t) => createHash('sha256').update(t).digest();
-    const person = async (fullName, role, link) => (await call('app.staff_save', null, null, { fullName, email: `${role}-${run}@example.test`, roles: [role], branchIds: [branch] }, hash(link))).id;
-    await person('Rosa Reception', 'receptionist', token);
+    const [{ id: branch }] = await call('app.branch_list'), token = () => randomBytes(32).toString('base64url'), links = { receptionist: token(), nurse: token(), doctor: token(), pharmacist: token() }, hash = (t) => createHash('sha256').update(t).digest();
+    const person = async (fullName, role) => (await call('app.staff_save', null, null, { fullName, email: `${role}-${run}@example.test`, roles: [role], branchIds: [branch] }, hash(links[role]))).id;
+    await person('Rosa Reception', 'receptionist');
+    await person('Nadia Nurse', 'nurse');
+    await person('Phil Pharmacist', 'pharmacist');
     const { id: chair } = await call('app.room_save', null, null, branch, { name: 'Chair 1', kind: 'dental_chair' });
-    const p = await call('app.practitioner_save', await person('Dana Dentist', 'doctor', randomUUID()), null, { title: 'Dr', registrationNo: null, portalVisible: true, active: true, specialties: ['general_dentistry'], services: null });
+    const p = await call('app.practitioner_save', await person('Dana Dentist', 'doctor'), null, { title: 'Dr', registrationNo: null, portalVisible: true, active: true, specialties: ['general_dentistry'], services: null });
     await call('app.schedule_set', p.id, p.version, branch, JSON.stringify([1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, from: '00:00', to: '23:55', roomId: chair }))));
     await call('app.settings_update', (await call('app.setup_get')).version, 'setup', { done: true });
-    return token;
+    return links;
+  } finally {
+    await db.end();
+  }
+}
+/** A signed visit that nobody has made an invoice for, in a clinic of openTestClinic. The first two services get a price of 50 and 30, the first with tax. */
+export async function addVisitToBill(connectionString, run, fullName) {
+  assertLocal(connectionString);
+  const db = new pg.Client({ connectionString });
+  await db.connect();
+  const call = async (fn, ...args) => Object.values((await db.query(`SELECT ${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')})`, args)).rows[0])[0];
+  try {
+    const { rows } = await db.query('SELECT u.tenant_id AS tenant, u.id, split_part(u.email, $2, 1) AS role FROM core.tenants t JOIN core.users u ON u.tenant_id = t.id WHERE t.slug = $1', [`${TEST_SLUG}${run}`, '-']);
+    const as = (role) => db.query(`SELECT set_config('app.tenant_id', $1, false), set_config('app.user_id', $2, false)`, [rows[0].tenant, rows.find((r) => r.role === role).id]);
+    await as('owner');
+    const [{ id: branchId }] = await call('app.branch_list'), [first, second] = await call('app.service_list');
+    if (first.price !== '50.00') {
+      const tax = await call('app.tax_rate_save', null, null, { name: 'VAT', rate: '10' });
+      await call('app.service_save', first.id, first.version, { ...first, price: '50', taxRateId: tax.id });
+      await call('app.service_save', second.id, second.version, { ...second, price: '30' });
+    }
+    const patient = await call('app.patient_save', null, null, { branchId, fullName, sex: 'female', birthDate: '1990-05-01', phone: '+1 555 010 2030', email: null });
+    const ticket = await call('app.walk_in_create', randomUUID(), { branchId, patientId: patient.id, serviceId: first.id });
+    // The account is there before the person has opened the invitation; the visit needs a doctor who works.
+    await db.query(`UPDATE core.users SET status = 'active' WHERE id = $1`, [rows.find((r) => r.role === 'doctor').id]);
+    await as('doctor');
+    const visit = await call('app.encounter_start', { ticketId: ticket.id });
+    const version = await call('app.encounter_save', visit, 1, { templateId: null, answers: { main_complaint: 'Toothache' }, diagnoses: [], procedures: [{ serviceId: second.id, quantity: 2, note: null }] });
+    await call('app.encounter_sign', visit, version);
+    return { patientId: patient.id, services: [first.name, second.name] };
+  } finally {
+    await db.end();
+  }
+}
+/** Two medicines in stock and a prescription that waits, in a clinic of openTestClinic: 21 capsules of Amoxil, of which 10 expire soon. Paracet needs no prescription. */
+export async function addPrescription(connectionString, run, fullName) {
+  assertLocal(connectionString);
+  const db = new pg.Client({ connectionString });
+  await db.connect();
+  const call = async (fn, ...args) => Object.values((await db.query(`SELECT ${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')})`, args)).rows[0])[0];
+  try {
+    const { rows } = await db.query('SELECT u.tenant_id AS tenant, u.id, split_part(u.email, $2, 1) AS role FROM core.tenants t JOIN core.users u ON u.tenant_id = t.id WHERE t.slug = $1', [`${TEST_SLUG}${run}`, '-']);
+    const as = (role) => db.query(`SELECT set_config('app.tenant_id', $1, false), set_config('app.user_id', $2, false)`, [rows[0].tenant, rows.find((r) => r.role === role).id]);
+    const inDays = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    await as('owner');
+    const [{ id: branchId }] = await call('app.branch_list'), { locations: [place] } = await call('app.inventory_options_get');
+    const amoxil = await call('app.item_save', null, null, { kind: 'medicine', name: 'Amoxil', genericName: 'Amoxicillin', strength: '500 mg', form: 'capsule', medicineCode: 'amoxicillin-500-mg-capsule', prescriptionOnly: true, unit: 'capsules', packSize: 10, price: '0.50', reorderLevel: '20' });
+    const paracet = await call('app.item_save', null, null, { kind: 'medicine', name: 'Paracet', genericName: 'Paracetamol', strength: '500 mg', form: 'tablet', medicineCode: 'paracetamol-500-mg-tablet', prescriptionOnly: false, unit: 'tablets', packSize: 20, price: '0.10', barcode: '4006381333931' });
+    const line = (itemId, quantity, cost, number, expiresOn) => ({ itemId, quantity, cost, number, expiresOn, price: null, orderItemId: null });
+    await call('app.goods_receipt_post', randomUUID(), { locationId: place.id, supplierId: null, orderId: null, lines: [line(amoxil.id, '10', '2', 'A1', inDays(20)), line(amoxil.id, '50', '10', 'A2', inDays(500)), line(paracet.id, '100', '4', 'P1', inDays(700))] });
+    const patient = await call('app.patient_save', null, null, { branchId, fullName, sex: 'female', birthDate: '1990-05-01', phone: '+1 555 010 2030', email: null });
+    await db.query(`UPDATE core.users SET status = 'active' WHERE id = $1`, [rows.find((r) => r.role === 'doctor').id]);
+    await as('doctor');
+    const visit = await call('app.encounter_start', { patientId: patient.id, branchId });
+    const rx = await call('app.prescription_save', visit, null, { note: null, items: [{ itemId: amoxil.id, name: 'Amoxil', dose: '1 capsule', route: 'oral', frequency: 'three_daily', durationDays: 7, quantity: '21', instructions: 'After a meal' }] });
+    await call('app.prescription_issue', rx.id, rx.version);
+    return { patientId: patient.id };
+  } finally {
+    await db.end();
+  }
+}
+/** Opens the patient portal of a clinic of openTestClinic: two services can be booked, with no notice. */
+export async function openTestPortal(connectionString, run, settings = {}) {
+  assertLocal(connectionString);
+  const db = new pg.Client({ connectionString });
+  await db.connect();
+  const call = async (fn, ...args) => Object.values((await db.query(`SELECT ${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')})`, args)).rows[0])[0];
+  try {
+    const { rows: [{ tenant, owner }] } = await db.query('SELECT t.id AS tenant, u.id AS owner FROM core.tenants t JOIN core.users u ON u.tenant_id = t.id WHERE t.slug = $1 AND starts_with(u.email, $2)', [`${TEST_SLUG}${run}`, 'owner-']);
+    await db.query(`SELECT set_config('app.tenant_id', $1, false), set_config('app.user_id', $2, false)`, [tenant, owner]);
+    const services = (await call('app.service_list')).slice(0, 2);
+    for (const s of services) await call('app.service_save', s.id, s.version, { ...s, durationMin: 30, bufferMin: 0, portalBookable: true, archived: false });
+    await call('app.settings_update', (await call('app.settings_get')).version, 'portal', { open: true, approval: false, prices: false, noticeHours: 0, daysAhead: 60, cancelHours: 24, dailyLimit: 2, guardianAge: 18, policy: 'Please come ten minutes early.', ...settings });
+    return { slug: `${TEST_SLUG}${run}`, services: services.map((s) => s.name) };
   } finally {
     await db.end();
   }
@@ -73,33 +148,34 @@ export async function remindNow(connectionString, run) {
   }
 }
 
+export async function closedLongAgo(connectionString, run) {
+  assertLocal(connectionString);
+  const db = new pg.Client({ connectionString });
+  await db.connect();
+  try {
+    await db.query(`UPDATE core.tenants SET status_changed_at = now() - interval '31 days' WHERE slug = $1 AND status = 'closed'`, [`${TEST_SLUG}${run}`]);
+  } finally {
+    await db.end();
+  }
+}
 export async function removeTestData(connectionString) {
   assertLocal(connectionString);
   const db = new pg.Client({ connectionString });
   await db.connect();
   try {
     await db.query('BEGIN');
-    await db.query('UPDATE core.tenants SET logo_file_id = NULL WHERE starts_with(slug, $1)', [TEST_SLUG]);
-    await db.query('ALTER TABLE sched.appointment_events DISABLE TRIGGER appointment_events_append_only; ALTER TABLE core.access_log DISABLE TRIGGER access_log_append_only; ALTER TABLE core.audit_log DISABLE TRIGGER audit_log_append_only; ALTER TABLE core.platform_audit DISABLE TRIGGER platform_audit_append_only');
     const ids = async (sql, like) => (await db.query(sql, [like])).rows.map((r) => r.id);
     const tenants = await ids('SELECT id FROM core.tenants WHERE starts_with(slug, $1)', TEST_SLUG);
     const admins = await ids(`SELECT id FROM core.platform_admins WHERE email LIKE '%' || $1`, TEST_TEAM);
+    // The same deletion as in the console, so every test run also tries it.
+    for (const id of tenants) await db.query(`SELECT auth.delete_clinic($1, 'Test clinic', NULL)`, [id]);
+    await db.query('DELETE FROM core.announcements WHERE starts_with(title, $1)', [TEST_SLUG]);
+    await db.query('DELETE FROM core.clinic_deletions WHERE starts_with(slug, $1)', [TEST_SLUG]);
+    await db.query('ALTER TABLE core.platform_audit DISABLE TRIGGER platform_audit_append_only');
     await db.query('DELETE FROM core.platform_audit WHERE about_tenant = ANY ($1) OR admin_id = ANY ($2) OR entity_id = ANY ($2)', [tenants, admins]);
-    await db.query('DELETE FROM auth.accounts WHERE admin_id = ANY ($2) OR user_id IN (SELECT id FROM core.users WHERE tenant_id = ANY ($1))', [tenants, admins]);
+    await db.query('ALTER TABLE core.platform_audit ENABLE TRIGGER platform_audit_append_only');
+    await db.query('DELETE FROM auth.accounts WHERE admin_id = ANY ($1)', [admins]);
     await db.query('DELETE FROM core.platform_admins WHERE id = ANY ($1)', [admins]);
-    for (const table of [
-      'core.notifications', 'sched.recalls', 'sched.queue_tickets', 'sched.appointment_events', 'sched.appointments', 'sched.appointment_series',
-      'core.access_log', 'patient.merges', 'patient.restricted_to', 'patient.consents', 'patient.documents', 'patient.health_items', 'patient.contacts', 'patient.identifiers',
-      'patient.patients', 'core.media_files',
-      'clinic.schedule_exceptions', 'clinic.schedules', 'clinic.practitioner_services', 'clinic.practitioner_specialties', 'clinic.practitioners',
-      'clinic.services', 'clinic.service_categories', 'clinic.rooms', 'bill.tax_rates', 'bill.payment_methods',
-      'core.number_sequences', 'core.branch_hours', 'core.branch_holidays', 'core.outbox', 'core.audit_log', 'core.user_roles', 'core.user_branches',
-      'core.users', 'core.branches', 'core.tenant_features', 'core.tenant_categories',
-    ]) {
-      await db.query(`DELETE FROM ${table} WHERE tenant_id = ANY ($1)`, [tenants]);
-    }
-    await db.query('DELETE FROM core.tenants WHERE id = ANY ($1)', [tenants]);
-    await db.query('ALTER TABLE sched.appointment_events ENABLE TRIGGER appointment_events_append_only; ALTER TABLE core.access_log ENABLE TRIGGER access_log_append_only; ALTER TABLE core.audit_log ENABLE TRIGGER audit_log_append_only; ALTER TABLE core.platform_audit ENABLE TRIGGER platform_audit_append_only');
     await db.query('COMMIT');
     // The files of these clinics. Their ids come from the database, so nothing else can be meant.
     const files = resolve(workspace(), process.env.FILES_DIR ?? 'var/files');

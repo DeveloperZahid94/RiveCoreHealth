@@ -1,0 +1,72 @@
+@if (action.summary()) {<rc-alert [requestId]="action.requestId()">{{ action.summary() }}</rc-alert>}
+@for (r of issued(); track r.id) {
+  <div class="rc-stack">
+    <div class="rc-row"><strong>{{ r.number }}</strong><span class="rc-badge" [class]="status[r.status].badge">{{ status[r.status].label | t }}</span></div>
+    <ul>@for (l of r.items; track l.id) {<li><strong>{{ l.name }}</strong><span>{{ l | directions }}</span></li>}</ul>
+    <div class="rc-row">
+      <a class="rc-btn" [routerLink]="['/visits/prescription', r.id]" [attr.aria-label]="('staff.paper.print' | t) + ': ' + r.number">{{ 'staff.paper.print' | t }}</a>
+      @if (r.status === 'issued') {<button type="button" class="rc-btn rc-btn-quiet" [attr.aria-label]="('staff.rx.cancel' | t) + ': ' + r.number" (click)="askCancel(r)">{{ 'staff.rx.cancel' | t }}</button>}
+    </div>
+  </div>
+}
+@if (draft(); as r) {
+  @if (r.items.length) {
+    <ul>
+      @for (l of r.items; track l.id) {
+        <li>
+          <strong>{{ l.name }}</strong><span>{{ l | directions }}</span><span class="rc-muted">{{ 'staff.rx.quantityOf' | t: { n: l.quantity } }}</span>@if (l.instructions) {<span>{{ l.instructions }}</span>}
+          @if (l.allergies.length) {<span class="allergy"><rc-icon name="alert" />{{ 'staff.rx.matches' | t: { names: l.allergies.join(', ') } }}</span>}
+          @if (l.overrideReason) {<span>{{ l.overrideReason }}</span>}
+          @if (!l.checked) {<span class="rc-muted">{{ 'staff.rx.unchecked' | t }}</span>}
+          <div class="rc-row">
+            <button type="button" class="rc-btn" [class.rc-btn-quiet]="!unclear(l)" [attr.aria-label]="'staff.editLabel' | t: { name: l.name }" (click)="edit(l, l)">{{ (unclear(l) ? 'staff.rx.giveReason' : 'staff.edit') | t }}</button>
+            <button type="button" class="rc-btn rc-btn-quiet" [disabled]="action.busy()" [attr.aria-label]="'staff.consult.removeLabel' | t: { name: l.name }" (click)="remove(l)">{{ 'staff.consult.remove' | t }}</button>
+          </div>
+        </li>
+      }
+    </ul>
+    <rc-field [label]="'staff.rx.note' | t"><input #note rcInput maxlength="500" autocomplete="off" [value]="r.note ?? ''" (change)="saveNote(note.value)" /></rc-field>
+    <button type="button" class="rc-btn rc-btn-primary" [disabled]="action.busy()" [attr.aria-busy]="action.busy()" (click)="issue(r)">{{ 'staff.rx.issue' | t }}</button>
+  }
+}
+<rc-combobox [label]="'staff.rx.add' | t" [placeholder]="'staff.rx.placeholder' | t" [search]="find" [typed]="asTyped" (picked)="pick($any($event))" (entered)="typed($event)" />
+@if (favourites.hasValue() && favourites.value().length) {
+  <details><summary>{{ 'staff.rx.favourites' | t }}</summary>
+    @for (f of favourites.value(); track f.id) {
+      <div class="favourite"><button type="button" class="rc-btn rc-btn-quiet use" [disabled]="action.busy()" (click)="add([f.line])"><strong>{{ f.line.name }}</strong><br />{{ f.line | directions }}</button>
+        <button type="button" class="rc-btn rc-btn-quiet rc-btn-icon" [attr.aria-label]="'staff.rx.forget' | t: { name: f.line.name }" (click)="forget(f.id)"><rc-icon name="close" /></button></div>
+    }
+  </details>
+}
+
+<rc-dialog #lineDialog [heading]="chosen().name || ('staff.rx.add' | t)">
+  <form id="rx-line-form" class="rc-stack" [formGroup]="form" (ngSubmit)="saveLine()" novalidate>
+    @if (state.summary()) {<rc-alert [requestId]="state.requestId()">{{ state.summary() }}</rc-alert>}
+    @if (matches().length) {
+      <rc-alert><strong>{{ 'staff.rx.matches' | t: { names: matches().join(', ') } }}</strong> {{ 'staff.rx.matchesText' | t }}</rc-alert>
+      <rc-field [label]="'staff.rx.reason' | t" [error]="state.error('overrideReason')" [required]="true"><input rcInput formControlName="overrideReason" maxlength="300" autocomplete="off" /></rc-field>
+    }
+    @if (unknown()) {<rc-alert kind="info">{{ 'staff.rx.unchecked' | t }}</rc-alert>}
+    @if (check() === 'failed') {<rc-alert kind="warning">{{ 'staff.rx.checkFailed' | t }}</rc-alert>}
+    <div class="rc-fields">
+      <rc-field [label]="'staff.rx.dose' | t" [hint]="'staff.rx.doseHint' | t" [error]="state.error('dose')" [required]="true"><input rcInput formControlName="dose" maxlength="80" autocomplete="off" /></rc-field>
+      <rc-field [label]="'staff.rx.route' | t" [error]="state.error('route')" [required]="true"><select rcInput formControlName="route"><option value="">{{ 'staff.choose' | t }}</option>@for (r of routes; track r) {<option [value]="r">{{ routeLabel[r] | t }}</option>}</select></rc-field>
+      <rc-field [label]="'staff.rx.frequency' | t" [error]="state.error('frequency')" [required]="true"><select rcInput formControlName="frequency"><option value="">{{ 'staff.choose' | t }}</option>@for (f of frequencies; track f) {<option [value]="f">{{ frequencyLabel[f] | t }}</option>}</select></rc-field>
+      <rc-field [label]="'staff.rx.days' | t" [error]="state.error('durationDays')"><input rcInput type="number" min="1" max="365" formControlName="durationDays" /></rc-field>
+      <rc-field [label]="'staff.rx.quantity' | t" [hint]="'staff.rx.quantityHint' | t" [error]="state.error('quantity')" [required]="true"><input rcInput inputmode="decimal" formControlName="quantity" autocomplete="off" /></rc-field>
+    </div>
+    <rc-field [label]="'staff.rx.instructions' | t" [hint]="'staff.rx.instructionsHint' | t" [error]="state.error('instructions')"><input rcInput formControlName="instructions" maxlength="300" autocomplete="off" /></rc-field>
+    <label class="rc-check"><input type="checkbox" formControlName="favourite" />{{ 'staff.rx.keep' | t }}</label>
+  </form>
+  <button rcDialogActions type="button" class="rc-btn" (click)="lineDialog.close()">{{ 'staff.cancel' | t }}</button>
+  <button rcDialogActions type="submit" form="rx-line-form" class="rc-btn rc-btn-primary" [disabled]="state.busy() || check() === 'waiting'" [attr.aria-busy]="state.busy()">{{ 'staff.save' | t }}</button>
+</rc-dialog>
+<rc-dialog #cancelDialog [heading]="'staff.rx.cancelTitle' | t: { n: cancelling()?.number ?? '' }">
+  <form id="rx-cancel-form" class="rc-stack" [formGroup]="cancelForm" (ngSubmit)="cancel()" novalidate>
+    @if (cancelState.summary()) {<rc-alert [requestId]="cancelState.requestId()">{{ cancelState.summary() }}</rc-alert>}
+    <p>{{ 'staff.rx.cancelText' | t }}</p>
+    <rc-field [label]="'staff.consult.reason' | t" [error]="cancelState.error('reason')" [required]="true"><input rcInput formControlName="reason" maxlength="200" autocomplete="off" /></rc-field>
+  </form>
+  <button rcDialogActions type="button" class="rc-btn" (click)="cancelDialog.close()">{{ 'staff.back' | t }}</button>
+  <button rcDialogActions type="submit" form="rx-cancel-form" class="rc-btn rc-btn-danger" [disabled]="cancelState.busy()">{{ 'staff.rx.cancel' | t }}</button>
+</rc-dialog>

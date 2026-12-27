@@ -8,7 +8,7 @@ import { AREA_AUTH, TranslatePipe } from '@rivecore/web-core';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main>
-      <p class="brand"><strong>{{ 'app.name' | t }}</strong> <span class="rc-muted">{{ (auth.realm === 'platform' ? 'auth.area.platform' : 'auth.area.staff') | t }}</span></p>
+      <p class="brand"><strong>{{ 'app.name' | t }}</strong>&ngsp;<span class="rc-muted">{{ (auth.realm === 'platform' ? 'auth.area.platform' : 'auth.area.staff') | t }}</span></p>
       <section class="rc-card rc-stack"><h1>{{ heading() }}</h1><ng-content /></section>
     </main>
   `,

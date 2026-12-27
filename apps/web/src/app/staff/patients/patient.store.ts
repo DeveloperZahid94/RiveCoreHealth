@@ -13,6 +13,10 @@ export class PatientStore {
   private readonly open = computed(() => !!this.patient() && !this.patient()?.mergedInto && this.clinic.clinic()?.status !== 'read_only');
   /** Details, documents, consents and alerts. */
   readonly manages = computed(() => this.open() && this.clinic.can('patient.manage'));
+  /** What the patient sees in the portal. */
+  readonly online = computed(() => this.clinic.online());
+  /** The tooth chart and treatment plans. */
+  readonly charts = computed(() => this.open() && this.clinic.charts() && this.clinic.can('emr.write'));
   /** Allergies and the medical background. */
   readonly records = computed(() => this.open() && this.clinic.can('emr.vitals'));
 }

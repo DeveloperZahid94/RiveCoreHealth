@@ -61,7 +61,13 @@ AS $$
 BEGIN
     PERFORM auth.require_admin();
     RETURN jsonb_build_object(
-        'byStatus', (SELECT coalesce(jsonb_object_agg(status, n), '{}') FROM (SELECT status, count(*) n FROM core.tenants GROUP BY status) s),
+        'byStatus', (SELECT coalesce(jsonb_object_agg(status, n), '{}') FROM (SELECT status, count(*) n FROM core.tenants WHERE NOT is_demo GROUP BY status) s),
+        'demos', (SELECT count(*) FROM core.tenants WHERE is_demo),
+        -- What the calendar will do to paying clinics in the next two weeks.
+        'nextSteps', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'status', t.status, 'next', n.status, 'at', n.at) ORDER BY n.at), '[]')
+                        FROM core.tenants t CROSS JOIN LATERAL core.next_step(t.id) n WHERE t.status <> 'trial' AND n.at < now() + interval '14 days'),
+        'failingJobs', (SELECT count(*) FROM core.job_runs WHERE failures > 0),
+        'supportWaiting', (SELECT count(*) FROM core.support_grants g WHERE g.status = 'asked' AND g.expires_at > now() AND core.tenant_settings(g.tenant_id) #>> '{security,supportBy}' = 'platform' AND g.admin_id <> auth.require_admin()),
         'trialsEnding', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'trialEndsAt', t.trial_ends_at) ORDER BY t.trial_ends_at), '[]')
                            FROM (SELECT * FROM core.tenants WHERE status = 'trial' AND trial_ends_at < now() + interval '14 days'
                                  ORDER BY trial_ends_at LIMIT 10) t));
@@ -137,7 +143,7 @@ BEGIN
     PERFORM auth.require_admin();
     -- Newest first: ids are in time order.
     SELECT coalesce(jsonb_agg(x.item ORDER BY x.id DESC), '[]') INTO v_items FROM (
-        SELECT t.id, jsonb_build_object('id', t.id, 'name', t.name, 'slug', t.slug, 'status', t.status, 'plan', p.name,
+        SELECT t.id, jsonb_build_object('id', t.id, 'name', t.name, 'slug', t.slug, 'status', t.status, 'plan', p.name, 'isDemo', t.is_demo,
                  'categories', (SELECT coalesce(jsonb_agg(c.name ORDER BY c.position), '[]') FROM core.tenant_categories tc
                                   JOIN core.clinic_categories c ON c.code = tc.category_code WHERE tc.tenant_id = t.id),
                  'createdAt', t.created_at) AS item
@@ -160,14 +166,13 @@ BEGIN
     PERFORM auth.require_admin();
     SELECT jsonb_build_object(
         'id', t.id, 'name', t.name, 'slug', t.slug, 'status', t.status, 'statusReason', t.status_reason, 'statusChangedAt', t.status_changed_at,
-        'planCode', t.plan_code, 'trialEndsAt', t.trial_ends_at, 'currency', t.currency, 'theme', t.theme,
+        'planCode', t.plan_code, 'trialEndsAt', t.trial_ends_at, 'paidUntil', t.paid_until, 'isDemo', t.is_demo, 'demoEndsAt', t.demo_ends_at, 'supportBy', core.tenant_settings(t.id) #>> '{security,supportBy}',
+        'nextStep', (SELECT jsonb_build_object('status', n.status, 'at', n.at) FROM core.next_step(t.id) n WHERE n.status IS NOT NULL), 'currency', t.currency, 'theme', t.theme,
         'createdAt', t.created_at, 'version', t.version,
         'overrides', jsonb_build_object('maxBranches', t.max_branches, 'maxStaff', t.max_staff, 'maxStorageMb', t.max_storage_mb),
         'categories', (SELECT coalesce(jsonb_agg(category_code), '[]') FROM core.tenant_categories WHERE tenant_id = t.id),
         'featureOverrides', (SELECT coalesce(jsonb_object_agg(feature_code, enabled), '{}') FROM core.tenant_features WHERE tenant_id = t.id),
-        'usage', jsonb_build_object(
-            'branches', (SELECT count(*) FROM core.branches b WHERE b.tenant_id = t.id AND b.archived_at IS NULL),
-            'staff', (SELECT count(*) FROM core.users u WHERE u.tenant_id = t.id AND u.archived_at IS NULL AND u.status <> 'disabled')),
+        'usage', auth.usage_of(t.id),
         'owners', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'fullName', u.full_name, 'email', u.email, 'status', u.status,
                                                                 'lastSignInAt', a.last_sign_in_at) ORDER BY u.created_at), '[]')
                      FROM core.users u JOIN core.user_roles r ON r.tenant_id = u.tenant_id AND r.user_id = u.id AND r.role_code = 'owner'
@@ -202,7 +207,7 @@ CREATE OR REPLACE FUNCTION plat.tenant_create(p_data jsonb, p_invitation bytea) 
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
-DECLARE v_tenant uuid; v_user uuid; v_account uuid; v_email text := lower(btrim(p_data ->> 'ownerEmail')); v_constraint text;
+DECLARE v_tenant uuid; v_user uuid; v_account uuid; v_email text := lower(btrim(p_data ->> 'ownerEmail')); v_constraint text; v_demo boolean := coalesce((p_data ->> 'demo')::boolean, false);
 BEGIN
     PERFORM auth.require_admin('super_admin');
     IF NOT EXISTS (SELECT 1 FROM core.subscription_plans WHERE code = p_data ->> 'planCode' AND is_active) THEN
@@ -211,10 +216,11 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = p_data ->> 'timezone') THEN
         RAISE EXCEPTION 'Choose a valid time zone' USING ERRCODE = 'RC400', HINT = 'invalid_input';
     END IF;
-    INSERT INTO core.tenants (name, slug, plan_code, currency, theme, status, trial_ends_at)
+    INSERT INTO core.tenants (name, slug, plan_code, currency, theme, status, trial_ends_at, is_demo, demo_ends_at)
     VALUES (btrim(p_data ->> 'name'), p_data ->> 'slug', p_data ->> 'planCode', p_data ->> 'currency', p_data ->> 'theme',
-            CASE WHEN (p_data ->> 'trialDays')::int > 0 THEN 'trial' ELSE 'active' END,
-            CASE WHEN (p_data ->> 'trialDays')::int > 0 THEN now() + make_interval(days => (p_data ->> 'trialDays')::int) END)
+            CASE WHEN (p_data ->> 'trialDays')::int > 0 AND NOT v_demo THEN 'trial' ELSE 'active' END,
+            CASE WHEN (p_data ->> 'trialDays')::int > 0 AND NOT v_demo THEN now() + make_interval(days => (p_data ->> 'trialDays')::int) END,
+            v_demo, CASE WHEN v_demo THEN now() + interval '30 days' END)
     RETURNING id INTO v_tenant;
     PERFORM clinic.prepare_tenant(v_tenant);
     PERFORM auth.set_categories(v_tenant, p_data -> 'categories');
@@ -223,6 +229,7 @@ BEGIN
     INSERT INTO core.user_roles (tenant_id, user_id, role_code) VALUES (v_tenant, v_user, 'owner');
     INSERT INTO auth.accounts (user_id) VALUES (v_user) RETURNING id INTO v_account;
     PERFORM auth.issue_token(v_account, 'invitation', p_invitation, interval '7 days');
+    IF v_demo THEN PERFORM auth.fill_demo(v_tenant, v_user); END IF; -- invented people and a past to report on (SA-15)
     PERFORM auth.platform_log('clinic.created', 'tenant', v_tenant, p_data - 'ownerName' - 'ownerEmail', v_tenant);
     RETURN jsonb_build_object('id', v_tenant, 'email', v_email, 'fullName', btrim(p_data ->> 'ownerName'), 'organisation', btrim(p_data ->> 'name'));
 EXCEPTION WHEN unique_violation THEN
@@ -255,7 +262,7 @@ AS $$
 BEGIN
     PERFORM auth.require_admin('billing');
     UPDATE core.tenants
-       SET plan_code = p_data ->> 'planCode', trial_ends_at = (p_data ->> 'trialEndsAt')::timestamptz,
+       SET plan_code = p_data ->> 'planCode', trial_ends_at = (p_data ->> 'trialEndsAt')::timestamptz, paid_until = (p_data ->> 'paidUntil')::date,
            max_branches = (p_data ->> 'maxBranches')::int, max_staff = (p_data ->> 'maxStaff')::int, max_storage_mb = (p_data ->> 'maxStorageMb')::int
      WHERE id = p_id AND version = p_version;
     IF NOT FOUND THEN PERFORM auth.conflict('clinic'); END IF;
@@ -273,23 +280,22 @@ CREATE OR REPLACE FUNCTION plat.tenant_status_set(p_id uuid, p_status text, p_re
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
-DECLARE v_old text; v_account uuid;
+DECLARE t core.tenants%ROWTYPE;
 BEGIN
     PERFORM auth.require_admin('super_admin');
     IF length(btrim(coalesce(p_reason, ''))) < 3 THEN
         RAISE EXCEPTION 'Give a reason' USING ERRCODE = 'RC400', HINT = 'invalid_input';
     END IF;
-    SELECT status INTO v_old FROM core.tenants WHERE id = p_id FOR UPDATE;
+    SELECT * INTO t FROM core.tenants WHERE id = p_id FOR UPDATE;
     IF NOT FOUND THEN RAISE EXCEPTION 'Clinic not found' USING ERRCODE = 'RC404', HINT = 'not_found'; END IF;
-    IF v_old = p_status THEN
+    IF t.status = p_status THEN
         RAISE EXCEPTION 'The clinic already has this status' USING ERRCODE = 'RC409', HINT = 'status_unchanged';
     END IF;
-    UPDATE core.tenants SET status = p_status, status_reason = btrim(p_reason), status_changed_at = now() WHERE id = p_id;
-    -- auth.people now says who is blocked. Their sessions end; reactivating does not bring them back.
-    FOR v_account IN SELECT account_id FROM auth.people WHERE tenant_id = p_id AND blocked IS NOT NULL LOOP
-        PERFORM auth.end_sessions(v_account, 'clinic_' || p_status);
-    END LOOP;
-    PERFORM auth.platform_log('clinic.status_changed', 'tenant', p_id, jsonb_build_object('from', v_old, 'to', p_status, 'reason', btrim(p_reason)), p_id);
+    -- Otherwise the calendar would undo it within the hour.
+    IF (p_status = 'active' AND t.paid_until < (now() AT TIME ZONE 'UTC')::date) OR (p_status = 'trial' AND t.trial_ends_at <= now()) THEN
+        RAISE EXCEPTION 'The paid or trial period is over. Record a payment or change the date first.' USING ERRCODE = 'RC422', HINT = 'period_over';
+    END IF;
+    PERFORM auth.set_status(p_id, p_status, btrim(p_reason), true);
 END $$;
 
 -- A fresh link for an owner who has not accepted yet.
@@ -382,9 +388,10 @@ CREATE OR REPLACE FUNCTION plat.admin_update(p_id uuid, p_version int, p_role te
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
-DECLARE v_account uuid;
+DECLARE v_account uuid; v_role text;
 BEGIN
     PERFORM 1 FROM core.platform_admins WHERE role = 'super_admin' ORDER BY id FOR UPDATE;
+    SELECT role INTO v_role FROM core.platform_admins WHERE id = p_id;
     v_account := auth.other_admin(p_id);
     UPDATE core.platform_admins
        SET role = p_role, status = CASE WHEN NOT p_enabled THEN 'disabled' WHEN status = 'disabled' THEN
@@ -393,6 +400,7 @@ BEGIN
      WHERE id = p_id AND version = p_version;
     IF NOT FOUND THEN PERFORM auth.conflict('person'); END IF;
     IF NOT p_enabled THEN PERFORM auth.end_sessions(v_account, 'disabled'); END IF;
+    IF NOT p_enabled OR v_role <> p_role THEN PERFORM auth.support_close_all(p_id); END IF;
     PERFORM auth.platform_log('admin.updated', 'platform_admin', p_id, jsonb_build_object('role', p_role, 'enabled', p_enabled));
 END $$;
 
@@ -414,6 +422,7 @@ SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
     PERFORM auth.end_sessions(auth.other_admin(p_id), 'ended_by_admin');
+    PERFORM auth.support_close_all(p_id);
     PERFORM auth.platform_log('admin.signed_out', 'platform_admin', p_id);
 END $$;
 

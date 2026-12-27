@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { addDays } from '@rivecore/domain';
 import { Alert, Dialog, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
 import { FormState, TranslatePipe } from '@rivecore/web-core';
-import { DayPipe, STATUS } from '../appointment-text';
+import { DayPipe, statusOf } from '../appointment-text';
 import { BranchStore } from '../branch.store';
 import { injectSaved } from '../forms';
 import { SchedulingApi } from '../scheduling-api';
@@ -37,7 +37,7 @@ import { PatientStore } from './patient.store';
             <ul>
               @for (a of g.items; track a.id) {
                 <li><span><a routerLink="/appointments" [queryParams]="{ day: a.day, open: a.id }">{{ a.day | day }}, {{ a.from }}</a><br /><span class="rc-muted">{{ a.service }}, {{ a.practitioner }}, {{ a.branch }}</span></span>
-                  <span class="rc-badge" [class]="status[a.status].badge"><rc-icon [name]="status[a.status].icon" />{{ status[a.status].label | t }}</span></li>
+                  <span class="rc-badge" [class]="statusOf(a).badge"><rc-icon [name]="statusOf(a).icon" />{{ statusOf(a).label | t }}</span></li>
               } @empty {<li class="rc-muted">{{ g.empty | t }}</li>}
             </ul></section>
         }
@@ -63,7 +63,7 @@ import { PatientStore } from './patient.store';
 })
 export default class PatientAppointmentsPage {
   protected readonly store = inject(PatientStore);
-  protected readonly status = STATUS;
+  protected readonly statusOf = statusOf;
   private readonly api = inject(SchedulingApi);
   private readonly branch = inject(BranchStore);
   private readonly notices = injectSaved();

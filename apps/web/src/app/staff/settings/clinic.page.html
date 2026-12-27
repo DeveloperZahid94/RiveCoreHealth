@@ -45,7 +45,7 @@
             <p class="rc-muted">{{ 'staff.clinic.twoStepText' | t }}</p>
             <div class="rc-fields">
               @for (r of reference.value().roles; track r.code) {
-                <label class="rc-check"><input type="checkbox" [checked]="security.controls.twoStepRoles.value.includes(r.code)" (change)="toggle(security.controls.twoStepRoles, r.code, $any($event.target).checked)" />{{ r.name }}</label>
+                <label class="rc-check"><input type="checkbox" [checked]="security.controls.twoStepRoles.value.includes(r.code)" [disabled]="r.code === 'owner' && !store.isOwner() && s.security.twoStepRoles.includes('owner')" (change)="toggle(security.controls.twoStepRoles, r.code, $any($event.target).checked)" />{{ r.name }}</label>
               }
             </div>
           </fieldset>

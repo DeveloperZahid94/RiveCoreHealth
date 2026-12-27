@@ -22,7 +22,7 @@ export function schedulingRoutes(db: Database, guard: SessionGuard, live: LiveUp
     const id = idParam(req), { tenantId } = tenantContext(req), { sessionId } = ownIdentity(req, 'staff');
     const mine = await run(req, (call) => call<{ id: string }[]>('app.branch_list'));
     if (!mine.some((b) => b.id === id)) throw AppError.notFound();
-    live.open(res, tenantId, id, () => guard.isOpen('staff', sessionId));
+    live.open(res, tenantId, id, sessionId, () => guard.isOpen('staff', sessionId));
   });
   router.get('/branches/:id/availability', async (req, res) => {
     const id = idParam(req);

@@ -8,8 +8,11 @@ export interface LiveEvent {
 interface Listener {
   tenantId: string;
   branchId: string;
+  sessionId: string;
   res: Response;
 }
+/** More tabs than anybody uses. The oldest makes room, and asks again when somebody looks at it. */
+const PER_SESSION = 8;
 
 /**
  * Tells open screens that something changed (docs 2.10): one long answer per screen, as
@@ -20,10 +23,11 @@ export class LiveUpdates {
   private readonly listeners = new Set<Listener>();
 
   /** `stillOpen` is asked every 25 seconds: after signing out nothing more is sent. */
-  open(res: Response, tenantId: string, branchId: string, stillOpen: () => Promise<boolean>): void {
+  open(res: Response, tenantId: string, branchId: string, sessionId: string, stillOpen: () => Promise<boolean>): void {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store, no-transform', 'x-accel-buffering': 'no' }); // no-transform: not compressed, so not held back
     res.write(': open\n\n');
-    const listener = { tenantId, branchId, res };
+    const listener = { tenantId, branchId, sessionId, res }, mine = [...this.listeners].filter((l) => l.sessionId === sessionId);
+    if (mine.length >= PER_SESSION) mine[0].res.end();
     this.listeners.add(listener);
     const beat = setInterval(() => void stillOpen().catch(() => true).then((ok) => (ok ? res.write(': still here\n\n') : res.end())), 25_000);
     // Access to the branch is checked when the stream opens, so it opens again now and then.

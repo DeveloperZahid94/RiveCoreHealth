@@ -17,8 +17,8 @@ export interface Mailer {
 /** Plain SMTP: Mailpit in development, a transactional service in production. */
 export class SmtpMailer implements Mailer {
   private readonly transport;
-  constructor(url: string, private readonly from: string, private readonly logger: Logger) {
-    this.transport = createTransport({ url, connectionTimeout: 5000, greetingTimeout: 5000, socketTimeout: 10_000 });
+  constructor(url: string, private readonly from: string, private readonly logger: Logger, requireTLS = false) {
+    this.transport = createTransport({ url, requireTLS, connectionTimeout: 5000, greetingTimeout: 5000, socketTimeout: 10_000 });
   }
   async send({ to, subject, text, html }: Mail): Promise<boolean> {
     try {
@@ -58,35 +58,100 @@ export const passwordResetMail = (to: string, name: string, url: string): Mail =
   validMinutes: 30,
 });
 
+/** For the patient portal. Says the same whether or not the address is known. */
+export const codeMail = (to: string, clinic: string, code: string): Mail => ({
+  ...message(to, `Your code for ${clinic}`, ['Enter this code on the page where you asked for it:', `${code.slice(0, 3)} ${code.slice(3)}`], null,
+    'The code works once and for 5 minutes. Never tell it to anyone, also not to the clinic. If you did not ask for it, ignore this email.'),
+  validMinutes: 4,
+});
+
+/** What `sys.owner_mail_claim` says: about the clinic's account with us, never about patients. */
+export interface OwnerNotice {
+  id: string;
+  to: string;
+  name: string;
+  clinic: string;
+  kind: 'next_step' | 'status' | 'support_request' | 'export_ready';
+  status?: string;
+  at?: string;
+  now?: string;
+  admin?: string;
+  reason?: string;
+  scope?: string;
+  minutes?: number;
+}
+export function ownerMail(n: OwnerNotice, appUrl: string): Mail {
+  const hello = `Hello ${n.name},`, manage = 'You get this email because you manage the clinic on RiveCoreHealth.', copy = { button: 'Take a copy of your data', url: `${appUrl}/settings/copies` };
+  if (n.kind === 'support_request') {
+    return message(n.to, 'RiveCoreHealth support asks to look into your clinic', [hello, `${n.admin} asks to look into ${n.clinic} for ${n.minutes} minutes, ${n.scope === 'records' ? 'including patient records' : 'without patient records'}. They can only look, not change anything.`, `Their reason: ${n.reason}`],
+      { button: 'Answer the request', url: `${appUrl}/settings/support` }, 'Without your answer nobody gets in. The request ends after 24 hours. If you did not expect it, refuse it and tell us.');
+  }
+  if (n.kind === 'export_ready') return message(n.to, 'Your copy is ready', [hello, `The copy of the data of ${n.clinic} is ready. It stays for three days.`], { button: 'Download it', url: `${appUrl}/settings/copies` }, 'It contains health information: keep it in a safe place. If you did not ask for it, change your password and tell us.');
+  if (n.kind === 'status') {
+    const [subject, line] = {
+      active: ['Your account is active', `${n.clinic} can use everything again. Thank you.`],
+      trial: ['Your trial goes on', `The trial of ${n.clinic} goes on.`],
+      past_due: ['Your subscription was not renewed', `We did not receive the renewal for ${n.clinic}. Nothing changes for two weeks; after that you can look at everything but not add anything.`],
+      read_only: ['Your account is read-only', `At ${n.clinic} you can look at everything, but not add or change anything. Pay the subscription to go on.`],
+      suspended: ['Your account is suspended', `${n.clinic} is suspended. As an owner you can still sign in and take a copy of your data.`],
+      closed: ['Your account is closed', `The account of ${n.clinic} is closed. Its data is kept for at least 30 days. Answer this email if you need a copy.`],
+    }[n.status ?? ''] ?? ['Your account has changed', `Something changed about the account of ${n.clinic}.`];
+    return message(n.to, subject, [hello, line], n.status === 'suspended' ? copy : null, manage);
+  }
+  const day = LONG_DAY.format(new Date(n.at ?? ''));
+  return n.now === 'trial'
+    ? message(n.to, 'Your trial ends soon', [hello, `The trial of ${n.clinic} ends on ${day}. After that you can look at everything, but not add anything until there is a subscription.`], null, 'To go on, answer this email and tell us which plan you want.')
+    : message(n.to, 'Your subscription needs your attention', [hello, n.status === 'past_due' ? `The paid period of ${n.clinic} ends on ${day}. Renew it before then, and nothing changes.`
+      : n.status === 'suspended' ? `${n.clinic} will be suspended on ${day}, because the subscription is not paid.` : `From ${day} you can only look at the data of ${n.clinic}, because the subscription is not paid.`], n.status === 'suspended' ? copy : null, manage);
+}
+
 /** What `sys.notification_claim` says about one email. No names but the clinic's and, to staff, their own (P-3). */
 export interface AppointmentNotice {
   id: string;
   to: string;
-  kind: 'booked' | 'moved' | 'cancelled' | 'reminder' | 'day_sheet';
+  kind: 'booked' | 'moved' | 'cancelled' | 'reminder' | 'day_sheet' | 'stock' | 'requested' | 'recall';
+  /** The clinic's public address, when its portal is open. */
+  portal: string | null;
   clinic: string;
   branch: string;
   phone: string | null;
   confirm: boolean;
-  times: { day: string; time: string }[];
+  times?: { day: string; time: string }[];
   name?: string;
   count?: number;
+  low?: number;
+  expiring?: number;
+  expired?: number;
 }
 const LONG_DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const when = ({ day, time }: { day: string; time: string }) => `${LONG_DAY.format(new Date(`${day}T00:00:00Z`))}, ${time}`;
 
 export function appointmentMail(n: AppointmentNotice, appUrl: string, token: string): Mail {
+  const times = n.times ?? [];
+  if (n.kind === 'stock') {
+    const say = (count = 0, what: string) => (count ? [`${count} ${count === 1 ? 'item' : 'items'} ${what}`] : []);
+    return message(n.to, 'Stock that needs attention', [`Good morning ${n.name},`, `At ${n.clinic}, ${n.branch}:`, ...say(n.low, 'to order again'), ...say(n.expiring, 'expiring soon'), ...say(n.expired, 'expired')],
+      { button: 'Open the stock list', url: `${appUrl}/inventory/stock` }, 'The clinic can switch this email off in its settings.');
+  }
   if (n.kind === 'day_sheet') {
-    return message(n.to, 'Your appointments today', [`Good morning ${n.name},`, `You have ${n.count === 1 ? '1 appointment' : `${n.count} appointments`} today at ${n.clinic}, ${n.branch}. The first is at ${n.times[0]?.time}.`],
+    return message(n.to, 'Your appointments today', [`Good morning ${n.name},`, `You have ${n.count === 1 ? '1 appointment' : `${n.count} appointments`} today at ${n.clinic}, ${n.branch}. The first is at ${times[0]?.time}.`],
       { button: 'Open the day sheet', url: `${appUrl}/appointments/day-sheet` }, 'The clinic can switch this email off in its settings.');
   }
-  const many = n.times.length > 1;
+  const call = n.phone ? `call ${n.phone}` : 'call the clinic';
+  if (n.kind === 'recall') {
+    return message(n.to, 'Time for your next visit', [`It is time to plan your next visit at ${n.clinic}, ${n.branch}.`, n.portal ? `Choose a time that suits you, or ${call}.` : `To make an appointment, please ${call}.`],
+      n.portal ? { button: 'Choose a time', url: `${appUrl}/c/${n.portal}/book` } : null, `No more emails like this one: ${appUrl}/stop-emails#${token}`);
+  }
+  const many = times.length > 1;
   const [subject, intro] = {
     booked: many ? ['Your appointments are booked', 'Your appointments are booked:'] : ['Your appointment is booked', 'Your appointment is booked:'],
     moved: ['Your appointment has a new time', 'Your appointment has a new time:'],
     cancelled: many ? ['Your appointments are cancelled', 'These appointments are cancelled:'] : ['Your appointment is cancelled', 'This appointment is cancelled:'],
+    requested: ['We have your request', 'You asked for this time. The clinic will answer by email:'],
     reminder: ['Reminder: your appointment', 'We expect you on:'],
   }[n.kind];
-  const call = n.phone ? `call ${n.phone}` : 'call the clinic';
-  return message(n.to, subject, [intro, ...n.times.map(when), `${n.clinic}, ${n.branch}`], n.confirm ? { button: 'I will come', url: `${appUrl}/visit#${token}` } : null,
+  // Behind the code they can also cancel or move it.
+  const see = n.portal && n.kind !== 'cancelled' ? { button: 'See your appointment', url: `${appUrl}/c/${n.portal}/visits` } : null;
+  return message(n.to, subject, [intro, ...times.map(when), `${n.clinic}, ${n.branch}`], n.confirm ? { button: 'I will come', url: `${appUrl}/visit#${token}` } : see,
     n.kind === 'cancelled' ? `For a new appointment, please ${call}.` : `If you cannot come, please ${call}.`);
 }

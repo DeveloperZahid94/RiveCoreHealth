@@ -62,7 +62,8 @@
                 }
               </div>
             </fieldset>
-            @if (store.has('portal')) {<label class="rc-check"><input type="checkbox" formControlName="portalVisible" />{{ 'staff.person.portal' | t }}</label>}
+            @if (store.has('portal')) {<label class="rc-check"><input type="checkbox" formControlName="portalVisible" />{{ 'staff.person.portal' | t }}</label>
+              <rc-field [label]="'staff.person.about' | t" [hint]="'staff.person.aboutHint' | t" [error]="practiceState.error('about')"><textarea rcInput rows="3" maxlength="600" formControlName="about"></textarea></rc-field>}
             @if (p.practitioner && d.services.length) {
               <h3 id="p-services">{{ 'staff.person.services' | t }}</h3>
               <p class="rc-muted">{{ 'staff.person.servicesText' | t }}</p>
@@ -93,6 +94,13 @@
         </form>
       </section>
 
+      @if (p.practitioner && store.has('portal')) {
+        <section class="rc-card rc-stack" aria-labelledby="p-photo"><h2 id="p-photo">{{ 'staff.person.photo' | t }}</h2><p class="rc-muted">{{ 'staff.person.photoText' | t }}</p>
+          @if (photoState.summary()) {<rc-alert>{{ photoState.summary() }}</rc-alert>}
+          <div class="rc-row"><rc-private-image [path]="p.practitioner.hasPhoto ? 'people/' + p.id + '/photo' : null" [version]="photoVersion()" />
+            <rc-field [label]="'staff.person.photoChoose' | t"><input rcInput #photoInput type="file" [accept]="pictures" [disabled]="photoState.busy()" (change)="photo(p, photoInput)" /></rc-field></div>
+          @if (p.practitioner.hasPhoto) {<div><button type="button" class="rc-btn" [disabled]="photoState.busy()" (click)="photo(p, null)">{{ 'staff.person.photoRemove' | t }}</button></div>}</section>
+      }
       <section class="rc-card rc-stack" aria-labelledby="p-signin">
         <h2 id="p-signin">{{ 'staff.person.signIn' | t }}</h2>
         @if (signInState.summary()) {<rc-alert [requestId]="signInState.requestId()">{{ signInState.summary() }}</rc-alert>}

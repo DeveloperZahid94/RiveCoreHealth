@@ -6,6 +6,7 @@ import { Alert, Dialog, Field, Icon, InputDirective, LoadState } from '@rivecore
 import { FormState, I18n, TranslatePipe } from '@rivecore/web-core';
 import { injectSaved, orNull } from '../forms';
 import { PatientApi } from '../patient-api';
+import { PortalBox } from './portal-box';
 import { CONSENT_LABEL, HEALTH_LABEL, SEVERITY_LABEL } from './patient-text';
 import { PatientStore } from './patient.store';
 
@@ -14,12 +15,12 @@ const DETAIL: Record<HealthKind, string> = {
   allergy: 'staff.health.reaction', alert: 'staff.health.note', condition: 'staff.health.since', medication: 'staff.health.dose', surgery: 'staff.health.when', family: 'staff.health.who', social: 'staff.health.note',
 };
 const EVENT: Record<TimelineEntry['kind'], string> = {
-  registered: 'staff.timeline.registered', document: 'staff.timeline.document', consent_given: 'staff.timeline.consentGiven', consent_withdrawn: 'staff.timeline.consentWithdrawn', merged: 'staff.timeline.merged',
+  registered: 'staff.timeline.registered', document: 'staff.timeline.document', consent_given: 'staff.timeline.consentGiven', consent_withdrawn: 'staff.timeline.consentWithdrawn', merged: 'staff.timeline.merged', visit: 'staff.timeline.visit', prescription: 'staff.timeline.prescription', invoice: 'staff.timeline.invoice',
 };
 
 @Component({
   selector: 'rc-patient-overview',
-  imports: [Alert, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, TranslatePipe],
+  imports: [Alert, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, PortalBox, ReactiveFormsModule, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (store.patient(); as p) {
@@ -50,9 +51,10 @@ const EVENT: Record<TimelineEntry['kind'], string> = {
           @if (p.contacts.length) {
             <section class="rc-card rc-stack" aria-labelledby="o-contacts">
               <h2 id="o-contacts">{{ 'staff.contacts.title' | t }}</h2>
-              @for (c of p.contacts; track $index) {<p><strong>{{ c.fullName }}</strong> <span class="rc-muted">{{ c.relation }}</span>@if (c.guardian) { <span class="rc-badge">{{ 'staff.contacts.guardian' | t }}</span>}<br />{{ c.phone }}</p>}
+              @for (c of p.contacts; track $index) {<p><strong>{{ c.fullName }}</strong>&ngsp;<span class="rc-muted">{{ c.relation }}</span>@if (c.guardian) {&ngsp;<span class="rc-badge">{{ 'staff.contacts.guardian' | t }}</span>}<br />{{ c.phone }}</p>}
             </section>
           }
+          @if (store.online() && !p.mergedInto) {<rc-portal-box [patientId]="p.id" />}
           <section class="rc-card rc-stack" aria-labelledby="o-time">
             <h2 id="o-time">{{ 'staff.timeline.title' | t }}</h2>
             <rc-load-state [of]="timeline" />

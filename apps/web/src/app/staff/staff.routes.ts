@@ -3,6 +3,7 @@ import type { Routes } from '@angular/router';
 import { type NavItem, NotFoundPage, Shell } from '@rivecore/ui';
 import { accountPage, authPages, provideAreaAuth } from '@rivecore/web-auth';
 import { I18n, signedIn, StaffAuth } from '@rivecore/web-core';
+import { ClinicNotices } from './clinic-notices';
 import { allowed, ClinicStore, clinicLoaded } from './clinic.store';
 import en from './en.json';
 import { QuickBar } from './quick-bar';
@@ -15,7 +16,12 @@ function navigation() {
     { label: 'staff.nav.today', link: '/', icon: 'calendar', exact: true },
     ...(store.schedules() ? [{ label: 'staff.nav.appointments', link: '/appointments', icon: 'clock' } as const] : []),
     ...(store.can('patient.view') ? [{ label: 'staff.nav.patients', link: '/patients', icon: 'user' } as const] : []),
+    ...(store.bills() ? [{ label: 'staff.nav.billing', link: '/billing', icon: 'money' } as const] : []),
+    ...(store.dispenses() ? [{ label: 'staff.nav.pharmacy', link: '/pharmacy', icon: 'pill' } as const] : []),
+    ...(store.items() ? [{ label: store.stocks() ? 'staff.nav.stock' : 'staff.nav.medicines', link: '/inventory', icon: 'layers' } as const] : []),
+    ...(store.reports() ? [{ label: 'staff.nav.reports', link: '/reports', icon: 'chart' } as const] : []),
     ...(managesSomething(store) ? [{ label: 'staff.nav.settings', link: '/settings', icon: 'settings' } as const] : []),
+    { label: 'staff.nav.help', link: '/help', icon: 'info' },
   ]);
 }
 
@@ -26,6 +32,9 @@ const routes: Routes = [
     children: [
       ...authPages,
       { path: 'visit', loadComponent: () => import('./visit.page') },
+      { path: 'stop-emails', loadComponent: () => import('./stop-emails.page') },
+      { path: 'support', loadComponent: () => import('./support-entry.page') },
+      { path: 'screen', loadComponent: () => import('./screen.page') },
       { path: 'suspended', canActivate: [signedIn], loadComponent: () => import('./suspended.page') },
       {
         path: '',
@@ -36,13 +45,19 @@ const routes: Routes = [
             component: Shell,
             canActivate: [clinicLoaded],
             // Signals, so the frame follows a new name or role.
-            data: { tools: QuickBar },
+            data: { tools: QuickBar, notices: ClinicNotices },
             resolve: { area: () => inject(ClinicStore).name, nav: navigation },
             children: [
               { path: '', pathMatch: 'full', loadComponent: () => import('./today.page') },
               { path: 'patients', canActivate: [allowed((s) => s.can('patient.view'))], loadChildren: () => import('./patients/patients.routes') },
               { path: 'appointments', canActivate: [allowed((s) => s.schedules())], loadChildren: () => import('./appointments/appointments.routes') },
+              { path: 'visits', canActivate: [allowed((s) => s.has('emr'))], loadChildren: () => import('./visits/visits.routes') },
+              { path: 'billing', canActivate: [allowed((s) => s.bills())], loadChildren: () => import('./billing/billing.routes') },
+              { path: 'inventory', canActivate: [allowed((s) => s.items())], loadChildren: () => import('./inventory/inventory.routes') },
+              { path: 'pharmacy', canActivate: [allowed((s) => s.dispenses())], loadChildren: () => import('./pharmacy/pharmacy.routes') },
+              { path: 'reports', canActivate: [allowed((s) => s.reports())], loadChildren: () => import('./reports/reports.routes') },
               { path: 'settings', canActivate: [allowed(managesSomething)], loadChildren: () => import('./settings/settings.routes') },
+              { path: 'help', loadComponent: () => import('./help/help.page') },
               accountPage,
             ],
           },

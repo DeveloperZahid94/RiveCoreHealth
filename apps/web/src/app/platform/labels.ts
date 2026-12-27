@@ -37,6 +37,21 @@ export const ACTION_LABEL: Record<string, string> = {
   'auth.two_step_on': 'platform.action.twoStepOn',
   'auth.recovery_code_used': 'platform.action.recoveryCodeUsed',
   'auth.session_ended': 'platform.action.sessionEnded',
+  'clinic.payment_recorded': 'platform.action.clinicPaymentRecorded',
+  'clinic.backup_started': 'platform.action.clinicBackupStarted',
+  'clinic.backup_downloaded': 'platform.action.clinicBackupDownloaded',
+  'clinic.deleted': 'platform.action.clinicDeleted',
+  'clinic.restored': 'platform.action.clinicRestored',
+  'support.asked': 'platform.action.supportAsked',
+  'support.given': 'platform.action.supportGiven',
+  'support.refused': 'platform.action.supportRefused',
+  'support.opened': 'platform.action.supportOpened',
+  'support.ended': 'platform.action.supportEnded',
+  'announcement.saved': 'platform.action.announcementSaved',
+  'category.saved': 'platform.action.categorySaved',
+  'medicine.saved': 'platform.action.medicineSaved',
+  'auth.signed_out_everywhere': 'platform.action.signedOutEverywhere',
+  'auth.two_step_off': 'platform.action.twoStepOff',
 };
 
 const LOOK: Record<TenantStatus, [kind: string, icon: IconName]> = {

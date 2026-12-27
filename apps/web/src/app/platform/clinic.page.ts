@@ -6,8 +6,11 @@ import { type ClinicDetail, type Feature, TENANT_STATUSES, type TenantStatus, ty
 import { Alert, Dialog, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
 import { FormState, I18n, ToastService, TranslatePipe } from '@rivecore/web-core';
 import { AuditTable } from './audit-table';
+import { ClinicEnd } from './clinic-end';
+import { ClinicPayments } from './clinic-payments';
 import { PERSON_LABEL, STATUS_LABEL, StatusBadge, THEME_LABEL } from './labels';
 import { PlatformApi } from './platform-api';
+import { SupportList } from './support-list';
 
 /** The day a moment falls on here, as a date field wants it; the lists show the same day. */
 const dayOf = (at: string | null) => {
@@ -20,7 +23,7 @@ const limit = [Validators.min(1), Validators.max(10_000_000)];
 /** One clinic: profile, plan with this clinic's exceptions, owners, status and history. */
 @Component({
   selector: 'rc-clinic-page',
-  imports: [Alert, AuditTable, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, StatusBadge, TranslatePipe],
+  imports: [Alert, AuditTable, ClinicEnd, ClinicPayments, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, StatusBadge, SupportList, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './clinic.page.html',
   styles: `:host { display: block; } h1 { overflow-wrap: anywhere; } .back { margin-block-end: var(--rc-space-3); }`,
@@ -56,6 +59,7 @@ export default class ClinicPage {
   protected readonly subscription = this.fb.group({
     planCode: ['', Validators.required],
     trialEndsAt: [''],
+    paidUntil: [''],
     maxBranches: [null as number | null, limit],
     maxStaff: [null as number | null, limit],
     maxStorageMb: [null as number | null, limit],
@@ -81,7 +85,7 @@ export default class ClinicPage {
     // Saving one form loads the clinic again; what is typed in the other one stays.
     if (!this.profile.dirty) this.profile.reset({ name: c.name, theme: c.theme as Theme, categories: c.categories });
     if (!this.subscription.dirty) {
-      this.subscription.reset({ planCode: c.planCode, trialEndsAt: dayOf(c.trialEndsAt), ...c.overrides });
+      this.subscription.reset({ planCode: c.planCode, trialEndsAt: dayOf(c.trialEndsAt), paidUntil: c.paidUntil ?? '', ...c.overrides });
       this.modules.set(c.featureOverrides);
     }
     if (!this.api.isSuperAdmin()) this.profile.disable();
@@ -109,10 +113,10 @@ export default class ClinicPage {
     return this.save(this.profile, this.profileState, () => this.api.saveProfile(c.id, { version: c.version, ...this.profile.getRawValue() }));
   }
   protected saveSubscription(c: ClinicDetail): Promise<void> {
-    const { trialEndsAt, ...rest } = this.subscription.getRawValue();
+    const { trialEndsAt, paidUntil, ...rest } = this.subscription.getRawValue();
     return this.save(this.subscription, this.subscriptionState, () =>
       this.api.saveSubscription(c.id, {
-        version: c.version, ...rest, features: this.modules(),
+        version: c.version, ...rest, features: this.modules(), paidUntil: paidUntil || null,
         trialEndsAt: !trialEndsAt ? null : trialEndsAt === dayOf(c.trialEndsAt) ? c.trialEndsAt : new Date(`${trialEndsAt}T23:59:59`).toISOString(),
       }));
   }

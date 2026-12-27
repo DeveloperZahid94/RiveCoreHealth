@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, resource, signal, viewChild
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { Recall } from '@rivecore/contracts';
-import { Alert, Dialog, EmptyState, Field, InputDirective, LoadState } from '@rivecore/ui';
+import { Alert, Dialog, EmptyState, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
 import { FormState, TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BranchStore } from '../branch.store';
@@ -12,7 +12,7 @@ import { SchedulingApi } from '../scheduling-api';
 /** Who should come again, and when: check-ups, cleanings, follow-ups (AP-10). Planned on the patient's record. */
 @Component({
   selector: 'rc-recalls-page',
-  imports: [Alert, DayPipe, Dialog, EmptyState, Field, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TranslatePipe],
+  imports: [Alert, DayPipe, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
@@ -31,7 +31,8 @@ import { SchedulingApi } from '../scheduling-api';
                   <th scope="row">{{ r.patient.fullName }}<br /><span class="rc-muted">{{ r.patient.mrn }}</span></th>
                   <td>@if (r.patient.phone) {<a [href]="'tel:' + r.patient.phone">{{ r.patient.phone }}</a>}</td>
                   <td>{{ r.reason }}@if (r.practitioner) {<br /><span class="rc-muted">{{ r.practitioner }}</span>}</td>
-                  <td>{{ r.dueOn | day }}@if (r.overdue) {&ngsp;<span class="rc-badge rc-badge-warning">{{ 'staff.recalls.overdue' | t }}</span>}@if (r.status === 'contacted') {&ngsp;<span class="rc-badge">{{ 'staff.recalls.contacted' | t }}</span>}</td>
+                  <td class="rc-date">{{ r.dueOn | day }}@if (r.overdue) {&ngsp;<span class="rc-badge rc-badge-warning">{{ 'staff.recalls.overdue' | t }}</span>}@if (r.status === 'contacted') {&ngsp;<span class="rc-badge">{{ 'staff.recalls.contacted' | t }}</span>}
+                    @if (r.emailedOn) {<br /><span class="rc-muted">{{ 'staff.recalls.emailed' | t: { day: r.emailedOn | day } }}</span>}@if (r.nextVisit) {<br /><span class="rc-badge rc-badge-info"><rc-icon name="calendar" />{{ 'staff.recalls.booked' | t: { day: r.nextVisit | day } }}</span>}</td>
                   <td><div class="rc-row"><a class="rc-btn" routerLink="/appointments/new" [queryParams]="{ recall: r.id }" [state]="{ patient: { id: r.patient.id, mrn: r.patient.mrn, fullName: r.patient.fullName } }" [attr.aria-label]="('staff.calendar.book' | t) + ': ' + r.patient.fullName">{{ 'staff.calendar.book' | t }}</a>
                     @if (!r.patient.restricted) {<button type="button" class="rc-btn rc-btn-quiet" [attr.aria-label]="'staff.editLabel' | t: { name: r.patient.fullName }" (click)="edit(r)">{{ 'staff.edit' | t }}</button>}</div></td>
                 </tr>

@@ -43,6 +43,7 @@ const STEPS: Step[] = [
           </li>
         }
       </ol>
+      <p>{{ 'staff.setup.import' | t }} <a routerLink="/settings/import">{{ 'staff.import.title' | t }}</a></p>
       <div><button type="button" class="rc-btn" [class.rc-btn-primary]="ready()" (click)="finish(setup.value().version)">{{ (ready() ? 'staff.setup.finish' : 'staff.setup.hide') | t }}</button></div>
     }
   `,

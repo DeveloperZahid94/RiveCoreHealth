@@ -1,6 +1,13 @@
 export const TEST_SLUG: string;
 export const TEST_TEAM: string;
-export function addTestClinic(connectionString: string, clinic: { run: string; name?: string; categories?: string[] }): Promise<string>;
+export function addTestClinic(connectionString: string, clinic: { run: string; name?: string; categories?: string[]; planCode?: string }): Promise<string>;
+export function closedLongAgo(connectionString: string, run: string): Promise<void>;
 export function removeTestData(connectionString: string): Promise<void>;
-export function openTestClinic(connectionString: string, run: string): Promise<string>;
+export function openTestClinic(connectionString: string, run: string): Promise<Record<'receptionist' | 'nurse' | 'doctor' | 'pharmacist', string>>;
 export function remindNow(connectionString: string, run: string): Promise<void>;
+/** A signed visit without an invoice, and the names of the two services on it. */
+export function addVisitToBill(connectionString: string, run: string, fullName: string): Promise<{ patientId: string; services: [string, string] }>;
+/** Two medicines in stock and an issued prescription for 21 capsules of Amoxil. */
+export function addPrescription(connectionString: string, run: string, fullName: string): Promise<{ patientId: string }>;
+/** Opens the clinic's patient portal. Two services of half an hour can be booked; returns their names. */
+export function openTestPortal(connectionString: string, run: string, settings?: { approval?: boolean; prices?: boolean; cancelHours?: number; dailyLimit?: number }): Promise<{ slug: string; services: [string, string] }>;

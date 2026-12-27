@@ -12,6 +12,7 @@ import { ChangeDetectionStrategy, Component, type ElementRef, input, output, vie
     </dialog>
   `,
   styles: `
+    :host { display: contents; } /* closed, it takes no place in a grid */
     dialog { inline-size: min(32rem, calc(100vw - 2 * var(--rc-space-4))); padding: var(--rc-space-6); border: 0; border-radius: var(--rc-radius-card); background: var(--rc-surface-raised); color: var(--rc-text); box-shadow: var(--rc-shadow-3); }
     dialog::backdrop { background: var(--rc-scrim); }
     h2 { font-size: var(--rc-text-lg); margin-block-end: var(--rc-space-3); }

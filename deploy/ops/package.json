@@ -1,0 +1,6 @@
+{
+  "name": "rivecore-ops",
+  "private": true,
+  "description": "What the ops image needs: npm install --package-lock-only in this folder after a change",
+  "dependencies": { "pg": "8.23.1", "yauzl": "3.4.0" }
+}

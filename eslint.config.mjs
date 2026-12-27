@@ -14,8 +14,8 @@ export default [
         'error',
         {
           enforceBuildableLibDependency: true,
-          // The second one removes test data; API and browser tests share it.
-          allow: ['^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$', '^.*/tools/db/test-data\\.mjs$'],
+          // The second one removes test data; API and browser tests share it. The third is the restore tool, under test.
+          allow: ['^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$', '^.*/tools/db/test-data\\.mjs$', '^.*/tools/platform/restore-clinic\\.mjs$'],
           depConstraints: [
             // Framework-free code shared by the API and the web app.
             only('scope:shared', 'scope:shared'),

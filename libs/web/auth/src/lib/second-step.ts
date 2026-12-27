@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, si
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { SignInResult } from '@rivecore/contracts';
 import { Alert, Field, InputDirective } from '@rivecore/ui';
-import { AREA_AUTH, FormState, TranslatePipe } from '@rivecore/web-core';
+import { FormState, injectPasswordAuth, TranslatePipe } from '@rivecore/web-core';
 import { RecoveryCodes } from './recovery-codes';
 import { TotpSetup } from './totp-setup';
 
@@ -36,7 +36,7 @@ export class SecondStep {
   protected readonly codes = signal<string[] | undefined>(undefined);
   protected readonly form = inject(NonNullableFormBuilder).group({ code: ['', Validators.required] });
   protected readonly state = new FormState(this.form);
-  private readonly auth = inject(AREA_AUTH);
+  private readonly auth = injectPasswordAuth();
 
   protected async send(): Promise<void> {
     const result = await this.state.submit(() => this.auth.confirmCode(this.step().challenge, this.form.getRawValue().code));

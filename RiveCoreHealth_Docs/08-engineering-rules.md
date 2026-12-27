@@ -29,7 +29,7 @@ These are the non-negotiable rules of the project. Each has an ID so reviews and
 | D-3 | Functions go in `R__` files and follow the checklist: `search_path`, tenant status, feature, permission, branch, version check, audit, event |
 | D-4 | `app` and `portal` functions are owned by `rivecore_exec`. `sys` and `plat` functions are few and get a second reviewer |
 | D-5 | No dynamic SQL in `app` or `portal` |
-| D-6 | The application does not delete. Rows are archived. Exception: a list that belongs to one parent row (opening hours, a week, someone's roles) is replaced as a whole, and the audit log keeps each version. The only true delete of a clinic is the verified tenant-deletion procedure |
+| D-6 | The application does not delete. Rows are archived. Exception: a list that belongs to one parent row (opening hours, a week, someone's roles) is replaced as a whole, and the audit log keeps each version. Second exception: undoing an import removes the records it made, if nobody used them. The only true delete of a clinic is the verified tenant-deletion procedure |
 | D-7 | Editable rows carry `version`; updates check it |
 | D-8 | Never `RAISE` after a write that must be kept |
 | D-9 | Status values are `text` with a `CHECK`, not enum types |
@@ -37,6 +37,7 @@ These are the non-negotiable rules of the project. Each has an ID so reviews and
 | D-11 | Growing lists are paged and have an index starting `(tenant_id, branch_id, <date>)` |
 | D-12 | Schema changes that remove or rename are done over two releases |
 | D-13 | Every new file is added to `run_all.sql` |
+| D-14 | A slow query is judged by its plan in a full clinic (`tools/ops/load-test.mjs fill`), not on demo data |
 
 ## 8.3 API (A)
 
@@ -51,6 +52,8 @@ These are the non-negotiable rules of the project. Each has an ID so reviews and
 | A-7 | Every route outside the public list answers 401 without a valid token, before touching the database |
 | A-8 | A module reaches another module's data only through that module's service |
 | A-9 | Handlers hold no business rules. Rules live in database functions or `libs/shared/domain` |
+| A-10 | Work that is slow or heavy has a limit per clinic, so that one clinic never makes the others wait |
+| A-11 | A setting that makes production unsafe stops the API at the start. A warning in a log is not enough |
 
 ## 8.4 Clinical (C)
 
@@ -62,7 +65,7 @@ These are the non-negotiable rules of the project. Each has an ID so reviews and
 | C-4 | Prescribing a medicine that matches a recorded allergy needs an acknowledged override with a reason |
 | C-5 | Every open of a clinical record is written to the access log |
 | C-6 | Clinical templates are versioned. An answer stays linked to the template version it was written with |
-| C-7 | The dental chart is append-only; the current chart is derived from the latest records |
+| C-7 | The dental chart is append-only; a mark is taken off by another row, and the chart of a day is derived from the rows up to that day. Teeth are stored as FDI numbers, whatever the clinic shows |
 | C-8 | Patient merges are Admin-only, audited and recorded so they can be undone |
 | C-9 | The software records and warns. It does not diagnose or make dosing decisions |
 | C-10 | Reception, cashier and inventory roles never receive clinical notes from the API |
@@ -74,7 +77,7 @@ These are the non-negotiable rules of the project. Each has an ID so reviews and
 
 | ID | Rule |
 |---|---|
-| I-1 | Every stock change goes through `inv._move` and creates a ledger row. Nothing else updates balances |
+| I-1 | Every stock change goes through `core.stock_move` and creates a ledger row. Nothing else updates balances. A posting function first calls `core.stock_lock` |
 | I-2 | Stock cannot go negative. The database enforces it |
 | I-3 | Stock is tracked by batch and expiry at each location |
 | I-4 | Dispensing uses the earliest-expiry batch first. Expired batches cannot be dispensed or sold |
@@ -84,6 +87,7 @@ These are the non-negotiable rules of the project. Each has an ID so reviews and
 | I-8 | A substitution records the reason and the pharmacist |
 | I-9 | Ledger rows are never edited. A mistake is corrected by a reversing movement |
 | I-10 | Balances are checked against the ledger nightly; a difference raises an alert |
+| I-11 | A return by a patient makes a credit note at once. Giving the money back still needs `billing.refund` (F-7) |
 
 ## 8.6 Finance (F)
 
@@ -111,7 +115,8 @@ These are the non-negotiable rules of the project. Each has an ID so reviews and
 | P-7 | Exports are permissioned and audited |
 | P-8 | Marketing messages need recorded opt-in |
 | P-9 | The clinic owns its data. A full export in open formats is always available to the owner |
-| P-10 | Patient data is never kept in browser storage or an offline cache |
+| P-10 | Patient data is never kept in browser storage or an offline cache. The service worker never answers or stores a call to `/api/` |
+| P-11 | Every action code written to a log has a text in the clinic's log and, for the platform, in the console. A unit test compares them with the SQL |
 
 ## 8.8 Interface (U)
 
@@ -129,6 +134,7 @@ These are the non-negotiable rules of the project. Each has an ID so reviews and
 | U-10 | Respect `prefers-reduced-motion` |
 | U-11 | There is one Angular app. The staff, portal and platform areas are separate lazy bundles and never import from each other; shared code lives in `libs/`. Features load lazily. A role does not download code for modules it cannot use |
 | U-12 | Dates and times are shown in the branch's time zone |
+| U-13 | What a person chose exists once. Parts of a page share one object or report the tap; they never change a copy of their own, which can be a moment old. (A tooth that was cleared came back this way) |
 
 ## 8.9 Quality and process (Q)
 
@@ -145,6 +151,7 @@ These are the non-negotiable rules of the project. Each has an ID so reviews and
 | Q-9 | Dependencies are added deliberately; each new one is justified in the change |
 | Q-10 | No real patient data in tests, fixtures, screenshots or bug reports |
 | Q-11 | Releases deploy in the order database, API, web, and each step works with the previous version of the next |
+| Q-12 | Test each page also as somebody who only reads it: an owner who treats nobody, a nurse, a support guest. A comparison with something they do not have is NULL in SQL, not false |
 
 ## 8.10 Scope (S)
 

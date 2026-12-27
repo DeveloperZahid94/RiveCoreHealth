@@ -3,7 +3,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PASSWORD_MIN, type SignInResult } from '@rivecore/contracts';
 import { Alert, Field, InputDirective, LoadState } from '@rivecore/ui';
-import { ApiError, AREA_AUTH, FormState, I18n, TranslatePipe } from '@rivecore/web-core';
+import { ApiError, FormState, I18n, injectPasswordAuth, TranslatePipe } from '@rivecore/web-core';
 import { AuthFrame } from './auth-frame';
 import { SecondStep } from './second-step';
 
@@ -44,7 +44,7 @@ import { SecondStep } from './second-step';
   `,
 })
 export default class SetPasswordPage {
-  protected readonly auth = inject(AREA_AUTH);
+  protected readonly auth = injectPasswordAuth();
   protected readonly min = PASSWORD_MIN;
   private readonly token = inject(ActivatedRoute).snapshot.fragment ?? '';
   /** null: the link no longer works. */

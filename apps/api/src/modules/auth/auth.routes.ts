@@ -1,7 +1,7 @@
 import { type CookieOptions, type Request, type Response, Router } from 'express';
 import {
   API_BASE, type AuthRealm, changePasswordSchema, codeSchema, confirmCodeSchema, confirmPasswordSchema, deviceSchema,
-  forgotPasswordSchema, linkInfoSchema, linkSchema, setPasswordSchema, signInSchema, type TwoStepState,
+  forgotPasswordSchema, linkInfoSchema, linkSchema, proofSchema, setPasswordSchema, signInSchema, supportCodeSchema, type TwoStepState,
 } from '@rivecore/contracts';
 import { idParam, requestMeta } from '../../common/http';
 import { ownIdentity } from '../../common/middleware/authenticate';
@@ -69,7 +69,8 @@ export function authRoutes(realm: AuthRealm, signIn: SignIn, production: boolean
     res.clearCookie(COOKIE, cookieOptions).status(204).end();
   });
   router.post(`${at}/forgot-password`, ...limits, async (req, res) => {
-    await signIn.forgot(forgotPasswordSchema.parse(req.body).email, meta(req));
+    const { email } = forgotPasswordSchema.parse(req.body);
+    void signIn.forgot(email, meta(req)).catch(() => req.log.error('A password link could not be made'));
     res.status(202).end();
   });
   router.post(`${at}/link`, ...limits, async (req, res) => {
@@ -79,6 +80,11 @@ export function authRoutes(realm: AuthRealm, signIn: SignIn, production: boolean
     const { token, password } = setPasswordSchema.parse(req.body);
     answer(res, await signIn.setPassword(token, password, meta(req)));
   });
+  if (realm === 'staff') {
+    router.post(`${at}/support`, ...limits, async (req, res) => {
+      answer(res, await signIn.withSupportCode(supportCodeSchema.parse(req.body).code, meta(req)));
+    });
+  }
   return router;
 }
 
@@ -108,7 +114,8 @@ export function accountRoutes(realm: AuthRealm, signIn: SignIn, production: bool
     res.json({ recoveryCodes: await signIn.confirmTwoStep(ownIdentity(req, realm).subject, confirmCodeSchema.parse(req.body).code, meta(req)) });
   });
   router.post('/account/two-step/stop', limits, async (req, res) => {
-    await signIn.stopTwoStep(ownIdentity(req, realm).subject, confirmPasswordSchema.parse(req.body).password, meta(req));
+    const { password, code } = proofSchema.parse(req.body);
+    await signIn.stopTwoStep(ownIdentity(req, realm).subject, password, code, meta(req));
     res.status(204).end();
   });
   router.get('/account/sessions', async (req, res) => {

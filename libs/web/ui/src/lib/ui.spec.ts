@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ToastService } from '@rivecore/web-core';
 import { FormControl } from '@angular/forms';
-import { Field, InputDirective, type Period, Toasts, validWeek, WeekHours } from '../index';
+import { Field, InputDirective, type Period, Toasts, ToothChart, type ToothMark, validWeek, WeekHours } from '../index';
 
 @Component({
   selector: 'rc-host',
@@ -75,4 +75,32 @@ it('edits a week: a break, the same hours on another day, and what does not fit'
   await type(2, 2, '12:00');
   expect(root.querySelectorAll('[role=alert]')).toHaveLength(2);
   expect(validWeek(new FormControl(value))).toEqual({ week: true });
+});
+
+it('draws the teeth, says what they have, and works with the keyboard', async () => {
+  const f = TestBed.createComponent(ToothChart), mark = (layer: ToothMark['layer'], slot = 'surface', symbol = 'fill'): ToothMark => ({ slot, symbol, surfaces: ['M'], layer, finding: false, label: `Filling M, ${layer}` });
+  f.componentRef.setInput('label', 'Teeth');
+  f.componentRef.setInput('describe', (t: number) => `tooth ${t}`);
+  f.componentRef.setInput('marks', new Map([[16, [mark('there')]], [26, [mark('planned')]], [18, [mark('there', 'presence', 'cross')]]]));
+  await f.whenStable();
+  const root: HTMLElement = f.nativeElement, tooth = (n: number) => root.querySelector<HTMLElement>(`[data-tooth="${n}"]`) as HTMLElement;
+  expect(root.querySelectorAll('button')).toHaveLength(32);
+  expect(tooth(16).getAttribute('aria-label')).toBe('16, tooth 16; Filling M, there');
+  // Mesial is towards the middle: to the right on the patient's right side, to the left on the other.
+  const area = (n: number) => tooth(n).querySelector('.area')?.getAttribute('d');
+  expect([area(16)?.startsWith('M38'), area(26)?.startsWith('M2')]).toEqual([true, true]);
+  expect(tooth(18).querySelector('.gone')).not.toBeNull();
+  // One stop for Tab; the arrows go from tooth to tooth and to the row below.
+  expect([...root.querySelectorAll('[tabindex="0"]')]).toEqual([tooth(18)]);
+  document.body.append(root);
+  tooth(18).focus();
+  for (const key of ['ArrowRight', 'ArrowDown']) document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key }));
+  expect(document.activeElement).toBe(tooth(47));
+  const tapped: number[] = [];
+  f.componentInstance.toggled.subscribe((t) => tapped.push(t));
+  tooth(47).click();
+  f.componentRef.setInput('chosen', [47]);
+  await f.whenStable();
+  expect(tooth(47).getAttribute('aria-pressed')).toBe('true');
+  expect(tapped).toEqual([47]);
 });

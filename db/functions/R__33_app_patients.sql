@@ -51,6 +51,15 @@ AS $$
       FROM patient.patients p WHERE p.tenant_id = core.current_tenant() AND p.id = p_patient
 $$;
 
+-- For the parts of a page that are asked for on their own: written down once, not again for each part.
+CREATE OR REPLACE FUNCTION core.log_access_once(p_patient uuid) RETURNS void
+LANGUAGE sql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+    SELECT core.log_access(p_patient, 'record') WHERE NOT EXISTS (
+        SELECT 1 FROM core.access_log l WHERE l.tenant_id = core.current_tenant() AND l.patient_id = p_patient AND l.user_id = core.current_user_id() AND l.purpose = 'record' AND l.created_at > now() - interval '5 minutes')
+$$;
+
 CREATE OR REPLACE FUNCTION core.document_is_clinical(p_category text) RETURNS boolean
 LANGUAGE sql IMMUTABLE
 SET search_path = pg_catalog, pg_temp
@@ -86,7 +95,8 @@ SET search_path = pg_catalog, pg_temp
 AS $$
     SELECT p.* FROM patient.patients p
      WHERE p.tenant_id = core.current_tenant() AND p.merged_into IS NULL
-       AND ((length(regexp_replace(p_data ->> 'phone', '\D', '', 'g')) >= 5
+       -- As in the search: a restricted record is not found by its phone number.
+       AND ((NOT p.restricted AND length(regexp_replace(p_data ->> 'phone', '\D', '', 'g')) >= 5
              AND right(p.phone_digits, 9) = right(regexp_replace(p_data ->> 'phone', '\D', '', 'g'), 9))
             OR (lower(p.full_name) = lower(btrim(p_data ->> 'fullName')) AND p.birth_date = (p_data ->> 'birthDate')::date))
      ORDER BY lower(p.full_name) = lower(btrim(p_data ->> 'fullName')) DESC, p.full_name LIMIT 5
@@ -97,6 +107,16 @@ SET LOCAL ROLE rivecore_exec;
 -- ---- Files -------------------------------------------------------------------------------
 
 -- Before the bytes are stored: may this person, and is there room in the plan?
+-- Before the API takes the bytes: may this person send a file at all?
+CREATE OR REPLACE FUNCTION app.media_allowed() RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+    PERFORM core.assert_tenant_writable();
+    IF NOT core.has_permission('patient.manage') THEN PERFORM core.assert_permission('settings.manage'); END IF;
+END $$;
+
 CREATE OR REPLACE FUNCTION app.media_register(p_id uuid, p_mime text, p_size int, p_sha256 bytea) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
@@ -163,7 +183,8 @@ BEGIN
               FROM patient.patients p
              WHERE p.tenant_id = v_t
                AND (lower(p.full_name) LIKE ALL (v_words) OR lower(p.mrn) = v_text
-                    OR (v_digits <> '' AND ltrim(regexp_replace(p.mrn, '\D', '', 'g'), '0') = ltrim(v_digits, '0'))
+                    -- the plain comparison first: it is much cheaper on a hundred thousand rows
+                    OR (v_digits <> '' AND strpos(p.mrn, right(ltrim(v_digits, '0'), 1)) > 0 AND ltrim(regexp_replace(p.mrn, '\D', '', 'g'), '0') = ltrim(v_digits, '0'))
                     -- a phone number is personal: a restricted record is not found by it
                     OR (length(v_digits) >= 4 AND NOT p.restricted AND strpos(p.phone_digits, v_digits) > 0))
             UNION ALL
@@ -206,7 +227,7 @@ BEGIN
             RAISE EXCEPTION 'This patient may already be registered' USING ERRCODE = 'RC409', HINT = 'possible_duplicate';
         END IF;
         INSERT INTO patient.patients (tenant_id, branch_id, mrn, full_name, sex, birth_date, birth_estimated, phone, email, address, created_by)
-        VALUES (v_t, v_branch, core.next_number('patient'), btrim(p_data ->> 'fullName'), p_data ->> 'sex', v_birth, coalesce((p_data ->> 'birthEstimated')::boolean, false),
+        VALUES (v_t, v_branch, coalesce(p_data ->> 'mrn', core.next_number('patient')), btrim(p_data ->> 'fullName'), p_data ->> 'sex', v_birth, coalesce((p_data ->> 'birthEstimated')::boolean, false),
                 btrim(p_data ->> 'phone'), lower(p_data ->> 'email'), p_data ->> 'address', core.current_user_id())
         RETURNING id, version INTO v_id, v_version;
     ELSE
@@ -262,6 +283,7 @@ BEGIN
             'contacts', (SELECT coalesce(jsonb_agg(jsonb_build_object('fullName', c.full_name, 'relation', c.relation, 'phone', c.phone, 'guardian', c.guardian) ORDER BY c.position), '[]')
                            FROM patient.contacts c WHERE c.tenant_id = v_t AND c.patient_id = p.id),
             'clinical', v_clinical,
+            'balance', CASE WHEN core.reads_bills() THEN core.patient_balance(p.id)::text END,
             'nextAppointment', (SELECT jsonb_build_object('day', (a.starts_at AT TIME ZONE b.timezone)::date, 'time', to_char(a.starts_at AT TIME ZONE b.timezone, 'HH24:MI'))
                                   FROM sched.appointments a JOIN core.branches b ON b.id = a.branch_id WHERE a.tenant_id = v_t AND a.patient_id = p.id AND a.starts_at > now()
                                    AND a.status IN ('booked', 'confirmed') AND core.has_feature('appointments') ORDER BY a.starts_at LIMIT 1),
@@ -277,9 +299,9 @@ BEGIN
         FROM patient.patients p WHERE p.tenant_id = v_t AND p.id = p_id);
 END $$;
 
--- What happened, newest first. Visits, prescriptions and invoices join with their modules.
+-- What happened, newest first. 
 CREATE OR REPLACE FUNCTION app.patient_timeline_get(p_id uuid) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE v_t uuid := core.current_tenant(); v_clinical boolean;
@@ -288,6 +310,7 @@ BEGIN
     PERFORM core.assert_permission('patient.view');
     PERFORM core.assert_patient_open(p_id);
     v_clinical := core.has_permission('emr.view');
+    IF v_clinical THEN PERFORM core.log_access_once(p_id); END IF; -- it names diagnoses
     RETURN (
         SELECT coalesce(jsonb_agg(jsonb_build_object('kind', x.kind, 'at', x.at, 'title', x.title, 'by', u.full_name) ORDER BY x.at DESC), '[]')
         FROM (SELECT * FROM (
@@ -296,6 +319,12 @@ BEGIN
                            WHERE tenant_id = v_t AND patient_id = p_id AND archived_at IS NULL AND (v_clinical OR NOT core.document_is_clinical(category))
                 UNION ALL SELECT 'consent_given', created_at, kind, created_by FROM patient.consents WHERE tenant_id = v_t AND patient_id = p_id
                 UNION ALL SELECT 'consent_withdrawn', withdrawn_at, kind, withdrawn_by FROM patient.consents WHERE tenant_id = v_t AND patient_id = p_id AND withdrawn_at IS NOT NULL
+                UNION ALL SELECT 'visit', visit_at, (SELECT string_agg(d.name, ', ' ORDER BY d.position) FROM emr.diagnoses d WHERE d.tenant_id = v_t AND d.encounter_id = e.id),
+                                 (SELECT p.user_id FROM clinic.practitioners p WHERE p.tenant_id = v_t AND p.id = e.practitioner_id)
+                            FROM emr.encounters e WHERE v_clinical AND e.tenant_id = v_t AND e.patient_id = p_id AND e.status <> 'discarded'
+                UNION ALL SELECT 'prescription', issued_at, number, (SELECT p.user_id FROM clinic.practitioners p WHERE p.tenant_id = v_t AND p.id = r.practitioner_id)
+                            FROM emr.prescriptions r WHERE v_clinical AND r.tenant_id = v_t AND r.patient_id = p_id AND r.status NOT IN ('draft', 'cancelled')
+                UNION ALL SELECT 'invoice', issued_at, number, issued_by FROM bill.invoices WHERE core.reads_bills() AND tenant_id = v_t AND patient_id = p_id AND status = 'issued'
                 UNION ALL SELECT 'merged', m.created_at, s.mrn, m.created_by FROM patient.merges m JOIN patient.patients s ON s.tenant_id = v_t AND s.id = m.source_id
                            WHERE m.tenant_id = v_t AND m.target_id = p_id AND m.undone_at IS NULL) e
               ORDER BY at DESC LIMIT 100) x
@@ -382,19 +411,22 @@ CREATE OR REPLACE FUNCTION app.document_add(p_patient uuid, p_data jsonb) RETURN
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
-DECLARE v_id uuid;
+DECLARE v_id uuid; v_visit uuid := (p_data ->> 'encounterId')::uuid;
 BEGIN
     PERFORM core.assert_patient_change(p_patient, 'patient.manage');
+    IF jsonb_array_length(coalesce(p_data -> 'teeth', '[]')) > 0 THEN PERFORM core.assert_feature('dental'); END IF;
+    IF v_visit IS NOT NULL AND NOT EXISTS (SELECT 1 FROM emr.encounters WHERE tenant_id = core.current_tenant() AND id = v_visit AND patient_id = p_patient AND status <> 'discarded') THEN PERFORM core.raise_stale(false, 'visit'); END IF;
     PERFORM core.file_use((p_data ->> 'fileId')::uuid, 'document');
-    INSERT INTO patient.documents (tenant_id, patient_id, file_id, category, title, dated, created_by)
-    VALUES (core.current_tenant(), p_patient, (p_data ->> 'fileId')::uuid, p_data ->> 'category', btrim(p_data ->> 'title'), (p_data ->> 'dated')::date, core.current_user_id())
+    INSERT INTO patient.documents (tenant_id, patient_id, file_id, category, title, dated, teeth, encounter_id, created_by)
+    VALUES (core.current_tenant(), p_patient, (p_data ->> 'fileId')::uuid, p_data ->> 'category', btrim(p_data ->> 'title'), (p_data ->> 'dated')::date,
+            ARRAY(SELECT DISTINCT t::smallint FROM jsonb_array_elements_text(coalesce(p_data -> 'teeth', '[]')) t ORDER BY 1), v_visit, core.current_user_id())
     RETURNING id INTO v_id;
     PERFORM core.audit('document.added', 'document', v_id, jsonb_build_object('patient', p_patient, 'category', p_data ->> 'category'));
     RETURN v_id;
 END $$;
 
 CREATE OR REPLACE FUNCTION app.document_list(p_patient uuid) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE v_clinical boolean;
@@ -403,8 +435,9 @@ BEGIN
     PERFORM core.assert_permission('patient.view');
     PERFORM core.assert_patient_open(p_patient);
     v_clinical := core.has_permission('emr.view');
+    IF v_clinical THEN PERFORM core.log_access_once(p_patient); END IF;
     RETURN (
-        SELECT coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'category', d.category, 'title', d.title, 'dated', d.dated, 'mime', f.mime, 'sizeBytes', f.size_bytes,
+        SELECT coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'category', d.category, 'title', d.title, 'dated', d.dated, 'teeth', to_jsonb(d.teeth), 'mime', f.mime, 'sizeBytes', f.size_bytes, 'released', d.released_at IS NOT NULL,
                     'addedAt', d.created_at, 'addedBy', u.full_name) ORDER BY d.dated DESC, d.id DESC), '[]')
           FROM patient.documents d JOIN core.media_files f ON f.tenant_id = d.tenant_id AND f.id = d.file_id JOIN core.users u ON u.tenant_id = d.tenant_id AND u.id = d.created_by
          WHERE d.tenant_id = core.current_tenant() AND d.patient_id = p_patient AND d.archived_at IS NULL AND (v_clinical OR NOT core.document_is_clinical(d.category)));
@@ -502,7 +535,7 @@ CREATE OR REPLACE FUNCTION app.patient_merge(p_source uuid, p_target uuid) RETUR
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
-DECLARE v_t uuid := core.current_tenant(); v_id uuid; v_health uuid[]; v_documents uuid[]; v_consents uuid[]; v_appointments uuid[]; v_tickets uuid[]; v_recalls uuid[];
+DECLARE v_t uuid := core.current_tenant(); v_id uuid; v_health uuid[]; v_documents uuid[]; v_consents uuid[]; v_appointments uuid[]; v_tickets uuid[]; v_recalls uuid[]; v_visits uuid[]; v_vitals uuid[]; v_prescriptions uuid[]; v_invoices uuid[]; v_payments uuid[]; v_dispensations uuid[]; v_dental uuid[]; v_plans uuid[]; v_links uuid[];
 BEGIN
     IF p_source = p_target THEN RAISE EXCEPTION 'Choose another patient' USING ERRCODE = 'RC400', HINT = 'invalid_input'; END IF;
     -- Always in the same order, so two merges cannot wait for each other.
@@ -521,13 +554,31 @@ BEGIN
     WITH m AS (UPDATE sched.appointments SET patient_id = p_target WHERE tenant_id = v_t AND patient_id = p_source RETURNING id) SELECT array_agg(id) INTO v_appointments FROM m;
     WITH m AS (UPDATE sched.queue_tickets SET patient_id = p_target WHERE tenant_id = v_t AND patient_id = p_source RETURNING id) SELECT array_agg(id) INTO v_tickets FROM m;
     WITH m AS (UPDATE sched.recalls SET patient_id = p_target WHERE tenant_id = v_t AND patient_id = p_source RETURNING id) SELECT array_agg(id) INTO v_recalls FROM m;
+    WITH m AS (UPDATE emr.encounters SET patient_id = p_target WHERE tenant_id = v_t AND patient_id = p_source RETURNING id) SELECT array_agg(id) INTO v_visits FROM m;
+    WITH m AS (UPDATE emr.vitals SET patient_id = p_target WHERE tenant_id = v_t AND patient_id = p_source RETURNING id) SELECT array_agg(id) INTO v_vitals FROM m;
+    WITH m AS (UPDATE emr.prescriptions SET patient_id = p_target WHERE tenant_id = v_t AND patient_id = p_source RETURNING id) SELECT array_agg(id) INTO v_prescriptions FROM m;
+    WITH m AS (UPDATE bill.invoices SET patient_id = p_target WHERE tenant_id = v_t AND patient_id = p_source RETURNING id) SELECT array_agg(id) INTO v_invoices FROM m;
+    WITH m AS (UPDATE bill.payments SET patient_id = p_target WHERE tenant_id = v_t AND patient_id = p_source RETURNING id) SELECT array_agg(id) INTO v_payments FROM m;
+    WITH m AS (UPDATE inv.dispensations SET patient_id = p_target WHERE tenant_id = v_t AND patient_id = p_source RETURNING id) SELECT array_agg(id) INTO v_dispensations FROM m;
+    WITH m AS (UPDATE emr.dental_records SET patient_id = p_target WHERE tenant_id = v_t AND patient_id = p_source RETURNING id) SELECT array_agg(id) INTO v_dental FROM m;
+    WITH m AS (UPDATE emr.treatment_plans SET patient_id = p_target WHERE tenant_id = v_t AND patient_id = p_source RETURNING id) SELECT array_agg(id) INTO v_plans FROM m;
+    -- Portal accounts follow; one that sees both records keeps one of them.
+    -- Who registered online made a record of their own, and was let in to that one only. Joined with another record
+    -- it stays closed until staff confirm whose it is. The same when the other record is joined into theirs.
+    UPDATE patient.portal_links l SET verified_at = NULL FROM patient.patients p
+     WHERE l.tenant_id = v_t AND l.patient_id IN (p_source, p_target) AND l.ended_at IS NULL AND l.verified_by IS NULL AND p.tenant_id = v_t AND p.id = l.patient_id AND p.created_by IS NULL;
+    UPDATE patient.portal_links l SET ended_at = now() WHERE l.tenant_id = v_t AND l.patient_id = p_source AND l.ended_at IS NULL
+       AND EXISTS (SELECT 1 FROM patient.portal_links x WHERE x.tenant_id = v_t AND x.account_id = l.account_id AND x.patient_id = p_target AND x.ended_at IS NULL);
+    WITH m AS (UPDATE patient.portal_links SET patient_id = p_target, needs_review = false WHERE tenant_id = v_t AND patient_id = p_source AND ended_at IS NULL RETURNING id) SELECT array_agg(id) INTO v_links FROM m;
     -- "No known allergies" does not survive an allergy that came along.
     UPDATE patient.patients SET no_known_allergies = false WHERE tenant_id = v_t AND id = p_target AND no_known_allergies
        AND EXISTS (SELECT 1 FROM patient.health_items WHERE tenant_id = v_t AND patient_id = p_target AND kind = 'allergy' AND ended_at IS NULL);
     UPDATE patient.patients SET merged_into = p_target WHERE tenant_id = v_t AND id = p_source;
     INSERT INTO patient.merges (tenant_id, source_id, target_id, moved, created_by)
     VALUES (v_t, p_source, p_target, jsonb_build_object('health', coalesce(v_health, '{}'), 'documents', coalesce(v_documents, '{}'), 'consents', coalesce(v_consents, '{}'),
-            'appointments', coalesce(v_appointments, '{}'), 'tickets', coalesce(v_tickets, '{}'), 'recalls', coalesce(v_recalls, '{}')), core.current_user_id());
+            'appointments', coalesce(v_appointments, '{}'), 'tickets', coalesce(v_tickets, '{}'), 'recalls', coalesce(v_recalls, '{}'),
+            'visits', coalesce(v_visits, '{}'), 'vitals', coalesce(v_vitals, '{}'), 'prescriptions', coalesce(v_prescriptions, '{}'), 'invoices', coalesce(v_invoices, '{}'), 'payments', coalesce(v_payments, '{}'), 'dispensations', coalesce(v_dispensations, '{}'),
+            'dental', coalesce(v_dental, '{}'), 'plans', coalesce(v_plans, '{}'), 'links', coalesce(v_links, '{}')), core.current_user_id());
     PERFORM core.audit('patient.merged', 'patient', p_source, jsonb_build_object('into', p_target));
 END $$;
 
@@ -550,6 +601,20 @@ BEGIN
     UPDATE sched.appointments SET patient_id = p_source WHERE tenant_id = v_t AND patient_id = m.target_id AND id IN (SELECT jsonb_array_elements_text(m.moved -> 'appointments')::uuid);
     UPDATE sched.queue_tickets SET patient_id = p_source WHERE tenant_id = v_t AND patient_id = m.target_id AND id IN (SELECT jsonb_array_elements_text(m.moved -> 'tickets')::uuid);
     UPDATE sched.recalls SET patient_id = p_source WHERE tenant_id = v_t AND patient_id = m.target_id AND id IN (SELECT jsonb_array_elements_text(m.moved -> 'recalls')::uuid);
+    UPDATE emr.encounters SET patient_id = p_source WHERE tenant_id = v_t AND patient_id = m.target_id AND id IN (SELECT jsonb_array_elements_text(m.moved -> 'visits')::uuid);
+    UPDATE emr.vitals SET patient_id = p_source WHERE tenant_id = v_t AND patient_id = m.target_id AND id IN (SELECT jsonb_array_elements_text(m.moved -> 'vitals')::uuid);
+    UPDATE emr.prescriptions SET patient_id = p_source WHERE tenant_id = v_t AND patient_id = m.target_id AND id IN (SELECT jsonb_array_elements_text(m.moved -> 'prescriptions')::uuid);
+    UPDATE bill.invoices SET patient_id = p_source WHERE tenant_id = v_t AND patient_id = m.target_id AND id IN (SELECT jsonb_array_elements_text(m.moved -> 'invoices')::uuid);
+    UPDATE inv.dispensations SET patient_id = p_source WHERE tenant_id = v_t AND patient_id = m.target_id AND id IN (SELECT jsonb_array_elements_text(m.moved -> 'dispensations')::uuid);
+    UPDATE emr.dental_records SET patient_id = p_source WHERE tenant_id = v_t AND patient_id = m.target_id AND id IN (SELECT jsonb_array_elements_text(m.moved -> 'dental')::uuid);
+    UPDATE emr.treatment_plans SET patient_id = p_source WHERE tenant_id = v_t AND patient_id = m.target_id AND id IN (SELECT jsonb_array_elements_text(m.moved -> 'plans')::uuid);
+    UPDATE patient.portal_links l SET patient_id = p_source,
+           -- back to the record they made themselves: theirs again
+           verified_at = CASE WHEN l.relation = 'self' AND p.created_by IS NULL THEN coalesce(l.verified_at, now()) ELSE l.verified_at END
+      FROM patient.patients p WHERE p.tenant_id = v_t AND p.id = p_source AND l.tenant_id = v_t AND l.patient_id = m.target_id AND l.id IN (SELECT jsonb_array_elements_text(m.moved -> 'links')::uuid);
+    -- Payments follow their invoices, also those taken since. One for invoices of both stays.
+    UPDATE bill.payments p SET patient_id = p_source WHERE p.tenant_id = v_t AND p.patient_id = m.target_id AND p_source = ALL (
+        SELECT i.patient_id FROM bill.payment_allocations a JOIN bill.invoices i ON i.tenant_id = v_t AND i.id = a.invoice_id WHERE a.tenant_id = v_t AND a.payment_id = p.id);
     UPDATE patient.patients SET merged_into = NULL WHERE tenant_id = v_t AND id = p_source;
     UPDATE patient.merges SET undone_at = now(), undone_by = core.current_user_id() WHERE tenant_id = v_t AND id = m.id;
     PERFORM core.audit('patient.unmerged', 'patient', p_source, jsonb_build_object('from', m.target_id));

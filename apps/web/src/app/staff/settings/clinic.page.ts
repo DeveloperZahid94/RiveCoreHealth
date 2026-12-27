@@ -20,7 +20,7 @@ const THEME_LABEL: Record<Theme, string> = { teal: 'staff.theme.teal', indigo: '
 })
 export default class ClinicSettingsPage {
   private readonly api = inject(ClinicApi);
-  private readonly store = inject(ClinicStore);
+  protected readonly store = inject(ClinicStore);
   private readonly notices = injectNotices();
   private readonly fb = inject(NonNullableFormBuilder);
   protected readonly themes = THEMES;
@@ -57,7 +57,7 @@ export default class ClinicSettingsPage {
       const s = this.settings.value();
       const text = Object.fromEntries(Object.entries(s.profile).map(([k, v]) => [k, v ?? '']));
       refill(this.profile, { name: s.name, theme: s.theme, ...text });
-      refill(this.security, s.security);
+      refill(this.security, { idleMinutes: s.security.idleMinutes, twoStepRoles: s.security.twoStepRoles });
     });
   }
 
@@ -67,7 +67,7 @@ export default class ClinicSettingsPage {
     await this.saved(await this.profileState.submit(() => this.api.saveSettings('profile', s.version, data)));
   }
   protected async saveSecurity(s: Settings): Promise<void> {
-    await this.saved(await this.securityState.submit(() => this.api.saveSettings('security', s.version, this.security.getRawValue())));
+    await this.saved(await this.securityState.submit(() => this.api.saveSettings('security', s.version, { ...s.security, ...this.security.getRawValue() })));
   }
   private async saved(result: unknown): Promise<void> {
     if (!result) return;

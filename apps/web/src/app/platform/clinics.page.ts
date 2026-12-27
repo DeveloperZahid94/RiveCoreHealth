@@ -14,7 +14,8 @@ import { PlatformApi } from './platform-api';
   template: `
     <div class="rc-page-head">
       <h1 class="rc-page-title">{{ 'platform.clinics.title' | t }}</h1>
-      @if (api.isSuperAdmin()) {<a class="rc-btn rc-btn-primary" routerLink="new"><rc-icon name="plus" />{{ 'platform.clinics.onboard' | t }}</a>}
+      <div class="rc-row"><a class="rc-btn" routerLink="usage">{{ 'platform.usage.title' | t }}</a>
+        @if (api.isSuperAdmin()) {<a class="rc-btn rc-btn-primary" routerLink="new"><rc-icon name="plus" />{{ 'platform.clinics.onboard' | t }}</a>}</div>
     </div>
     <div class="rc-fields filters" role="search">
       <rc-field [label]="'platform.clinics.search' | t"><input rcInput type="search" [value]="q() ?? ''" (input)="search($any($event.target).value)" /></rc-field>
@@ -34,7 +35,7 @@ import { PlatformApi } from './platform-api';
               <th scope="col">{{ 'platform.clinics.status' | t }}</th><th scope="col">{{ 'platform.clinics.since' | t }}</th></tr></thead>
             <tbody>
               @for (c of rows(); track c.id) {
-                <tr><th scope="row"><a [routerLink]="[c.id]">{{ c.name }}</a></th><td>{{ c.categories.join(', ') }}</td><td>{{ c.plan }}</td>
+                <tr><th scope="row"><a [routerLink]="[c.id]">{{ c.name }}</a> @if (c.isDemo) {<span class="rc-badge">{{ 'platform.demo' | t }}</span>}</th><td>{{ c.categories.join(', ') }}</td><td>{{ c.plan }}</td>
                   <td><rc-status-badge [status]="c.status" /></td><td>{{ c.createdAt | date: 'd MMM y' }}</td></tr>
               }
             </tbody>

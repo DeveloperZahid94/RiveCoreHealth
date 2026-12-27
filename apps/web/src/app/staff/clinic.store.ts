@@ -17,6 +17,31 @@ export class ClinicStore {
   readonly managesClinic = computed(() => this.can('settings.manage') && this.can('branch.all'));
   /** Works with appointments and the queue. */
   readonly schedules = computed(() => this.has('appointments') && this.can('appointment.manage'));
+  /** Answers what comes in from the patient portal. */
+  readonly online = computed(() => this.schedules() && this.has('portal') && this.can('patient.manage'));
+  /** Opens visits, vitals and prescriptions. */
+  readonly reads = computed(() => this.has('emr') && this.can('emr.view'));
+  /** Writes visits. */
+  readonly treats = computed(() => this.has('emr') && this.can('emr.write'));
+  /** Opens the tooth chart. */
+  readonly charts = computed(() => this.reads() && this.has('dental'));
+  readonly items = computed(() => (this.has('emr') || this.has('inventory')) && this.can('inventory.view'));
+  /** Sees what is in stock. */
+  readonly stocks = computed(() => this.has('inventory') && this.can('inventory.view'));
+  readonly movesStock = computed(() => this.stocks() && this.can('inventory.manage') && !this.readOnly());
+  readonly dispenses = computed(() => this.has('pharmacy') && this.can('pharmacy.dispense'));
+  /** Opens invoices. */
+  readonly bills = computed(() => this.has('billing') && (this.can('billing.create') || this.can('billing.collect') || this.can('report.finance')));
+  readonly finance = computed(() => this.has('billing') && this.can('report.finance'));
+  readonly countsRx = computed(() => this.has('emr') && (this.can('report.operations') || this.can('report.own')));
+  readonly countsVisits = computed(() => this.has('appointments') && (this.can('report.operations') || this.can('report.own')));
+  readonly countsPatients = computed(() => this.can('report.operations'));
+  /** Branches side by side and trends: a module of its own. */
+  readonly compares = computed(() => this.has('reports') && this.can('report.operations'));
+  readonly reports = computed(() => this.finance() || this.countsRx() || this.stocks() || this.countsVisits() || this.countsPatients());
+  /** Set for a guest from RiveCoreHealth, who can only look. */
+  readonly guestUntil = computed(() => this.clinic()?.supportUntil ?? null);
+  readonly readOnly = computed(() => this.clinic()?.status === 'read_only' || !!this.guestUntil());
   readonly isOwner = computed(() => !!this.clinic()?.user.roles.includes('owner'));
   private readonly http = inject(HttpClient);
   private readonly root = inject(DOCUMENT).documentElement;

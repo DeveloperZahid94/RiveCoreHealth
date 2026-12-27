@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { toDataURL } from 'qrcode';
 import type { AuthRealm, Session, SignInResult, TwoStepSetup } from '@rivecore/contracts';
 import { AppError } from '../../common/errors';
@@ -67,7 +68,7 @@ export class SignIn {
     const account = await this.d.db.system(meta, (call) => call<Account | null>('sys.auth_password_get', this.realm, email));
     const ok = await verifyPassword(account?.hash, password);
     if (!account || !ok) {
-      if (account) await this.d.db.system(meta, (call) => call('sys.auth_failed', account.accountId));
+      await this.d.db.system(meta, (call) => call('sys.auth_failed', account?.accountId ?? randomUUID())); // an unknown address takes the same steps
       throw badCredentials();
     }
     return this.d.db.system(meta, (call) => this.begin(call, account.accountId, meta));
@@ -128,11 +129,11 @@ export class SignIn {
     return this.d.mailer.send(invitationMail(to.email, to.fullName, to.organisation, this.link(token)));
   }
 
-  /** The same answer, in the same time, whether or not the address is known: the email goes out afterwards. */
+  /** Not waited for: the answer is the same, and as fast, whether or not the address is known. */
   async forgot(email: string, meta: Meta): Promise<void> {
     const token = newToken();
     const to = await this.d.db.system(meta, (call) => call<{ email: string; fullName: string } | null>('sys.auth_reset_request', this.realm, email, hashToken(token)));
-    if (to) void this.d.mailer.send(passwordResetMail(to.email, to.fullName, this.link(token)));
+    if (to) await this.d.mailer.send(passwordResetMail(to.email, to.fullName, this.link(token)));
   }
 
   linkInfo = (token: string, meta: Meta) => this.d.db.system(meta, (call) => call<{ email: string }>('sys.auth_link_get', this.realm, hashToken(token)));
@@ -151,8 +152,32 @@ export class SignIn {
   private async assertPassword(subject: string, password: string, field: string, meta: Meta): Promise<Account & { email: string }> {
     const account = await this.d.db.system(meta, (call) => call<Account & { email: string }>('sys.auth_password_of', this.realm, subject));
     if (await verifyPassword(account.hash, password)) return account;
+    await this.d.db.system(meta, (call) => call('sys.auth_failed', account.accountId)); // counted and written down, as at the door
     const message = 'That is not your current password';
     throw new AppError(400, 'wrong_password', message, [{ path: field, message }]);
+  }
+
+  /** Asks again before something that cannot be undone: the password, and the code where two-step sign-in is on. */
+  async confirm(subject: string, password: string, code: string | undefined, meta: Meta): Promise<void> {
+    await this.assertPassword(subject, password, 'password', meta);
+    const a = await this.twoStep(subject, meta);
+    if (!a.confirmed || !a.secret) return;
+    if (!code) {
+      const message = 'Enter the code from your phone';
+      throw new AppError(400, 'code_required', message, [{ path: 'code', message }]);
+    }
+    // Used up like at the door, so a code somebody saw over a shoulder is worth nothing.
+    const step = verifyTotp(this.d.box.decrypt(a.secret, a.accountId), code);
+    if (await this.d.db.system(meta, (call) => call<boolean>('sys.auth_code_use', this.realm, subject, step, step === null ? hashRecoveryCode(code) : null))) return;
+    await this.d.db.system(meta, (call) => call('sys.auth_failed', a.accountId));
+    throw badCode();
+  }
+
+  /** A support guest comes in with the one-minute code of the console, never with a password (docs 6.6). */
+  async withSupportCode(code: string, meta: Meta): Promise<SignInOutcome> {
+    const token = newToken();
+    const session = await this.d.db.system(meta, (call) => call<DbSession>('sys.support_enter', hashToken(code), hashToken(token), meta.device ?? null));
+    return this.done(session, token);
   }
 
   async changePassword(subject: string, sessionId: string, current: string, next: string, meta: Meta): Promise<void> {
@@ -187,9 +212,9 @@ export class SignIn {
     return codes;
   }
 
-  async stopTwoStep(subject: string, password: string, meta: Meta): Promise<void> {
+  async stopTwoStep(subject: string, password: string, code: string | undefined, meta: Meta): Promise<void> {
     if (this.realm === 'platform') throw new AppError(403, 'permission_denied', 'Two-step sign-in is required for the platform team');
-    await this.assertPassword(subject, password, 'password', meta);
+    await this.confirm(subject, password, code, meta);
     await this.d.db.system(meta, (call) => call('sys.auth_totp_off', subject));
   }
 

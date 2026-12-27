@@ -7,9 +7,13 @@
   <div class="rc-page-head">
     <h1 class="rc-page-title">{{ c.name }}</h1>
     <rc-status-badge [status]="c.status" />
+    @if (c.isDemo) {<span class="rc-badge">{{ 'platform.demo' | t }}</span>}
   </div>
   <div class="rc-stack">
     @if (c.statusReason && c.status !== 'active') {<rc-alert kind="info">{{ 'platform.clinic.reasonGiven' | t: { reason: c.statusReason } }}</rc-alert>}
+
+    @if (c.isDemo && c.demoEndsAt) {<rc-alert kind="info">{{ 'platform.clinic.demoEnds' | t: { date: (c.demoEndsAt | date: 'd MMM y') ?? '' } }}</rc-alert>}
+    @if (c.nextStep; as n) {<rc-alert kind="info">{{ 'platform.clinic.next' | t: { status: (statusLabel[n.status] | t), date: (n.at | date: 'd MMM y') ?? '' } }}</rc-alert>}
 
     <section class="rc-card">
       <dl class="rc-facts">
@@ -18,6 +22,9 @@
         <div><dt>{{ 'platform.field.currency' | t }}</dt><dd>{{ c.currency }}</dd></div>
         <div><dt>{{ 'platform.clinic.branches' | t }}</dt><dd>{{ 'platform.clinic.used' | t: { n: c.usage.branches, max: c.overrides.maxBranches ?? planNow()?.maxBranches ?? 0 } }}</dd></div>
         <div><dt>{{ 'platform.clinic.staff' | t }}</dt><dd>{{ 'platform.clinic.used' | t: { n: c.usage.staff, max: c.overrides.maxStaff ?? planNow()?.maxStaff ?? 0 } }}</dd></div>
+        <div><dt>{{ 'platform.field.maxStorage' | t }}</dt><dd>{{ 'platform.clinic.used' | t: { n: c.usage.storageMb, max: c.usage.maxStorageMb } }}</dd></div>
+        <div><dt>{{ 'platform.usage.patients' | t }}</dt><dd>{{ c.usage.patients }}</dd></div>
+        <div><dt>{{ 'platform.usage.last' | t }}</dt><dd>{{ c.usage.lastUsedAt | date: 'd MMM y' }}</dd></div>
       </dl>
     </section>
 
@@ -63,6 +70,7 @@
             <select rcInput formControlName="planCode">@for (p of o.plans; track p.code) {<option [value]="p.code">{{ p.name }}</option>}</select>
           </rc-field>
           <rc-field [label]="'platform.field.trialEnds' | t"><input rcInput type="date" formControlName="trialEndsAt" /></rc-field>
+          <rc-field [label]="'platform.pay.paidUntil' | t" [hint]="'platform.clinic.paidUntilHint' | t"><input rcInput type="date" formControlName="paidUntil" /></rc-field>
         </div>
         <h3>{{ 'platform.clinic.limits' | t }}</h3>
         <p class="rc-muted">{{ 'platform.clinic.limitsText' | t }}</p>
@@ -87,6 +95,10 @@
       </form>
     </section>
 
+    @if (api.managesPlans() && !c.isDemo && c.status !== 'closed') {<rc-clinic-payments [clinic]="c" (recorded)="refresh()" />}
+    @if (c.status !== 'closed') {<section class="rc-card rc-stack" aria-labelledby="c-support"><h2 id="c-support">{{ 'platform.support.title' | t }}</h2>
+      <p>{{ (c.supportBy === 'owner' ? 'platform.support.ownerDecides' : 'platform.support.weDecide') | t }}</p><rc-support-list [clinic]="c.id" /></section>}
+
     @if (api.isSuperAdmin()) {
       <section class="rc-card rc-stack" aria-labelledby="c-status">
         <h2 id="c-status">{{ 'platform.clinic.access' | t }}</h2>
@@ -98,6 +110,8 @@
         </div>
       </section>
     }
+
+    @if (api.isSuperAdmin() && (c.isDemo || c.status === 'closed')) {<rc-clinic-end [clinic]="c" />}
 
     <section class="rc-stack" aria-labelledby="c-history">
       <h2 id="c-history">{{ 'platform.clinic.history' | t }}</h2>

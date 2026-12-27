@@ -14,7 +14,7 @@ import { BranchStore } from './branch.store';
       </select>
     }
   `,
-  styles: `select { inline-size: auto; max-inline-size: 16rem; }`,
+  styles: `:host:empty { display: none; } select { inline-size: auto; max-inline-size: 16rem; }`,
 })
 export class BranchPicker {
   protected readonly store = inject(BranchStore);

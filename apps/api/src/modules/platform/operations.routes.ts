@@ -1,0 +1,137 @@
+import { type Request, Router } from 'express';
+import {
+  announcementInputSchema, announcementSchema, announcementUpdateSchema, backupSchema, categoryCreateSchema, categorySchema, categoryUpdateSchema, clinicDeleteSchema, medicineCreateSchema, medicinePageSchema,
+  medicineQuerySchema, medicineUpdateSchema, operationsSchema, proofSchema, subscriptionPaymentInputSchema, subscriptionPaymentSchema, supportAskSchema, supportGrantSchema, usageSchema,
+} from '@rivecore/contracts';
+import { z } from 'zod';
+import { AppError } from '../../common/errors';
+import { idempotencyKey, idParam, requestMeta } from '../../common/http';
+import { ownIdentity, platformContext } from '../../common/middleware/authenticate';
+import { limiter } from '../../common/rate-limit';
+import type { Downloads, ReadyFile } from '../../common/security/downloads';
+import { hashToken, newToken } from '../../common/security/secrets';
+import type { SessionGuard } from '../../common/security/session-guard';
+import type { Call, Database } from '../../infrastructure/database/db';
+import type { SignIn } from '../auth/sign-in';
+
+/** Super Admin console, second part: money, support, announcements, catalogue, operations, deletion. */
+export function operationsRoutes(db: Database, guard: SessionGuard, platform: SignIn, downloads: Downloads, production: boolean) {
+  const router = Router();
+  const run = <T>(req: Request, work: (call: Call<'plat'>) => Promise<T>) => db.platform(platformContext(req), work);
+  const guesses = limiter({ windowMinutes: 15, limit: production ? 10 : 200, message: 'Too many attempts. Please wait a few minutes.', key: (req) => ownIdentity(req, 'platform').subject });
+  const prove = (req: Request, { password, code }: { password: string; code?: string }) => platform.confirm(ownIdentity(req, 'platform').subject, password, code, requestMeta(req));
+  const codeParam = (req: Request, shape: RegExp) => {
+    const code = String(req.params['code']);
+    if (!shape.test(code)) throw AppError.notFound();
+    return code;
+  };
+
+  router.get('/clinics/:id/payments', async (req, res) => {
+    const id = idParam(req);
+    res.json(subscriptionPaymentSchema.array().parse(await run(req, (call) => call('plat.payment_list', id))));
+  });
+  router.post('/clinics/:id/payments', async (req, res) => {
+    const id = idParam(req), key = idempotencyKey(req), input = subscriptionPaymentInputSchema.parse(req.body);
+    await run(req, (call) => call('plat.payment_record', key, id, input));
+    res.status(201).end();
+  });
+  router.get('/usage', async (req, res) => void res.json(usageSchema.array().parse(await run(req, (call) => call('plat.usage_list')))));
+
+  // ---- Support access
+  router.get('/support', async (req, res) => {
+    const { clinic } = z.object({ clinic: z.uuid().optional() }).parse(req.query);
+    res.json(supportGrantSchema.array().parse(await run(req, (call) => call('plat.support_list', clinic ?? null))));
+  });
+  router.post('/clinics/:id/support', async (req, res) => {
+    const id = idParam(req), { reason, scope, minutes } = supportAskSchema.parse(req.body);
+    res.status(201).json({ id: await run(req, (call) => call('plat.support_ask', id, reason, scope, minutes)) });
+  });
+  router.post('/support/:id/answer', async (req, res) => {
+    const id = idParam(req), { give } = z.object({ give: z.boolean() }).parse(req.body);
+    await run(req, (call) => call('plat.support_answer', id, give));
+    res.status(204).end();
+  });
+  router.post('/support/:id/open', async (req, res) => {
+    const id = idParam(req), code = newToken();
+    await run(req, (call) => call('plat.support_open', id, hashToken(code)));
+    res.json({ code });
+  });
+  router.post('/support/:id/end', async (req, res) => {
+    const id = idParam(req);
+    await run(req, (call) => call('plat.support_end', id));
+    guard.recheck();
+    res.status(204).end();
+  });
+
+  // ---- Announcements
+  router.get('/announcements', async (req, res) => void res.json(announcementSchema.array().parse(await run(req, (call) => call('plat.announcement_list')))));
+  router.post('/announcements', async (req, res) => {
+    const input = announcementInputSchema.parse(req.body);
+    await run(req, (call) => call('plat.announcement_save', null, null, input));
+    res.status(201).end();
+  });
+  router.put('/announcements/:id', async (req, res) => {
+    const id = idParam(req), { version, ...input } = announcementUpdateSchema.parse(req.body);
+    await run(req, (call) => call('plat.announcement_save', id, version, input));
+    res.status(204).end();
+  });
+
+  // ---- Catalogue
+  router.get('/categories', async (req, res) => void res.json(categorySchema.array().parse(await run(req, (call) => call('plat.category_list')))));
+  router.post('/categories', async (req, res) => {
+    const { code, ...input } = categoryCreateSchema.parse(req.body);
+    await run(req, (call) => call('plat.category_save', code, null, input));
+    res.status(201).end();
+  });
+  router.put('/categories/:code', async (req, res) => {
+    const code = codeParam(req, /^[a-z_]{2,40}$/), { version, ...input } = categoryUpdateSchema.parse(req.body);
+    await run(req, (call) => call('plat.category_save', code, version, input));
+    res.status(204).end();
+  });
+  router.get('/medicines', async (req, res) => {
+    const { q, cursor } = medicineQuerySchema.parse(req.query);
+    res.json(medicinePageSchema.parse(await run(req, (call) => call('plat.medicine_list', q ?? null, cursor ?? null, 50))));
+  });
+  router.post('/medicines', async (req, res) => {
+    const { code, ...input } = medicineCreateSchema.parse(req.body);
+    await run(req, (call) => call('plat.medicine_save', code, null, input));
+    res.status(201).end();
+  });
+  router.put('/medicines/:code', async (req, res) => {
+    const code = codeParam(req, /^[a-z0-9-]{2,120}$/), { version, ...input } = medicineUpdateSchema.parse(req.body);
+    await run(req, (call) => call('plat.medicine_save', code, version, input));
+    res.status(204).end();
+  });
+
+  router.get('/operations', async (req, res) => void res.json(operationsSchema.parse(await run(req, (call) => call('plat.operations_get')))));
+
+  // ---- Deleting a clinic
+  router.get('/clinics/:id/backup', async (req, res) => {
+    const id = idParam(req);
+    res.json(backupSchema.parse(await run(req, (call) => call('plat.backup_get', id))));
+  });
+  router.post('/clinics/:id/backup', async (req, res) => {
+    const id = idParam(req);
+    await run(req, (call) => call('plat.backup_start', id));
+    res.status(201).end();
+  });
+  router.post('/clinics/:id/backup/download', guesses, async (req, res) => {
+    const id = idParam(req);
+    await prove(req, proofSchema.parse(req.body));
+    downloads.allow(res, await run(req, (call) => call<ReadyFile>('plat.backup_open', id)));
+  });
+  router.post('/clinics/:id/delete', guesses, async (req, res) => {
+    const id = idParam(req), { slug, sha256, reason, ...proof } = clinicDeleteSchema.parse(req.body);
+    await prove(req, proof);
+    await db.platform(platformContext(req), (call) => call('plat.tenant_delete', id, slug, Buffer.from(sha256, 'hex'), reason), 600);
+    guard.recheck();
+    res.status(204).end();
+  });
+  router.post('/clinics/:id/delete-demo', async (req, res) => {
+    const id = idParam(req);
+    await run(req, (call) => call('plat.demo_delete', id));
+    guard.recheck();
+    res.status(204).end();
+  });
+  return router;
+}

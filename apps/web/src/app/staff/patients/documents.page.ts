@@ -6,6 +6,7 @@ import { Alert, Dialog, Field, Icon, InputDirective, LoadState } from '@rivecore
 import { FormState, TranslatePipe } from '@rivecore/web-core';
 import { injectSaved, orNull } from '../forms';
 import { FILE_TYPES, MAX_FILE_MB, PatientApi } from '../patient-api';
+import { PortalDeskApi } from '../portal-api';
 import { CONSENT_LABEL, DOCUMENT_LABEL, today } from './patient-text';
 import { PatientStore } from './patient.store';
 
@@ -22,6 +23,7 @@ const CLINICAL: readonly DocumentCategory[] = ['clinical', 'lab_result', 'imagin
 export default class DocumentsPage {
   protected readonly store = inject(PatientStore);
   private readonly api = inject(PatientApi);
+  private readonly portal = inject(PortalDeskApi);
   private readonly notices = injectSaved();
   private readonly fb = inject(NonNullableFormBuilder);
   protected readonly categories = DOCUMENT_CATEGORIES;
@@ -103,6 +105,18 @@ export default class DocumentsPage {
     } catch (e) {
       this.problem.set((e as Error).message);
     }
+  }
+
+  /** Shows it in the patient's portal, or takes it out again. */
+  protected async release(d: PatientDocument, box: HTMLInputElement): Promise<void> {
+    try {
+      await this.portal.release(d.id, box.checked);
+      this.notices.saved();
+    } catch (e) {
+      box.checked = d.released;
+      this.notices.failed(e);
+    }
+    this.documents.reload();
   }
 
   // ---- Consents

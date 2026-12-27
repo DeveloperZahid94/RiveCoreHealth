@@ -1,8 +1,11 @@
 import pg from 'pg';
+import { Slots } from '../../common/slots';
 
 interface RequestMeta {
   requestId: string;
   ip?: string;
+  /** Called when the work is saved. */
+  answered?: () => void;
 }
 /** All ids below come from a VERIFIED token, never from request input (rule T-1). */
 export interface TenantContext extends RequestMeta {
@@ -12,6 +15,7 @@ export interface TenantContext extends RequestMeta {
 export interface PortalContext extends RequestMeta {
   tenantId: string;
   patientAccountId: string;
+  codeAt: string;
 }
 export interface PlatformContext extends RequestMeta {
   adminId: string;
@@ -28,6 +32,7 @@ export type Call<S extends Schema> = <T = unknown>(fn: `${S}.${string}`, ...args
  */
 export class Database {
   private readonly pool: pg.Pool;
+  private readonly perTenant: Slots;
 
   constructor(connectionString: string, onIdleError: (err: Error) => void = () => undefined, max = 20) {
     this.pool = new pg.Pool({
@@ -37,25 +42,33 @@ export class Database {
       connectionTimeoutMillis: 5_000,
       application_name: 'rivecore-api',
     });
+    this.perTenant = new Slots(Math.max(1, Math.floor(max * 0.6))); // the rest stays free for the other clinics and for signing in
     // The pool replaces dropped idle connections; without a handler the event would stop the process.
     this.pool.on('error', onIdleError);
   }
 
-  tenant<T>(ctx: TenantContext, work: (call: Call<'app'>) => Promise<T>): Promise<T> {
-    return this.transaction('app', ctx, { 'app.tenant_id': ctx.tenantId, 'app.user_id': ctx.userId }, work);
+  /** `seconds`: for the few actions that may take longer than an ordinary request. */
+  tenant<T>(ctx: TenantContext, work: (call: Call<'app'>) => Promise<T>, seconds?: number): Promise<T> {
+    return this.perTenant.run(ctx.tenantId, () =>
+      this.transaction('app', ctx, { 'app.tenant_id': ctx.tenantId, 'app.user_id': ctx.userId, ...(seconds ? { statement_timeout: `${seconds}s` } : {}) }, work));
   }
 
   portal<T>(ctx: PortalContext, work: (call: Call<'portal'>) => Promise<T>): Promise<T> {
-    return this.transaction('portal', ctx, { 'app.tenant_id': ctx.tenantId, 'app.patient_account_id': ctx.patientAccountId }, work);
+    return this.transaction('portal', ctx, { 'app.tenant_id': ctx.tenantId, 'app.patient_account_id': ctx.patientAccountId, 'app.code_at': ctx.codeAt }, work);
   }
 
-  platform<T>(ctx: PlatformContext, work: (call: Call<'plat'>) => Promise<T>): Promise<T> {
-    return this.transaction('plat', ctx, { 'app.platform_admin_id': ctx.adminId }, work);
+  platform<T>(ctx: PlatformContext, work: (call: Call<'plat'>) => Promise<T>, seconds?: number): Promise<T> {
+    return this.transaction('plat', ctx, { 'app.platform_admin_id': ctx.adminId, ...(seconds ? { statement_timeout: `${seconds}s` } : {}) }, work);
   }
 
   /** Before sign-in: no identity at all. */
   system<T>(meta: RequestMeta, work: (call: Call<'sys'>) => Promise<T>): Promise<T> {
     return this.transaction('sys', meta, {}, work);
+  }
+
+  /** Reads only, and everything as it was at one moment, however long it takes. */
+  snapshot<T>(meta: RequestMeta, work: (call: Call<'sys'>) => Promise<T>): Promise<T> {
+    return this.transaction('sys', meta, { statement_timeout: '60s', idle_in_transaction_session_timeout: '10min' }, work, 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   }
 
   async ping(): Promise<void> {
@@ -71,23 +84,25 @@ export class Database {
     meta: RequestMeta,
     identity: Record<string, string>,
     work: (call: Call<S>) => Promise<T>,
+    begin = 'BEGIN',
   ): Promise<T> {
     const settings = Object.entries({ ...identity, 'app.request_id': meta.requestId, 'app.ip': meta.ip ?? '' });
     const client = await this.pool.connect();
     // If ROLLBACK itself fails, the connection may still be inside a transaction: destroy it.
     let broken: Error | undefined;
     try {
-      await client.query('BEGIN');
+      await client.query(begin);
       const list = settings.map((_, i) => `set_config($${i * 2 + 1}, $${i * 2 + 2}, true)`).join(', ');
       await client.query(`SELECT ${list}`, settings.flat());
       const call: Call<S> = async <R>(fn: string, ...args: unknown[]) => {
         const [prefix, name] = fn.split('.');
-        if (prefix !== schema || !/^[a-z][a-z_]*$/.test(name)) throw new Error(`Invalid function name ${fn}`);
+        if (prefix !== schema || !/^[a-z][a-z0-9_]*$/.test(name)) throw new Error(`Invalid function name ${fn}`);
         const { rows } = await client.query(`SELECT ${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')}) AS r`, args);
         return rows[0].r as R;
       };
       const result = await work(call);
       await client.query('COMMIT');
+      meta.answered?.();
       return result;
     } catch (err) {
       await client.query('ROLLBACK').catch((e: Error) => (broken = e));

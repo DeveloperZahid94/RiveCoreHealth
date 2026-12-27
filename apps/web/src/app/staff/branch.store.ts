@@ -12,6 +12,7 @@ export class BranchStore {
   readonly all = computed(() => (this.branches.hasValue() ? this.branches.value() : []));
   readonly branch = computed(() => this.all().find((b) => b.id === this.chosen()) ?? this.all()[0]);
   readonly id = computed(() => this.branch()?.id);
+  readonly name = computed(() => this.all().find((b) => b.id === this.id())?.name);
 
   choose(id: string): void {
     localStorage.setItem(KEY, id);

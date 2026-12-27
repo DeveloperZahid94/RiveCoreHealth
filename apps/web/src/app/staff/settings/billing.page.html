@@ -3,6 +3,7 @@
 @if (settings.hasValue()) {
   @let s = settings.value();
   <div class="rc-stack">
+    <rc-billing-rules [settings]="s" (saved)="settings.reload()" />
     <section class="rc-card rc-stack" aria-labelledby="m-tax">
       <h2 id="m-tax">{{ 'staff.billing.taxes' | t }}</h2>
       <p class="rc-muted">{{ 'staff.billing.taxesText' | t }}</p>

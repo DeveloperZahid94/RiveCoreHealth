@@ -7,7 +7,8 @@ export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 /** Who a token speaks for. Each realm has its own audience, so none accepts another's token (T-7). */
 export interface Identities {
   staff: { tenantId: string; userId: string; sessionId: string };
-  patient: { tenantId: string; patientAccountId: string; sessionId: string };
+  /** `codeAt`: when a code from an email was last entered. Records ask for a new one after a while. */
+  patient: { tenantId: string; patientAccountId: string; sessionId: string; codeAt: string };
   platform: { adminId: string; sessionId: string };
 }
 export type Realm = keyof Identities;
@@ -15,7 +16,7 @@ export type Realm = keyof Identities;
 /** Token claim behind each identity field. A token that lacks one is refused. */
 const CLAIMS = {
   staff: { tenantId: 'tid', userId: 'sub', sessionId: 'sid' },
-  patient: { tenantId: 'tid', patientAccountId: 'sub', sessionId: 'sid' },
+  patient: { tenantId: 'tid', patientAccountId: 'sub', sessionId: 'sid', codeAt: 'cat' },
   platform: { adminId: 'sub', sessionId: 'sid' },
 } as const satisfies { [R in Realm]: Record<keyof Identities[R], string> };
 

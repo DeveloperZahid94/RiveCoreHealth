@@ -20,11 +20,10 @@ async function main() {
     level: env.LOG_LEVEL,
     ...(env.NODE_ENV === 'development' ? { transport: { target: 'pino-pretty' } } : {}),
   });
-  if (env.NODE_ENV === 'production' && env.PLATFORM_TWO_STEP === 'off') logger.warn('PLATFORM_TWO_STEP is off: a password alone opens the Super Admin console');
   const db = new Database(env.DATABASE_URL, (err) => logger.warn({ reason: err.message }, 'Idle database connection lost'));
   const tokens = await TokenService.create(env.JWT_PRIVATE_KEY, env.JWT_PUBLIC_KEY);
   const box = new SecretBox(env.DATA_ENCRYPTION_KEY), files = new DiskFileStore(env.FILES_DIR), live = new LiveUpdates();
-  const mailer = new RetryingMailer(new SmtpMailer(env.SMTP_URL, env.MAIL_FROM, logger), db, box);
+  const mailer = new RetryingMailer(new SmtpMailer(env.SMTP_URL, env.MAIL_FROM, logger, env.NODE_ENV === 'production' && env.SMTP_TLS === 'on'), db, box);
   const worker = new Worker({ db, mailer, files, live, appUrl: env.APP_URL, logger });
   worker.start();
   const server = createApp({ env, db, tokens, mailer, files, box, live, logger }).listen(env.API_PORT, (err?: Error) => {

@@ -3,18 +3,19 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { type NumberKind, PAYMENT_KINDS, type PaymentKind, type Settings } from '@rivecore/contracts';
 import { Alert, Dialog, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
 import { FormState, TranslatePipe } from '@rivecore/web-core';
+import { BillingRules } from './billing-rules';
 import { ClinicApi } from '../clinic-api';
 import { injectNotices, PAYMENT_LABEL } from './shared';
 
 type NumberFormat = Settings['numbers'][number];
 type Tax = Settings['taxes'][number];
 type Method = Settings['paymentMethods'][number];
-const NUMBER_LABEL: Record<NumberKind, string> = { patient: 'staff.number.patient', invoice: 'staff.number.invoice', receipt: 'staff.number.receipt', purchase_order: 'staff.number.purchaseOrder' };
+const NUMBER_LABEL: Record<NumberKind, string> = { patient: 'staff.number.patient', invoice: 'staff.number.invoice', receipt: 'staff.number.receipt', purchase_order: 'staff.number.purchaseOrder', prescription: 'staff.number.prescription', credit_note: 'staff.number.creditNote' };
 
 /** Taxes, ways to pay, and how documents are numbered. */
 @Component({
   selector: 'rc-billing-settings-page',
-  imports: [Alert, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, TranslatePipe],
+  imports: [Alert, BillingRules, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './billing.page.html',
   styles: `:host { display: block; max-inline-size: 60rem; }`,

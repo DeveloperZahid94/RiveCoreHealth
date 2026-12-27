@@ -1,0 +1,70 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, type Signal } from '@angular/core';
+import { FormBuilder } from '@angular/forms';
+import { Router } from '@angular/router';
+import type { ReportKind } from '@rivecore/contracts';
+import { localDay } from '@rivecore/domain';
+import { Alert, Field, InputDirective } from '@rivecore/ui';
+import { FormState, TranslatePipe } from '@rivecore/web-core';
+import { BillingApi, type Period } from './billing-api';
+import { BranchStore } from './branch.store';
+import { saveCsv, type Table } from './csv-file';
+
+export type { Table };
+
+/** The period in the address, so that Back, Reload and a bookmark work. Days are the branch's days. */
+export function injectPeriod(from: () => string | undefined, to: () => string | undefined, branch: () => string | undefined, first: (last: string) => string): Signal<Period> {
+  const branches = inject(BranchStore);
+  return computed(() => {
+    const last = to() || localDay(new Date(), branches.branch()?.timezone ?? 'UTC');
+    return { from: from() || first(last), to: last, branchId: branch() ?? '' };
+  });
+}
+export const monthStart = (day: string) => `${day.slice(0, 8)}01`;
+
+/** What every report has: a heading, the period, the branch, print and a file (RP-6). */
+@Component({
+  selector: 'rc-report-frame',
+  imports: [Alert, Field, InputDirective, TranslatePipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'rc-stack' },
+  template: `
+    @let p = period();
+    <div class="rc-page-head"><h1 class="rc-page-title">{{ heading() }}</h1>
+      <div class="rc-row screen"><button type="button" class="rc-btn" [disabled]="state.busy()" [attr.aria-busy]="state.busy()" (click)="save()">{{ 'staff.frame.csv' | t }}</button>
+        <button type="button" class="rc-btn" (click)="print()">{{ 'staff.frame.print' | t }}</button></div></div>
+    @if (state.summary()) {<rc-alert [requestId]="state.requestId()">{{ state.summary() }}</rc-alert>}
+    @if (dates() || (byBranch() && branches.all().length > 1)) {
+      <div class="rc-fields">
+        @if (dates()) {
+          <rc-field [label]="'staff.frame.from' | t"><input #a rcInput type="date" [value]="p.from" (change)="show({ from: a.value })" /></rc-field>
+          <rc-field [label]="'staff.frame.to' | t"><input #b rcInput type="date" [value]="p.to" (change)="show({ to: b.value })" /></rc-field>
+        }
+        @if (byBranch() && branches.all().length > 1) {<rc-field [label]="'staff.branch' | t"><select #c rcInput (change)="show({ branch: c.value })"><option value="">{{ 'staff.frame.all' | t }}</option>@for (x of branches.all(); track x.id) {<option [value]="x.id" [selected]="x.id === p.branchId">{{ x.name }}</option>}</select></rc-field>}
+        <ng-content select="[rcFilter]" />
+      </div>
+    }
+    <ng-content />
+  `,
+  styles: `.rc-page-head { margin: 0; } @media print { .screen { display: none; } }`,
+})
+export class ReportFrame<T = unknown> {
+  readonly heading = input.required<string>();
+  readonly kind = input.required<ReportKind>();
+  readonly period = input.required<Period>();
+  /** The rows of the file, with headings. */
+  readonly table = input.required<(data: T) => Table>();
+  readonly dates = input(true);
+  /** One branch can be chosen. */
+  readonly byBranch = input(true);
+  private readonly api = inject(BillingApi);
+  private readonly router = inject(Router);
+  protected readonly branches = inject(BranchStore);
+  protected readonly state = new FormState(inject(FormBuilder).group({}));
+
+  protected show = (change: Record<string, string>) => void this.router.navigate([], { queryParams: Object.fromEntries(Object.entries(change).map(([k, v]) => [k, v || null])), queryParamsHandling: 'merge' });
+  protected print = () => window.print();
+  protected async save(): Promise<void> {
+    const p = this.period(), data = await this.state.submit(() => this.api.export<T>(this.kind(), p));
+    if (data !== undefined) saveCsv(`${this.kind()}-${this.dates() ? `${p.from}-` : ''}${p.to}`, this.table()(data));
+  }
+}

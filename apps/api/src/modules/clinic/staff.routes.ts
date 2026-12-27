@@ -5,6 +5,7 @@ import {
 } from '@rivecore/contracts';
 import { idParam } from '../../common/http';
 import { tenantContext } from '../../common/middleware/authenticate';
+import { limiter } from '../../common/rate-limit';
 import { hashToken, newToken } from '../../common/security/secrets';
 import type { SessionGuard } from '../../common/security/session-guard';
 import type { Call, Database } from '../../infrastructure/database/db';
@@ -37,7 +38,8 @@ export function staffRoutes(db: Database, guard: SessionGuard, staff: SignIn) {
     await run(req, (call) => call('app.staff_save', id, version, input, null));
     res.status(204).end();
   });
-  router.post('/people/:id/invitation', async (req, res) => {
+  const again = limiter({ windowMinutes: 60, limit: 5, message: 'This invitation was sent several times already. Please wait an hour.', key: (req) => `${tenantContext(req).tenantId}|${req.params['id']}` });
+  router.post('/people/:id/invitation', again, async (req, res) => {
     const id = idParam(req);
     const token = newToken();
     const person = await run(req, (call) => call<Invitee>('app.staff_reinvite', id, hashToken(token)));

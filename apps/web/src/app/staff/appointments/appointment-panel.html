@@ -6,7 +6,7 @@
 @if (data.hasValue()) {
   @let a = data.value();
   <div class="rc-row">
-    <span class="rc-badge" [class]="status[a.status].badge"><rc-icon [name]="status[a.status].icon" />{{ status[a.status].label | t }}</span>
+    <span class="rc-badge" [class]="statusOf(a).badge"><rc-icon [name]="statusOf(a).icon" />{{ statusOf(a).label | t }}</span>
     @if (a.token) {<span class="rc-badge">{{ 'staff.token.number' | t: { n: a.token } }}</span>}
     @if (a.overbooked) {<span class="rc-badge rc-badge-warning">{{ 'staff.visit.overbooked' | t }}</span>}
     @if (a.seriesId) {<span class="rc-badge">{{ 'staff.visit.series' | t }}</span>}
@@ -23,13 +23,15 @@
       @if (mayCheckIn(a)) {<button type="button" class="rc-btn rc-btn-primary" [disabled]="action.busy()" (click)="checkIn(a)"><rc-icon name="check" />{{ 'staff.visit.checkIn' | t }}</button>}
       @if (open(a)) {
         <div class="rc-row">
-          @if (a.status === 'booked') {<button type="button" class="rc-btn" [disabled]="action.busy()" (click)="confirm(a)">{{ 'staff.visit.confirm' | t }}</button>}
+          @if (a.needsApproval) {<button type="button" class="rc-btn rc-btn-primary" [disabled]="action.busy()" (click)="approve(a)">{{ 'staff.online.approve' | t }}</button>}
+          @else if (a.status === 'booked') {<button type="button" class="rc-btn" [disabled]="action.busy()" (click)="confirm(a)">{{ 'staff.visit.confirm' | t }}</button>}
           <button type="button" class="rc-btn" (click)="start('move', a)">{{ 'staff.visit.move' | t }}</button>
           <button type="button" class="rc-btn" (click)="start('note', a)">{{ 'staff.edit' | t }}</button>
           @if (mayNoShow(a)) {<button type="button" class="rc-btn" [disabled]="action.busy()" (click)="noShow(a)">{{ 'staff.visit.didNotCome' | t }}</button>}
           <button type="button" class="rc-btn rc-btn-danger" (click)="start('cancel', a)">{{ 'staff.visit.cancel' | t }}</button>
         </div>
       }
+      @if (store.treats() && (a.status === 'checked_in' || a.status === 'in_consultation')) {<button type="button" class="rc-btn rc-btn-primary" [disabled]="action.busy()" (click)="openVisit(a)">{{ (a.status === 'checked_in' ? 'staff.consult.start' : 'staff.consult.open') | t }}</button>}
       <details>
         <summary>{{ 'staff.trail.title' | t }}</summary>
         <ol>@for (e of a.trail; track $index) {<li><strong>{{ trail[e.kind] | t }}</strong><br /><span class="rc-muted">{{ e.at | date: 'd MMM y, HH:mm' }}, {{ e.by ?? (via[e.via] | t) }}</span></li>}</ol>

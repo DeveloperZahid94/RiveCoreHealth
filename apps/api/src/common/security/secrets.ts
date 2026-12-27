@@ -1,7 +1,9 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes, randomInt } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomInt } from 'node:crypto';
 
 /** For cookies and links. Only the hash is stored. */
 export const newToken = () => randomBytes(32).toString('base64url');
+/** Six digits, for an email. */
+export const newCode = () => String(randomInt(1_000_000)).padStart(6, '0');
 export const hashToken = (token: string) => createHash('sha256').update(token).digest();
 
 const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789'; // no look-alikes
@@ -18,6 +20,10 @@ export class SecretBox {
     const cipher = createCipheriv('aes-256-gcm', this.key, iv).setAAD(Buffer.from(owner));
     const data = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
     return `v1.${Buffer.concat([iv, cipher.getAuthTag(), data]).toString('base64url')}`;
+  }
+  /** A keyed hash, for a secret that is short enough to be guessed from a plain one. */
+  mac(text: string, owner: string): Buffer {
+    return createHmac('sha256', this.key).update(`${owner}\n${text}`).digest();
   }
   decrypt(value: string, owner: string): string {
     const raw = Buffer.from(value.replace(/^v1\./, ''), 'base64url');

@@ -5,7 +5,7 @@
 BEGIN;
 DO $$
 DECLARE
-    v text;
+    v text; v_safe text[]; v_more text[];
     table_schemas text[] := ARRAY['auth','core','clinic','patient','sched','emr','inv','bill'];
     api_schemas   text[] := ARRAY['app','portal','plat','sys'];
 BEGIN
@@ -16,7 +16,7 @@ BEGIN
       AND (c.oid = 'core.tenants'::regclass OR EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped))
       AND NOT (c.relrowsecurity AND c.relforcerowsecurity
                AND (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid AND p.polname IN ('tenant_isolation','owner_access')) = 2
-               AND (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid) = 2);
+               AND (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid AND p.polpermissive) = 2); -- a restrictive one only narrows
     IF v IS NOT NULL THEN RAISE EXCEPTION 'FAIL T-2: tables without tenant isolation: %', v; END IF;
 
     -- T-2: tenant_id is NOT NULL and leads an index; tables with an id have UNIQUE (tenant_id, id).
@@ -96,9 +96,34 @@ BEGIN
     WHERE c.relkind IN ('r','p') AND n.nspname = ANY (table_schemas)
       AND c.oid NOT IN ('core.user_roles'::regclass, 'core.user_branches'::regclass, 'core.branch_hours'::regclass, 'core.branch_holidays'::regclass,
                         'clinic.practitioner_specialties'::regclass, 'clinic.practitioner_services'::regclass, 'clinic.schedules'::regclass,
-                        'patient.identifiers'::regclass, 'patient.contacts'::regclass, 'patient.restricted_to'::regclass)
+                        'patient.identifiers'::regclass, 'patient.contacts'::regclass, 'patient.restricted_to'::regclass,
+                        'emr.diagnoses'::regclass, 'emr.encounter_procedures'::regclass, 'emr.prescription_items'::regclass, 'emr.treatment_plan_items'::regclass, 'bill.invoice_items'::regclass, 'inv.purchase_order_items'::regclass, 'core.import_rows'::regclass)
+      -- Undoing an import: only rows that an import brought.
+      AND NOT EXISTS (SELECT 1 FROM pg_policy y WHERE y.polrelid = c.oid AND y.polname = 'imported_only' AND NOT y.polpermissive AND y.polcmd = 'd' AND NOT has_table_privilege('rivecore_exec', c.oid, 'TRUNCATE'))
       AND has_table_privilege('rivecore_exec', c.oid, 'DELETE,TRUNCATE');
     IF v IS NOT NULL THEN RAISE EXCEPTION 'FAIL D-6: functions could delete from: %', v; END IF;
+
+    -- A clinic can be deleted and restored as a whole: its foreign keys can wait until the end.
+    SELECT string_agg(k.conrelid::regclass || '.' || k.conname, ', ') INTO v FROM pg_constraint k
+     WHERE k.contype = 'f' AND NOT k.condeferrable
+       AND (k.conrelid = 'core.tenants'::regclass OR EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = k.conrelid AND a.attname = 'tenant_id' AND NOT a.attisdropped));
+    IF v IS NOT NULL THEN RAISE EXCEPTION 'FAIL D-6: foreign keys that would stop the deletion of a clinic (call core.isolate_table last): %', v; END IF;
+
+    -- T-13: a function that writes checks that the clinic may write, itself or in a helper. That also keeps support guests from changing anything.
+    v_safe := '{core.assert_tenant_writable}';
+    LOOP
+        SELECT array_agg(n.nspname || '.' || p.proname) INTO v_more FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname = ANY (table_schemas || 'app'::text) AND NOT n.nspname || '.' || p.proname = ANY (v_safe) AND EXISTS (SELECT 1 FROM unnest(v_safe) s WHERE strpos(p.prosrc, s || '(') > 0);
+        EXIT WHEN v_more IS NULL;
+        v_safe := v_safe || v_more;
+    END LOOP;
+    SELECT string_agg(p.proname, ', ' ORDER BY p.proname) INTO v FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'app' AND p.provolatile = 'v' AND NOT 'app.' || p.proname = ANY (v_safe)
+       -- Reading that leaves a trace in the access log or the audit log:
+       AND p.proname <> ALL ('{patient_timeline_get,document_list,patient_visits_get,encounter_get,patient_get,document_open,dental_chart_get,treatment_plan_get,prescription_get,dispense_get,report_export,log_export}'::text[])
+       -- The owner's own decisions, also while the clinic is limited; a guest is never the owner:
+       AND p.proname <> ALL ('{support_answer,export_request,export_open}'::text[]);
+    IF v IS NOT NULL THEN RAISE EXCEPTION 'FAIL T-13: functions that write without core.assert_tenant_writable(): %', v; END IF;
 
     RAISE NOTICE 'ALL CHECKS PASSED';
 END $$;

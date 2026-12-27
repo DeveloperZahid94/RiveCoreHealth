@@ -56,7 +56,7 @@ BEGIN
 
     -- ---- The pack: services of both kinds of clinic, without prices, and what the person offers.
     r := app.service_list();
-    PERFORM sys.t_ok(jsonb_array_length(r) = 19 AND r @> '[{"name":"Root canal treatment","price":null}]', 'both packs were copied: ' || jsonb_array_length(r));
+    PERFORM sys.t_ok(jsonb_array_length(r) = 20 AND r @> '[{"name":"Root canal treatment","price":null}]', 'both packs were copied: ' || jsonb_array_length(r));
     PERFORM sys.t_ok(r @> '[{"name":"Consultation","practitioners":1}]' AND r @> '[{"name":"Whitening","practitioners":1,"price":"120.50"}]', 'a practitioner offers old and new services');
 
     -- ---- Clinic A with B's ids: not found, every time.
@@ -88,7 +88,7 @@ BEGIN
 
     -- ---- A's user in B's clinic (a forged mix), then nobody at all: every function refuses.
     FOR f IN SELECT unnest(ARRAY['app.settings_get()', 'app.service_list()', 'app.setup_get()', 'app.staff_reference_get()', 'app.staff_list()', 'app.practitioner_list()',
-        format('app.branch_get(%L)', bb), format('app.schedule_get(%L)', b_prac), 'app.settings_update(1, ''print'', ''{}'')', 'app.number_format_set(''invoice'', ''X'', 5, 9)'])
+        format('app.branch_get(%L)', bb), format('app.schedule_get(%L)', b_prac), 'app.settings_update(1, ''billing'', ''{}'')', 'app.number_format_set(''invoice'', ''X'', 5, 9)'])
     LOOP
         FOR s IN SELECT unnest(ARRAY[b::text, '']) LOOP
             PERFORM set_config('app.tenant_id', s, true);
@@ -100,10 +100,10 @@ BEGIN
 
     -- ---- Settings: a section at a time, versioned, over defaults.
     r := app.settings_get(); v := r ->> 'version';
-    PERFORM sys.t_ok(r #>> '{booking,slotMinutes}' = '15' AND jsonb_array_length(r -> 'numbers') = 4, 'defaults');
+    PERFORM sys.t_ok(r #>> '{booking,slotMinutes}' = '15' AND jsonb_array_length(r -> 'numbers') = 6, 'defaults');
     v := app.settings_update(v, 'profile', '{"name":"Alpha Two","theme":"forest","phone":"1"}');
     PERFORM sys.t_ok(app.settings_get() ->> 'name' = 'Alpha Two' AND app.settings_get() #>> '{profile,phone}' = '1' AND NOT app.settings_get() -> 'profile' ? 'name', 'profile saved');
-    PERFORM sys.t_fails(format('SELECT app.settings_update(%s, ''print'', ''{}'')', v - 1), 'version_conflict');
+    PERFORM sys.t_fails(format('SELECT app.settings_update(%s, ''billing'', ''{}'')', v - 1), 'version_conflict');
     PERFORM sys.t_fails(format('SELECT app.settings_update(%s, ''nonsense'', ''{}'')', v), 'invalid_input');
     PERFORM sys.t_fails(format('SELECT app.settings_update(%s, ''security'', ''{"twoStepRoles":["king"]}'')', v), 'invalid_input');
 

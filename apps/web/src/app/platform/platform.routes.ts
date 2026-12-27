@@ -9,9 +9,13 @@ import { meLoaded, PlatformApi } from './platform-api';
 const nav: NavItem[] = [
   { label: 'platform.nav.overview', link: '/platform', icon: 'chart', exact: true },
   { label: 'platform.nav.clinics', link: '/platform/clinics', icon: 'building' },
+  { label: 'platform.support.title', link: '/platform/support', icon: 'user' },
   { label: 'platform.nav.plans', link: '/platform/plans', icon: 'layers' },
+  { label: 'platform.nav.catalogue', link: '/platform/catalogue', icon: 'pill' },
+  { label: 'platform.news.title', link: '/platform/news', icon: 'file' },
   { label: 'platform.nav.admins', link: '/platform/admins', icon: 'users' },
   { label: 'platform.nav.audit', link: '/platform/audit', icon: 'list' },
+  { label: 'platform.ops.title', link: '/platform/operations', icon: 'settings' },
 ];
 const superAdmin: CanActivateFn = () => inject(PlatformApi).isSuperAdmin() || inject(Router).createUrlTree(['/platform']);
 
@@ -36,8 +40,14 @@ const routes: Routes = [
               { path: '', pathMatch: 'full', loadComponent: () => import('./overview.page') },
               { path: 'clinics', pathMatch: 'full', loadComponent: () => import('./clinics.page') },
               { path: 'clinics/new', canActivate: [superAdmin], loadComponent: () => import('./onboard.page') },
+              { path: 'clinics/usage', loadComponent: () => import('./usage.page') },
               { path: 'clinics/:id', loadComponent: () => import('./clinic.page') },
               { path: 'plans', loadComponent: () => import('./plans.page') },
+              { path: 'support', loadComponent: () => import('./support.page') },
+              { path: 'news', loadComponent: () => import('./news.page') },
+              { path: 'catalogue', pathMatch: 'full', loadComponent: () => import('./categories.page') },
+              { path: 'catalogue/medicines', loadComponent: () => import('./medicines.page') },
+              { path: 'operations', loadComponent: () => import('./operations.page') },
               { path: 'admins', canActivate: [superAdmin], loadComponent: () => import('./admins.page') },
               { path: 'audit', loadComponent: () => import('./audit.page') },
               accountPage,

@@ -44,6 +44,10 @@ npx playwright install chromium webkit   # once
 npx nx e2e web-e2e   # browser and accessibility tests; needs db:up and db:migrate
 ```
 
+## Production
+
+`deploy/` holds the images and an example for one server. How to install, deploy, back up and restore: [Runbooks](RiveCoreHealth_Docs/11-runbooks.md).
+
 ## Layout
 
-`apps/api` Express API · `apps/web` the one Angular app · `apps/web-e2e` browser tests · `libs/shared` contracts and domain logic · `libs/web` web core, sign-in pages and design system · `db` the database, as SQL · `tools` scripts
+`apps/api` Express API · `apps/web` the one Angular app · `apps/web-e2e` browser tests · `libs/shared` contracts and domain logic · `libs/web` web core, sign-in pages and design system · `db` the database, as SQL · `tools` scripts · `deploy` production images

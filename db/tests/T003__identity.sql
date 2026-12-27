@@ -102,11 +102,17 @@ BEGIN
     PERFORM sys.t_ok(sys.auth_challenge_passed(sys.t_h('c2'), NULL, sys.t_h('rc1'), NULL, sys.t_h('s4'), NULL) IS NOT NULL, 'recovery code');
     PERFORM sys.auth_begin(acc, sys.t_h('c3'), NULL);
     PERFORM sys.t_ok(sys.auth_challenge_passed(sys.t_h('c3'), NULL, sys.t_h('rc1'), NULL, sys.t_h('s5'), NULL) IS NULL, 'recovery code twice');
+    -- Asked again before something that cannot be undone: also once, and not for somebody without two steps.
+    PERFORM sys.t_ok(NOT sys.auth_code_use('staff', owner_id, 101, NULL) AND sys.auth_code_use('staff', owner_id, 102, NULL) AND NOT sys.auth_code_use('staff', owner_id, 102, NULL), 'a code is used up');
+    PERFORM sys.t_ok(sys.auth_code_use('staff', owner_id, NULL, sys.t_h('rc2')) AND NOT sys.auth_code_use('staff', owner_id, NULL, sys.t_h('rc2')) AND NOT sys.auth_code_use('platform', root::uuid, 200, NULL), 'a recovery code too');
     -- The right password must not reset the count of wrong codes.
     FOR i IN 1..5 LOOP PERFORM sys.auth_failed(acc); IF i < 5 THEN PERFORM sys.auth_begin(acc, sys.t_h('g' || i), NULL); END IF; END LOOP;
     PERFORM sys.t_fails(format('SELECT sys.auth_challenge_get(''staff'', %L)', sys.t_h('c3')), 'challenge_expired');
     PERFORM sys.auth_reset_request('staff', 'olive@t003.test', sys.t_h('p2'));
-    PERFORM sys.auth_password_set('staff', sys.t_h('p2'), '$argon2id$three');
+    PERFORM sys.auth_reset_request('staff', 'olive@t003.test', sys.t_h('p3'));
+    PERFORM sys.t_ok(sys.auth_reset_request('staff', 'olive@t003.test', sys.t_h('p4')) IS NULL, 'three emails an hour');
+    PERFORM sys.auth_password_set('staff', sys.t_h('p2'), '$argon2id$three'); -- a later request did not cancel it
+    PERFORM sys.t_fails(format('SELECT sys.auth_link_get(''staff'', %L)', sys.t_h('p3')), 'link_expired');
     PERFORM sys.t_ok(sys.auth_begin(acc, sys.t_h('c4'), NULL) ->> 'step' = 'code', 'a reset does not remove two-step');
     PERFORM sys.auth_totp_off(owner_id);
     sid := sys.auth_begin(acc, sys.t_h('s6'), 'Desk') -> 'session' ->> 'sessionId';

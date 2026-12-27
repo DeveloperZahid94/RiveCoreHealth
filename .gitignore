@@ -63,3 +63,6 @@ vitest.config.*.timestamp*
 
 # Uploaded media (local dev)
 var/
+
+# Backups of a trial installation
+deploy/backups/

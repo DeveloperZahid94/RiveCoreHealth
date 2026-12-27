@@ -42,7 +42,7 @@ test('a day at the front desk', async ({ page, browser }) => {
 
   // ---- The owner has the calendar open and sees what happens at the desk without reloading.
   await openFromMenu(page, 'Appointments');
-  await page.getByRole('button', { name: 'List' }).click();
+  await page.getByRole('button', { name: 'List', exact: true }).click();
   await expect(page.getByRole('button', { name: /Maria Lopez/ })).toContainText('Booked');
   await sound(page);
 

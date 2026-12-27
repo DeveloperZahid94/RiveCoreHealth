@@ -28,6 +28,15 @@
     margin: 0;
   }
 }
+// A bar of buttons that stays at the bottom of the window: messages appear above it.
+:root:has(.rc-dock) {
+  --rc-dock: 5rem;
+}
+@media (max-width: 600px) {
+  :root:has(.rc-dock) {
+    --rc-dock: 8rem;
+  }
+}
 // Vertical rhythm for pages, cards and forms.
 .rc-stack {
   display: grid;
@@ -248,6 +257,9 @@
   tbody tr:hover {
     background: var(--rc-surface);
   }
+  .rc-date {
+    white-space: nowrap;
+  }
   .rc-num {
     text-align: end;
     white-space: nowrap;
@@ -291,5 +303,23 @@
 @keyframes rc-pulse {
   to {
     opacity: 0.45;
+  }
+}
+
+// Windows contrast themes replace our colours, so what is chosen or open is drawn in the theme's own way.
+@media (forced-colors: active) {
+  [aria-pressed='true']:not([data-tooth]),
+  [aria-current],
+  [role='option'].active {
+    &,
+    & * {
+      forced-color-adjust: none;
+      background: Highlight !important;
+      color: HighlightText !important;
+    }
+  }
+  .rc-tabs a,
+  nav a {
+    border-color: Canvas !important;
   }
 }

@@ -13,8 +13,9 @@ import { PAGE_LOAD } from './update.service';
  * never signs in to another (docs 2.6).
  */
 export abstract class RealmAuth {
-  abstract readonly realm: AuthRealm;
-  /** Where the area starts: '' or '/platform'. */
+  /** The part of the sign-in address that is its own: 'staff', 'platform', or 'portal/' and the clinic. */
+  abstract readonly realm: string;
+  /** Where the area starts: '', '/platform' or '/c/' and the clinic. */
   abstract readonly base: string;
 
   readonly session = signal<Session | null>(null);
@@ -32,7 +33,7 @@ export abstract class RealmAuth {
     });
   }
 
-  private post = <T>(path: string, body: unknown = {}) => firstValueFrom(this.http.post<T>(`${API_BASE}/auth/${this.realm}/${path}`, body));
+  protected post = <T>(path: string, body: unknown = {}) => firstValueFrom(this.http.post<T>(`${API_BASE}/auth/${this.realm}/${path}`, body));
 
   /** Signed in, also after a reload? Asks the server once. */
   ready(): Promise<boolean> {
@@ -55,21 +56,6 @@ export abstract class RealmAuth {
     return !!session;
   }
 
-  signIn = (email: string, password: string) => this.step(this.post<SignInResult>('sign-in', { email, password }));
-  confirmCode = (challenge: string, code: string) => this.step(this.post<SignInResult>('code', { challenge, code }));
-  setPassword = (token: string, password: string) => this.step(this.post<SignInResult>('set-password', { token, password }));
-  linkInfo = (token: string) => this.post<LinkInfo>('link', { token });
-  forgotPassword = (email: string) => this.post<null>('forgot-password', { email });
-
-  private async step(answer: Promise<SignInResult>): Promise<SignInResult> {
-    const result = await answer;
-    if (result.step === 'signed_in') {
-      noteActivity(this.realm);
-      this.keep(result.session);
-    }
-    return result;
-  }
-
   async signOut(returnUrl?: string): Promise<void> {
     await this.post('sign-out'); // if this fails the person is still signed in, and must see that
     this.tabs?.postMessage(this.realm);
@@ -81,31 +67,75 @@ export abstract class RealmAuth {
     this.load(`${this.base}/login${returnUrl ? `?ended=1&returnUrl=${encodeURIComponent(returnUrl)}` : ''}`);
   }
 
-  private keep(session: Session | null): void {
+  protected keep(session: Session | null): void {
     clearTimeout(this.timer);
     this.session.set(session);
     if (session) this.timer = setTimeout(() => void this.refresh().catch(() => undefined), (session.expiresIn - 60) * 1000);
   }
 }
 
+/** Staff and platform admins: a password, and a second step where the clinic wants it. */
+export abstract class PasswordAuth extends RealmAuth {
+  abstract override readonly realm: AuthRealm;
+
+  signIn = (email: string, password: string) => this.step(this.post<SignInResult>('sign-in', { email, password }));
+  confirmCode = (challenge: string, code: string) => this.step(this.post<SignInResult>('code', { challenge, code }));
+  setPassword = (token: string, password: string) => this.step(this.post<SignInResult>('set-password', { token, password }));
+  linkInfo = (token: string) => this.post<LinkInfo>('link', { token });
+  forgotPassword = (email: string) => this.post<null>('forgot-password', { email });
+
+  protected async step(answer: Promise<SignInResult>): Promise<SignInResult> {
+    const result = await answer;
+    if (result.step === 'signed_in') {
+      noteActivity(this.realm);
+      this.keep(result.session);
+    }
+    return result;
+  }
+}
+
 @Injectable({ providedIn: 'root' })
-export class StaffAuth extends RealmAuth {
+export class StaffAuth extends PasswordAuth {
   readonly realm = 'staff';
   readonly base = '';
+  /** A guest from RiveCoreHealth, with the one-minute code of the console (docs 6.6). */
+  enterAsGuest = (code: string) => this.step(this.post<SignInResult>('support', { code }));
 }
 @Injectable({ providedIn: 'root' })
-export class PlatformAuth extends RealmAuth {
+export class PlatformAuth extends PasswordAuth {
   readonly realm = 'platform';
   readonly base = '/platform';
+}
+/** Patients: a code by email. An account belongs to one clinic, so there is one session for each (docs 5.5). */
+@Injectable({ providedIn: 'root' })
+export class PatientAuth extends RealmAuth {
+  private slug = '';
+  get realm() { return `portal/${this.slug}`; }
+  get base() { return `/c/${this.slug}`; }
+
+  /** Before anything else of the area. The session of another clinic stays where it is. */
+  useClinic(slug: string): void {
+    if (slug === this.slug) return;
+    this.slug = slug;
+    this.keep(null);
+  }
+  askCode = (email: string) => this.post<null>('code', { email });
+  /** A new code while signed in also opens the records again. */
+  async enterCode(email: string, code: string): Promise<void> {
+    this.keep(await this.post<Session>('sign-in', { email, code }));
+  }
 }
 
 /** The session of the area a shared page or the shell is shown in. */
 export const AREA_AUTH = new InjectionToken<RealmAuth>('AREA_AUTH');
+/** For the pages with a password, which only the staff and platform areas have. */
+export const injectPasswordAuth = () => inject(AREA_AUTH) as PasswordAuth;
 
 /** Sends the area's token with its own calls. When it is refused: refresh once and repeat, or go to sign-in. */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const type: Type<RealmAuth> | undefined = req.url.startsWith(`${API_BASE}/staff/`) ? StaffAuth
-    : req.url.startsWith(`${API_BASE}/platform/`) ? PlatformAuth : undefined;
+    : req.url.startsWith(`${API_BASE}/platform/`) ? PlatformAuth
+    : req.url.startsWith(`${API_BASE}/portal/`) ? PatientAuth : undefined;
   if (!type) return next(req);
   const auth = inject(Injector).get(type);
   const router = inject(Router);

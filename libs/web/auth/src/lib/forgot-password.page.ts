@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Alert, Field, InputDirective } from '@rivecore/ui';
-import { AREA_AUTH, FormState, TranslatePipe } from '@rivecore/web-core';
+import { FormState, injectPasswordAuth, TranslatePipe } from '@rivecore/web-core';
 import { AuthFrame } from './auth-frame';
 
 @Component({
@@ -28,7 +28,7 @@ import { AuthFrame } from './auth-frame';
   `,
 })
 export default class ForgotPasswordPage {
-  protected readonly auth = inject(AREA_AUTH);
+  protected readonly auth = injectPasswordAuth();
   protected readonly sent = signal(false);
   protected readonly form = inject(NonNullableFormBuilder).group({ email: ['', [Validators.required, Validators.email]] });
   protected readonly state = new FormState(this.form);

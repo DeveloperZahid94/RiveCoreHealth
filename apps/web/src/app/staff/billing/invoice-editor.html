@@ -1,0 +1,55 @@
+<form class="rc-card rc-stack" [formGroup]="form" (ngSubmit)="save()" novalidate>
+  @if (state.summary()) {<rc-alert [requestId]="state.requestId()">{{ state.summary() }}</rc-alert>}
+  @if (action.summary()) {<rc-alert [requestId]="action.requestId()">{{ action.summary() }}</rc-alert>}
+  <h2>{{ 'staff.bill.lines' | t }}</h2>
+  <div class="lines" formArrayName="items">
+    @for (l of items.controls; track l; let n = $index) {
+      @let c = l.controls;
+      <div class="line" [formGroupName]="n" role="group" [attr.aria-label]="c.name.value">
+        @if (c.serviceId.value) {<div class="fixed name"><span>{{ 'staff.bill.what' | t }}</span><span>{{ c.name.value }}</span></div>}
+        @else {<rc-field class="name" [label]="'staff.bill.what' | t" [error]="state.error('items.' + n + '.name')" [required]="true"><input rcInput maxlength="200" formControlName="name" autocomplete="off" /></rc-field>}
+        <rc-field class="third" [label]="'staff.bill.quantity' | t" [error]="state.error('items.' + n + '.quantity')"><input rcInput inputmode="decimal" formControlName="quantity" autocomplete="off" /></rc-field>
+        <rc-field class="third" [label]="'staff.bill.price' | t" [error]="state.error('items.' + n + '.unitPrice')"><input rcInput inputmode="decimal" formControlName="unitPrice" autocomplete="off" /></rc-field>
+        <rc-field class="third" [label]="'staff.bill.discount' | t" [error]="state.error('items.' + n + '.discount')"><input rcInput formControlName="discount" [placeholder]="'staff.bill.discountHint' | t" autocomplete="off" /></rc-field>
+        @if (c.serviceId.value) {<div class="fixed half"><span>{{ 'staff.bill.tax' | t }}</span><span>{{ c.taxName.value || ('staff.bill.noTax' | t) }}</span></div>}
+        @else {
+          <rc-field class="half" [label]="'staff.bill.tax' | t"><select rcInput formControlName="taxRateId" (change)="taxChosen(n)">
+            <option value="">{{ 'staff.bill.noTax' | t }}</option>@for (t of choices()?.taxes ?? []; track t.id) {<option [value]="t.id">{{ t.name }} {{ t.rate }}%</option>}</select></rc-field>
+        }
+        <div class="fixed amount"><span>{{ 'staff.bill.total' | t }}</span><span>{{ lineTotals()[n] ?? '0' | money }}</span></div>
+        <button type="button" class="rc-btn rc-btn-quiet rc-btn-icon" [attr.aria-label]="'staff.bill.removeLine' | t: { name: c.name.value }" (click)="remove(n)"><rc-icon name="close" /></button>
+      </div>
+    } @empty {<p class="rc-muted">{{ 'staff.bill.noLines' | t }}</p>}
+  </div>
+  <rc-load-state [of]="options" />
+  @if (options.hasValue()) {<rc-combobox [label]="'staff.bill.add' | t" [placeholder]="'staff.bill.addHint' | t" [search]="find" [typed]="typed" (picked)="addService($any($event))" (entered)="addTyped($event)" />}
+  <dl class="sum" aria-live="polite">
+    @let t = totals();
+    <dt>{{ 'staff.bill.discount' | t }}</dt><dd>{{ t.discount | money }}</dd>
+    <dt>{{ (invoice().taxesIncluded ? 'staff.bill.taxIncluded' : 'staff.bill.tax') | t }}</dt><dd>{{ t.tax | money }}</dd>
+    <dt class="total">{{ 'staff.bill.total' | t }}</dt><dd class="total">{{ t.total | money }}</dd>
+  </dl>
+  <div class="rc-fields">
+    <rc-field [label]="'staff.bill.discountReason' | t" [hint]="'staff.bill.discountReasonHint' | t: { n: choices()?.discountLimit ?? 0 }" [error]="state.error('discountReason')"><input rcInput maxlength="300" formControlName="discountReason" autocomplete="off" /></rc-field>
+    <rc-field [label]="'staff.bill.note' | t" [hint]="'staff.bill.noteHint' | t" [error]="state.error('note')"><input rcInput maxlength="300" formControlName="note" autocomplete="off" /></rc-field>
+    @if (invoice().kind !== 'visit') {
+      <rc-field [label]="'staff.bill.practitioner' | t" [hint]="'staff.bill.practitionerHint' | t"><select rcInput formControlName="practitionerId">
+        <option value="">{{ 'staff.bill.nobody' | t }}</option>@for (p of choices()?.practitioners ?? []; track p.id) {<option [value]="p.id" [selected]="p.id === form.controls.practitionerId.value">{{ p.name }}</option>}</select></rc-field>
+    }
+  </div>
+  <div class="rc-row end">
+    <button type="button" class="rc-btn rc-btn-danger" [disabled]="state.busy()" (click)="discardDialog.open()">{{ 'staff.bill.discard' | t }}</button>
+    <button type="submit" class="rc-btn" [disabled]="state.busy()">{{ 'staff.bill.saveDraft' | t }}</button>
+    <button type="button" class="rc-btn rc-btn-primary" [disabled]="state.busy()" [attr.aria-busy]="state.busy()" (click)="askIssue()">{{ 'staff.bill.issue' | t }}</button>
+  </div>
+</form>
+<rc-dialog #issueDialog [heading]="'staff.bill.issueTitle' | t">
+  <p>{{ 'staff.bill.issueText' | t: { total: (totals().total | money), name: invoice().patient?.fullName ?? ('staff.bill.counter' | t) } }}</p>
+  <button rcDialogActions type="button" class="rc-btn" (click)="issueDialog.close()">{{ 'staff.cancel' | t }}</button>
+  <button rcDialogActions type="button" class="rc-btn rc-btn-primary" [disabled]="action.busy()" [attr.aria-busy]="action.busy()" (click)="issue()">{{ 'staff.bill.issueYes' | t }}</button>
+</rc-dialog>
+<rc-dialog #discardDialog [heading]="'staff.bill.discardTitle' | t">
+  <p>{{ (invoice().kind === 'visit' ? 'staff.bill.discardVisit' : 'staff.bill.discardText') | t }}</p>
+  <button rcDialogActions type="button" class="rc-btn" (click)="discardDialog.close()">{{ 'staff.cancel' | t }}</button>
+  <button rcDialogActions type="button" class="rc-btn rc-btn-danger" [disabled]="action.busy()" (click)="discard()">{{ 'staff.bill.discard' | t }}</button>
+</rc-dialog>

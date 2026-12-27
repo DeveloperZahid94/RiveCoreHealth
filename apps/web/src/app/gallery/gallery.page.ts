@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DOCUMENT, effect, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { Alert, Dialog, EmptyState, Field, Icon, InputDirective, type Period, WeekHours } from '@rivecore/ui';
+import { Alert, Combobox, Dialog, EmptyState, Field, Icon, InputDirective, type Period, ToothChart, type ToothMark, WeekHours } from '@rivecore/ui';
 import { ToastService } from '@rivecore/web-core';
 
 /**
@@ -9,7 +9,7 @@ import { ToastService } from '@rivecore/web-core';
  */
 @Component({
   selector: 'rc-gallery-page',
-  imports: [Alert, Dialog, EmptyState, Field, Icon, InputDirective, ReactiveFormsModule, WeekHours],
+  imports: [Alert, Combobox, Dialog, EmptyState, Field, Icon, InputDirective, ReactiveFormsModule, ToothChart, WeekHours],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './gallery.page.html',
   styles: `
@@ -30,7 +30,16 @@ export default class GalleryPage {
   protected readonly week = new FormControl<Period[]>([
     { weekday: 1, from: '09:00', to: '13:00', roomId: '1' }, { weekday: 1, from: '14:00', to: '18:00' }, { weekday: 3, from: '09:00', to: '13:00' }, { weekday: 3, from: '12:00', to: '15:00' },
   ]);
+  protected readonly teeth = signal<readonly number[]>([16]);
+  protected tapTooth = (t: number) => this.teeth.update((all) => (all.includes(t) ? all.filter((x) => x !== t) : [...all, t]));
+  protected readonly toothWords = (tooth: number) => `tooth ${tooth}`;
+  /** Every symbol, in every layer. */
+  protected readonly toothMarks = new Map<number, ToothMark[]>((['there', 'planned', 'today'] as const).flatMap((layer, i) =>
+    [['surface', 'dots'], ['surface', 'fill'], ['surface', 'line'], ['root', 'line'], ['root', 'circle'], ['crown', 'ring'], ['crown', 'line'], ['presence', 'cross'], ['presence', 'screw'], ['presence', 'bridge'], ['presence', 'up'], ['presence', 'lock'], ['fracture', 'bolt'], ['mobility', 'wave'], ['presence', 'check'], ['other', 'other']]
+      .map(([slot, symbol], n): [number, ToothMark[]] => [[[18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28], [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38], [55, 54, 53, 52, 51, 61, 62, 63, 64, 65, 85, 84, 83, 82, 81, 71]][i][n], [{ slot, symbol, surfaces: ['M', 'O'], layer, finding: symbol === 'dots', label: `${symbol}, ${layer}` }]])));
   protected readonly lastResult = signal('');
+  protected readonly findFruit = async (text: string) => ['Apple', 'Apricot', 'Banana', 'Cherry'].filter((f) => f.toLowerCase().includes(text.toLowerCase())).map((label) => ({ label, value: label }));
+  protected readonly asTyped = (text: string) => `Use "${text}" as typed`;
 
   constructor() {
     const root = inject(DOCUMENT).documentElement;

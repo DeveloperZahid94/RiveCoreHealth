@@ -1,13 +1,12 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import type { AuthRealm } from '@rivecore/contracts';
 import type { RealmAuth } from './realm-auth';
 
 const WARN_MS = 60_000;
-const key = (realm: AuthRealm) => `rc-active-${realm}`;
+const key = (realm: string) => `rc-active-${realm}`;
 
 /** A time only, nothing about people. All tabs share it, and it survives closing the browser. */
-export function noteActivity(realm: AuthRealm): void {
+export function noteActivity(realm: string): void {
   try {
     localStorage.setItem(key(realm), String(Date.now()));
   } catch {

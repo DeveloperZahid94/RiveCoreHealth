@@ -24,12 +24,12 @@ export type Slot = z.infer<typeof slotSchema>;
 export const appointmentLineSchema = z.object({
   id: z.uuid(), version: z.number().int(), branchId: z.uuid(), patient: patientLineSchema, practitionerId: z.uuid(), practitioner: z.string(),
   roomId: z.uuid().nullable(), room: z.string().nullable(), serviceId: z.uuid(), service: z.string(), day: z.string(), from: z.string(), to: z.string(), durationMin: z.number().int(),
-  status: z.enum(APPOINTMENT_STATUSES), overbooked: z.boolean(), source: z.enum(['staff', 'portal']), seriesId: z.uuid().nullable(), note: z.string().nullable(), token: z.number().int().nullable(),
+  status: z.enum(APPOINTMENT_STATUSES), /** Asked for online; nobody has answered yet. */ needsApproval: z.boolean(), overbooked: z.boolean(), source: z.enum(['staff', 'portal']), seriesId: z.uuid().nullable(), note: z.string().nullable(), token: z.number().int().nullable(),
 });
 export type AppointmentLine = z.infer<typeof appointmentLineSchema>;
 
 const trailSchema = z.object({
-  kind: z.enum(['booked', 'moved', 'changed', 'confirmed', 'cancelled', 'no_show', 'checked_in', 'check_in_undone', 'started', 'completed', 'left', 'no_answer']),
+  kind: z.enum(['requested', 'approved', 'booked', 'moved', 'changed', 'confirmed', 'cancelled', 'no_show', 'checked_in', 'check_in_undone', 'started', 'completed', 'left', 'no_answer']),
   at: z.string(), via: z.enum(['staff', 'link', 'portal', 'system']), by: z.string().nullable(),
 });
 export type TrailKind = z.infer<typeof trailSchema>['kind'];
@@ -68,6 +68,8 @@ export const cancelSchema = z.object({ reason: z.string().trim().min(1).max(200)
 export const ticketSchema = z.object({
   id: z.uuid(), number: z.number().int(), patient: patientLineSchema, practitionerId: z.uuid().nullable(), practitioner: z.string().nullable(), service: z.string().nullable(), room: z.string().nullable(),
   appointmentAt: z.string().nullable(), status: z.enum(TICKET_STATUSES), note: z.string().nullable(), arrivedAt: z.string(), calledAt: z.string().nullable(), startedAt: z.string().nullable(), endedAt: z.string().nullable(),
+  /** The visit written for it, and whether the nurse has measured. */
+  visitId: z.uuid().nullable(), measured: z.boolean(),
 });
 export type Ticket = z.infer<typeof ticketSchema>;
 export const queueSchema = z.object({ me: z.uuid().nullable(), now: z.string(), practitioners: z.array(z.object({ id: z.uuid(), name: z.string() })), tickets: z.array(ticketSchema) });
@@ -87,6 +89,7 @@ export const recallUpdateSchema = z.object({ version, reason: recallText, dueOn:
 export const recallQuerySchema = z.object({ days: z.coerce.number().int().min(0).max(366) });
 export const recallSchema = z.object({
   id: z.uuid(), version: z.number().int(), patient: patientLineSchema, reason: z.string().nullable(), dueOn: z.string(), overdue: z.boolean(), status: z.enum(['due', 'contacted']), practitioner: z.string().nullable(),
+  emailedOn: z.string().nullable(), /** Booked something already. */ nextVisit: z.string().nullable(),
 });
 export type Recall = z.infer<typeof recallSchema>;
 

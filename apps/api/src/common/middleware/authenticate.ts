@@ -30,21 +30,22 @@ function identity<R extends Realm>(req: Request, realm: R): Identities[R] {
 }
 
 /** The signed-in person themselves, for their own password, devices and two-step sign-in. */
-export function ownIdentity(req: Request, realm: 'staff' | 'platform'): { subject: string; sessionId: string } {
-  const me = realm === 'staff' ? identity(req, 'staff') : identity(req, 'platform');
-  return { subject: 'userId' in me ? me.userId : me.adminId, sessionId: me.sessionId };
+export function ownIdentity(req: Request, realm: Realm): { subject: string; sessionId: string } {
+  const me = identity(req, realm);
+  return { subject: 'userId' in me ? me.userId : 'adminId' in me ? me.adminId : me.patientAccountId, sessionId: me.sessionId };
 }
 
+const meta = (req: Request) => ({ ...requestMeta(req), answered: () => void (req.answered = true) });
 /** Database contexts, built strictly from the verified token. */
 export const tenantContext = (req: Request): TenantContext => {
   const { tenantId, userId } = identity(req, 'staff');
-  return { tenantId, userId, ...requestMeta(req) };
+  return { tenantId, userId, ...meta(req) };
 };
 export const portalContext = (req: Request): PortalContext => {
-  const { tenantId, patientAccountId } = identity(req, 'patient');
-  return { tenantId, patientAccountId, ...requestMeta(req) };
+  const { tenantId, patientAccountId, codeAt } = identity(req, 'patient');
+  return { tenantId, patientAccountId, codeAt, ...meta(req) };
 };
 export const platformContext = (req: Request): PlatformContext => {
   const { adminId } = identity(req, 'platform');
-  return { adminId, ...requestMeta(req) };
+  return { adminId, ...meta(req) };
 };

@@ -1,0 +1,47 @@
+<h1 class="rc-page-title">{{ 'portal.nav.records' | t }}</h1>
+<rc-load-state [of]="me" />
+@if (me.hasValue()) {
+  <div class="rc-stack">
+    @if (people().length > 1) {
+      <div class="rc-row" role="group" [attr.aria-label]="'portal.records.whose' | t">@for (p of people(); track p.patientId) {<button type="button" class="rc-btn" [attr.aria-pressed]="p.patientId === person()?.patientId" (click)="choose(p.patientId)">{{ p.fullName }}</button>}</div>
+    }
+    @if (person(); as p) {
+      @if (p.closed) {<rc-alert kind="info">{{ 'portal.records.grownUp' | t: { name: p.fullName } }}</rc-alert>}
+      @else if (!p.verified) {<rc-empty-state icon="lock" [heading]="'portal.records.unverified' | t" [text]="'portal.records.unverifiedText' | t" />}
+      @else {
+        <rc-unlock #unlock [of]="records" />
+        @if (records.hasValue() && !unlock.needed()) {
+          <section class="rc-card" aria-labelledby="rx"><h2 id="rx">{{ 'portal.records.rx' | t }}</h2>
+            <ul>@for (r of records.value().prescriptions; track r.id) {<li><span><strong>{{ r.day | day: 'short' }}</strong>, {{ r.practitioner }}<br />{{ rxStatus[r.status] | t }}</span>
+              <a class="rc-btn" [routerLink]="store.base() + '/records/rx/' + r.id" [attr.aria-label]="'portal.records.openRx' | t: { day: r.day | day: 'short' }">{{ 'portal.open' | t }}</a></li>} @empty {<li class="rc-muted">{{ 'portal.records.noRx' | t }}</li>}</ul></section>
+          <section class="rc-card" aria-labelledby="docs"><h2 id="docs">{{ 'portal.records.docs' | t }}</h2>
+            <ul>@for (d of records.value().documents; track d.id) {<li><span><strong>{{ d.title }}</strong><br />{{ d.day | day: 'short' }}</span>
+              <button type="button" class="rc-btn" [attr.aria-label]="'portal.records.download' | t: { name: d.title }" (click)="unlock.run(download.bind(this, d.id, d.title))"><rc-icon name="download" /></button></li>} @empty {<li class="rc-muted">{{ 'portal.records.noDocs' | t }}</li>}</ul></section>
+        }
+        <rc-load-state [of]="bills" />
+        @if (bills.hasValue()) {
+          @let b = bills.value();
+          @for (plan of b.plans; track plan.id) {
+            <section class="rc-card rc-stack" [attr.aria-label]="plan.name">
+              <div><h2>{{ plan.name }}</h2><p class="rc-muted">{{ 'portal.plan.by' | t: { name: plan.practitioner } }}@if (plan.presentedOn) {, {{ plan.presentedOn | day: 'short' }}}</p></div>
+              <ul>@for (i of plan.items; track i.id) {<li><span>{{ i.name }}@if (i.toothText) {, {{ i.toothText }}}@if (i.quantity > 1) { × {{ i.quantity }}}@if (i.done) {<br /><span class="rc-badge rc-badge-success"><rc-icon name="check" />{{ 'portal.plan.itemDone' | t }}</span>}</span><span>{{ i.amount | money }}</span></li>}</ul>
+              <p class="total"><span>{{ 'portal.bill.total' | t }}</span><span>{{ plan.total | money }}</span></p>
+              @if (plan.note) {<p>{{ plan.note }}</p>}
+              @if (plan.status === 'presented') {<p class="rc-muted">{{ 'portal.plan.estimate' | t }}</p><div><button type="button" class="rc-btn rc-btn-primary" (click)="ask(plan)">{{ 'portal.plan.accept' | t }}</button></div>}
+              @else {<p><span class="rc-badge rc-badge-success"><rc-icon name="check" />{{ 'portal.plan.accepted' | t }}</span></p>}
+            </section>
+          }
+          <section class="rc-card rc-stack" aria-labelledby="bills"><h2 id="bills">{{ 'portal.records.bills' | t }}</h2>
+            <p>{{ 'portal.bill.balance' | t }}<br /><span class="due">{{ b.balance | money }}</span></p>
+            <ul>@for (i of b.invoices; track i.id) {<li><span><strong>{{ i.number }}</strong>, {{ i.day | day: 'short' }}<br />{{ i.total | money }} <span class="rc-badge" [class]="billStatus[i.status].badge">{{ billStatus[i.status].label | t }}</span></span>
+              <a class="rc-btn" [routerLink]="store.base() + '/records/bills/' + i.id" [attr.aria-label]="'portal.records.openBill' | t: { n: i.number }">{{ 'portal.open' | t }}</a></li>} @empty {<li class="rc-muted">{{ 'portal.records.noBills' | t }}</li>}</ul></section>
+        }
+        <rc-dialog #dialog [heading]="'portal.plan.acceptTitle' | t">
+          @if (plan(); as x) {<p>{{ 'portal.plan.acceptText' | t: { name: x.name, total: x.total | money } }}</p>}
+          <ng-container rcDialogActions><button type="button" class="rc-btn" (click)="dialog.close()">{{ 'portal.back' | t }}</button>
+            @if (plan(); as x) {<button type="button" class="rc-btn rc-btn-primary" (click)="dialog.close(); unlock.run(accept.bind(this, x))">{{ 'portal.plan.accept' | t }}</button>}</ng-container>
+        </rc-dialog>
+      }
+    } @else {<section class="rc-card rc-stack"><h2>{{ 'portal.records.nobody' | t }}</h2><p>{{ 'portal.records.nobodyText' | t }}</p><rc-person-form [me]="me.value()" (saved)="me.reload()" /></section>}
+  </div>
+}

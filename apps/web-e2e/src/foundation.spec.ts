@@ -3,7 +3,7 @@ import { accessible, noSideScroll } from './helpers';
 
 for (const [area, url, heading] of [
   ['staff', '/', 'Sign in'],
-  ['portal', '/c/demo', 'Online booking'],
+  ['portal', '/c/no-such-clinic', 'Online booking'],
   ['platform', '/platform', 'Sign in'],
 ]) {
   test(`the ${area} area loads on its own, is accessible and fits the screen`, async ({ page }) => {

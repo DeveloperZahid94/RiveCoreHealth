@@ -39,10 +39,15 @@
         <p class="rc-muted">{{ 'auth.twoStep.required' | t }}</p>
       } @else if (auth.realm === 'staff') {
         <form class="rc-stack" [formGroup]="confirmForm" (ngSubmit)="startOrStop(on)" novalidate>
-          @if (confirmState.summary() && !confirmState.error('password')) {<rc-alert [requestId]="confirmState.requestId()">{{ confirmState.summary() }}</rc-alert>}
+          @if (confirmState.summary() && !confirmState.error('password') && !confirmState.error('code')) {<rc-alert [requestId]="confirmState.requestId()">{{ confirmState.summary() }}</rc-alert>}
           <rc-field [label]="'auth.currentPassword' | t" [error]="confirmState.error('password')" [required]="true">
             <input rcInput type="password" formControlName="password" autocomplete="current-password" />
           </rc-field>
+          @if (on) {
+            <rc-field [label]="'auth.code.label' | t" [error]="confirmState.error('code')" [required]="true">
+              <input rcInput formControlName="code" inputmode="numeric" autocomplete="one-time-code" />
+            </rc-field>
+          }
           <div><button class="rc-btn" [class.rc-btn-danger]="on" [disabled]="confirmState.busy()" [attr.aria-busy]="confirmState.busy()">{{ (on ? 'auth.twoStep.stop' : 'auth.twoStep.start') | t }}</button></div>
         </form>
       }

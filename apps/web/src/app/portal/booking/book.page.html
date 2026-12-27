@@ -1,0 +1,87 @@
+@if (done(); as v) {
+  <section class="rc-card rc-stack" role="status">
+    <span class="tick"><rc-icon [name]="v.needsApproval ? 'clock' : 'check'" /></span>
+    <h1>{{ (v.needsApproval ? 'portal.done.asked' : 'portal.done.booked') | t }}</h1>
+    <p class="when">{{ v.day | day }}, {{ v.from }}</p>
+    <p>{{ v.patient }}<br />{{ v.service }}, {{ v.practitioner }}<br />{{ v.branch }}@if (v.address) {<br /><span class="lines">{{ v.address }}</span>}</p>
+    <p>{{ (v.needsApproval ? 'portal.done.askedText' : 'portal.done.bookedText') | t }}</p>
+    <p class="rc-muted">{{ (v.canCancel ? 'portal.policyCancel' : 'portal.visits.late') | t: { n: store.clinic()?.cancelHours ?? 0 } }}</p>
+  </section>
+  <div class="rc-stack after"><rc-visit-tools [visit]="v" /><a class="rc-btn rc-btn-primary" [routerLink]="store.base() + '/visits'">{{ 'portal.done.visits' | t }}</a></div>
+} @else if (!store.clinic()?.booking) {
+  <rc-alert kind="info">{{ 'portal.callToBook' | t }}</rc-alert>
+} @else {
+  <h1 class="rc-page-title">{{ 'portal.book' | t }}</h1>
+  <p class="progress"><strong>{{ 'portal.step.of' | t: { n: number(), of: steps.length } }}</strong> {{ title[at()] | t }}</p>
+  <div class="bar" aria-hidden="true">@for (s of steps; track s) {<span [class.on]="$index < number()"></span>}</div>
+
+  @if (at() !== 'what' && chosenService(); as s) {
+    <div class="chosen">
+      <p><strong>{{ s.name }}</strong>@if (branches().length > 1) {, {{ branch()?.name }}}<br />
+        @if (slot(); as h) {{{ h.day | day }}, {{ h.time }}, {{ h.practitioner }}} @else {{{ practitioner()?.name ?? ('portal.anyone' | t) }}}</p>
+      @if (slot()) {<p class="hold" [class.soon]="left() <= 60"><rc-icon name="clock" />{{ 'portal.hold.left' | t: { time: clock() } }}</p>}
+      @if (left() > 0 && left() <= 60) {<p class="longer" role="status">{{ 'portal.hold.soon' | t }} <button type="button" class="rc-btn" [disabled]="holding() || state.busy()" (click)="keep()">{{ 'portal.hold.keep' | t }}</button></p>}
+    </div>
+  }
+
+  @switch (at()) {
+    @case ('what') {
+      <div class="rc-stack">
+        @if (branches().length > 1) {
+          <fieldset class="rc-group choices"><legend>{{ 'portal.what.branch' | t }}</legend>
+            @for (b of branches(); track b.id) {<label class="choice"><input type="radio" name="branch" [value]="b.id" [checked]="b.id === branchId()" (change)="chooseBranch(b.id)" /><span><strong>{{ b.name }}</strong>@if (b.address) {<br /><span class="rc-muted">{{ b.address }}</span>}</span></label>}
+          </fieldset>
+        }
+        @if (branchId()) {
+          <fieldset class="rc-group choices"><legend>{{ 'portal.what.service' | t }}</legend>
+            @for (s of services(); track s.id) {<label class="choice"><input type="radio" name="service" [value]="s.id" [checked]="s.id === serviceId()" (change)="chooseService(s.id)" /><span><strong>{{ s.name }}</strong><br /><span class="rc-muted">{{ 'portal.minutes' | t: { n: s.durationMin } }}@if (s.price) { · {{ s.price | money }}}</span></span></label>} @empty {<p>{{ 'portal.what.none' | t }}</p>}
+          </fieldset>
+        }
+        @if (people().length > 1) {
+          <fieldset class="rc-group choices"><legend>{{ 'portal.what.with' | t }}</legend>
+            <label class="choice"><input type="radio" name="with" value="" [checked]="!practitioner()" (change)="choosePractitioner('')" /><span><strong>{{ 'portal.anyone' | t }}</strong><br /><span class="rc-muted">{{ 'portal.what.anyoneHint' | t }}</span></span></label>
+            @for (p of people(); track p.id) {<label class="choice"><input type="radio" name="with" [value]="p.id" [checked]="p.id === practitioner()?.id" (change)="choosePractitioner(p.id)" /><span><strong>{{ p.name }}</strong>@if (p.specialties.length) {<br /><span class="rc-muted">{{ p.specialties.join(', ') }}</span>}</span></label>}
+          </fieldset>
+        }
+        <div><button type="button" class="rc-btn rc-btn-primary" [disabled]="!chosenService()" (click)="go('when')">{{ 'portal.next' | t }}</button></div>
+      </div>
+    }
+    @case ('when') {
+      @if (notice()) {<rc-alert kind="warning">{{ notice() }}</rc-alert>}
+      <rc-time-picker [branchId]="branchId()" [serviceId]="serviceId()" [practitionerId]="practitioner()?.id ?? ''" [busy]="holding()" [version]="asked()" (picked)="pick($event)" />
+    }
+    @case ('who') {
+      @if (!auth.session()) {
+        <section class="rc-card rc-stack"><h2>{{ 'portal.who.email' | t }}</h2><p>{{ 'portal.who.why' | t }}</p><rc-code-form /></section>
+      } @else {
+        <rc-load-state [of]="me" />
+        @if (me.hasValue()) {
+          @if (open().length && !adding()) {
+            <div class="choices" role="group" [attr.aria-label]="'portal.step.who' | t">
+              @for (p of open(); track p.patientId) {<button type="button" class="rc-btn person" (click)="choosePerson(p.patientId)"><rc-icon name="user" /><span><strong>{{ p.fullName }}</strong><br /><span class="rc-muted">{{ relation[p.relation] | t }}</span></span></button>}
+              <button type="button" class="rc-btn person" (click)="adding.set(true)"><rc-icon name="plus" />{{ 'portal.who.other' | t }}</button>
+            </div>
+          } @else {
+            <section class="rc-card rc-stack"><h2>{{ 'portal.who.details' | t }}</h2>
+              <rc-person-form [me]="me.value()" [branchId]="branchId()" (saved)="added($event)">@if (open().length) {<button type="button" class="rc-btn" (click)="adding.set(false)">{{ 'portal.back' | t }}</button>}</rc-person-form></section>
+          }
+        }
+      }
+    }
+    @case ('confirm') {
+      <form class="rc-card rc-stack" [formGroup]="form" (ngSubmit)="confirm()" novalidate>
+        <h2>{{ 'portal.confirm.check' | t }}</h2>
+        @if (state.summary()) {<rc-alert [requestId]="state.requestId()">{{ state.summary() }}</rc-alert>}
+        <dl class="rc-facts">
+          <div><dt>{{ 'portal.confirm.for' | t }}</dt><dd>{{ patient()?.fullName }}</dd></div>
+          <div><dt>{{ 'portal.confirm.where' | t }}</dt><dd>{{ branch()?.name }}@if (branch()?.address; as a) {<br /><span class="lines">{{ a }}</span>}</dd></div>
+          @if (chosenService()?.price; as p) {<div><dt>{{ 'portal.confirm.price' | t }}</dt><dd>{{ p | money }}</dd></div>}
+        </dl>
+        <rc-field [label]="'portal.confirm.note' | t" [hint]="'portal.confirm.noteHint' | t" [error]="state.error('note')"><textarea rcInput rows="2" maxlength="300" formControlName="note"></textarea></rc-field>
+        <p class="rc-muted">{{ 'portal.policyCancel' | t: { n: store.clinic()?.cancelHours ?? 0 } }}@if (store.clinic()?.policy; as p) {<br /><span class="lines">{{ p }}</span>}</p>
+        <button class="rc-btn rc-btn-primary" [disabled]="state.busy()" [attr.aria-busy]="state.busy()">{{ (store.clinic()?.approval ? 'portal.confirm.ask' : 'portal.confirm.book') | t }}</button>
+      </form>
+    }
+  }
+  @if (at() !== 'what') {<p class="back"><button type="button" class="rc-btn rc-btn-quiet" (click)="go(steps[number() - 2])"><rc-icon name="back" />{{ 'portal.back' | t }}</button></p>}
+}

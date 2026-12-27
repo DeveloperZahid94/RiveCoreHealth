@@ -23,11 +23,11 @@ A status changes only through the function named for that change. Any other tran
 | Appointment | `held` → `booked` → `confirmed` → `checked_in` → `in_consultation` → **`completed`**. From `held`: **`expired`**. From `booked` or `confirmed`: **`cancelled`**, `no_show`. A patient who comes late after all is checked in from `no_show`. A check-in by mistake can be undone. Who leaves before being seen: `cancelled`. Rescheduling changes the time and keeps the status, with a trail entry |
 | Queue ticket | `waiting` → `called` → `in_consultation` → **`done`**. From `waiting` or `called`: `skipped` → `waiting`, or **`left`** |
 | Visit | `open` → **`signed`**. An open visit with no content can be **`discarded`**. After signing, only addenda |
-| Prescription | `draft` → `issued` → `partly_dispensed` → **`dispensed`**. From `draft` or `issued`: **`cancelled`**. An issued prescription expires after a clinic-set number of days: **`expired`** |
-| Treatment plan | `draft` → `presented` → `accepted` → `in_progress` → **`completed`**. From `presented`: **`declined`**. An accepted plan is changed by a new revision, not by editing |
+| Prescription | `draft` → `issued` → `partly_dispensed` → **`dispensed`**. From `draft` or `issued`: **`cancelled`**. The pharmacist can close a line with less than was prescribed. An issued prescription expires after a clinic-set number of days: **`expired`** |
+| Treatment plan | `draft` → `presented` → `accepted` → `in_progress` → **`completed`**; the last two follow from signed visits. From `presented`: **`declined`** or back to `draft`. From `accepted`: **`stopped`**. An accepted plan is changed by a new version; it stays valid until the new one is accepted, then it is **`replaced`** |
 | Invoice | `draft` → `issued` → `partly_paid` → **`paid`**. From `draft`: **`discarded`**. From `issued` with no payments: **`void`**. Otherwise corrected by credit note |
-| Purchase order | `draft` → `approved` → `sent` → `partly_received` → **`received`**. From any state before `received`: **`closed`** (short) or **`cancelled`** (nothing received) |
-| Stock transfer | `draft` → `sent` → **`received`**. From `draft`: **`cancelled`**. A sent transfer that is refused is received and sent back; it is never deleted |
+| Purchase order | `draft` → `approved` → `sent` → `partly_received` → **`received`**. From `approved` on: **`closed`** (nothing more is coming). A draft: **`cancelled`** |
+| Stock transfer | `sent` → **`received`**; within one branch received at once. A sent transfer that is refused is received and sent back; it is never deleted |
 | Tenant | See 10.3 |
 
 Unsigned visits older than a clinic-set number of days appear on the doctor's and owner's dashboards. They are never signed automatically.
@@ -38,15 +38,19 @@ A clinic must never be suddenly cut off from its patients' records over a late p
 
 | Tenant status | Staff can | Portal | Moves on when |
 |---|---|---|---|
-| `trial` | Everything in the plan | On | Trial ends: to `active` if a plan is set, otherwise `read_only` |
-| `active` | Everything in the plan | On | Renewal date passes unpaid: `past_due` |
+| `trial` | Everything in the plan | On | Trial ends: to `active` if it is paid beyond that day, otherwise `read_only` |
+| `active` | Everything in the plan | On | The last paid day passes: `past_due`. Without a last paid day nothing moves |
 | `past_due` | Everything, with a banner for the owner | On | Grace period ends (default 14 days): `read_only` |
 | `read_only` | Read, print and export everything. No new records | Existing appointments visible; no new bookings | Default 30 days: `suspended` |
 | `suspended` | Owner only: sign in, see the notice, export data | Off, with a notice | Paid: `active`. Closed by request: `closed` |
 | `closed` | Nothing | Off | Deleted only by the verified backup-then-delete procedure, after the retention period |
 
 - Super Admins can move a tenant to any status by hand, with a reason; manual suspension for abuse skips the steps.
-- Every change emails the owner in advance (7 days, 1 day, on the day).
+- Every change emails the owners in advance (7 days, 1 day, on the day).
+- A Super Admin or Billing records payments by hand. A payment that covers today opens a clinic again that the calendar had narrowed; a status set by hand stays until it is changed by hand.
+- **Deletion**: 30 days after closing, a Super Admin makes a backup, downloads it, and chooses the downloaded file again. The browser computes its checksum and the server compares it, and compares the number of rows with the clinic as it is now. Only then everything is deleted, with name, reason and password. The server keeps the archive 30 days longer.
+- **Bringing it back**: `npm run clinic:restore -- --file <archive>` on the server, all or nothing. The clinic returns closed; people choose new passwords, because the backup never holds any.
+- **Demo clinics** are filled with invented people, send patients no email, and are removed after 30 days or by a click.
 - `core.assert_tenant_writable()` is called by every writing function; `core.assert_tenant_readable()` by every reading one.
 
 ## 10.4 When the connection drops
@@ -70,24 +74,25 @@ True offline working (a local queue with conflict handling) is a v2 topic, and o
 | Open visit | One writer at a time. A second clinician sees "Dr A is editing" and opens it read-only, or takes over with a click that is logged. The nurse's vitals are a separate section and never block the doctor |
 | Appointments | Last move wins if it passes the exclusion constraint; everyone's calendar updates live |
 | Invoice draft | Version check; the second saver sees what changed |
-| Stock documents | Version check on drafts; posting is atomic |
+| Stock documents | No drafts; posting is atomic. Orders: version check |
 | Settings | Version check |
 
 ## 10.6 Bringing a clinic in
 
-Most clinics arrive with spreadsheets or an old system. Import is part of onboarding, run by the owner or by platform staff under a support grant.
+Most clinics arrive with spreadsheets or an old system. Import is part of onboarding. Only the owner or an admin who works in all branches can do it: a support visit is read-only (6.6).
 
 | Step | What happens |
 |---|---|
 | 1. Templates | Download CSV templates: patients, services, items, suppliers, opening stock, outstanding balances |
-| 2. Upload | The file is checked row by row. Nothing is written yet |
+| 2. Upload | At most 5,000 rows in one file. Each row is tried through the same functions as the screens and taken back again: what the review promises, the import does |
 | 3. Review | A report: rows ready, rows with errors (downloadable with reasons), likely duplicates |
 | 4. Commit | One transaction per file. Every imported row is tagged with the import batch |
-| 5. Undo | A batch can be rolled back until any of its rows has been used |
+| 5. Undo | At any time. Rows nobody used or opened since are taken back; the others stay, and the page says how many |
 
 - Existing patient numbers can be kept as the MRN; the sequence continues after the highest.
-- Opening stock is posted as a goods receipt with batch and expiry, so the ledger starts clean.
-- Outstanding balances come in as one opening invoice per patient.
+- Opening stock is posted as a goods receipt with batch and expiry, so the ledger starts clean. Undoing it counts the untouched batches to zero: the history of stock is never erased.
+- Outstanding balances come in as one opening invoice per patient. It counts as money owed, not as revenue. Undoing it makes a credit note.
+- One file at a time in a clinic. A second one is told to wait.
 - Old clinical notes are not parsed. They are attached to the patient as documents.
 
 ## 10.7 Letting a clinic leave
@@ -96,7 +101,8 @@ The clinic owns its data. An owner can request a full export at any time, in eve
 
 - Patients, visits, prescriptions, dental charts, appointments, invoices, payments, items and the stock ledger as CSV and JSON, with a data dictionary.
 - Documents and images in their original format, in folders per patient.
-- Delivered as an encrypted archive through a single-use link, built by a background job. The request and the download are audited, and need the owner's password and TOTP if enabled.
+- An ordinary ZIP, built by a background job from one moment in time, kept in the private file store for three days. The owner is told by email. The request and each download are audited and need the owner's password, and the two-step code if enabled. The download address holds no secret: permission is a sealed cookie for that one file, for one minute.
+- The archive itself is not encrypted: it must open anywhere, also in ten years. The page and the email say to keep it in a safe place.
 
 This is also the answer to a patient's request for a copy of their record: the same export, for one patient.
 
@@ -123,6 +129,7 @@ Email is the only message channel in v1, so it must be dependable.
 - Sign-in codes and security notices go on a separate, higher-priority queue from reminders.
 - Rate limits per clinic stop one clinic from harming the shared sending reputation.
 - No clinical content in any email. Links open the portal, which asks for sign-in.
+- Recall emails are off until the clinic turns them on (Settings, Booking). They go out once for each recall, from a week before it is due, not to patients who have booked already.
 - Marketing-style messages (recalls, greetings) carry an unsubscribe link and respect opt-in. Appointment confirmations and security messages do not need opt-in.
 
 ## 10.10 Devices at the clinic
@@ -133,7 +140,7 @@ Email is the only message channel in v1, so it must be dependable.
 | Receipt printer | Browser printing to 80 mm layouts |
 | Label printer | Browser printing to label-size layouts for dispensing labels |
 | A4/A5 printer | Prescriptions, invoices, certificates, day sheet |
-| Tablet | Staff area at the dental chair and for patient signatures on consent forms |
+| Tablet | Staff area at the dental chair (drawing a signature on the screen comes later; until then the estimate is printed, signed and scanned) |
 | Waiting-room screen | A read-only queue page opened with a revocable display link: token numbers only, no sign-in, no names |
 | Camera | Patient photo and document capture through the browser |
 

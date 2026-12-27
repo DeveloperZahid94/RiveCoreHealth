@@ -36,7 +36,7 @@ export default class AccountPage {
   protected readonly twoStep = resource({ loader: () => firstValueFrom(this.http.get<TwoStepState>(`${this.url}/two-step`)) });
   protected readonly setup = signal<TwoStepSetup | undefined>(undefined);
   protected readonly recoveryCodes = signal<string[] | undefined>(undefined);
-  protected readonly confirmForm = this.fb.group({ password: ['', Validators.required] });
+  protected readonly confirmForm = this.fb.group({ password: ['', Validators.required], code: [''] });
   protected readonly confirmState = new FormState(this.confirmForm);
   protected readonly codeForm = this.fb.group({ code: ['', Validators.required] });
   protected readonly codeState = new FormState(this.codeForm);
@@ -52,7 +52,7 @@ export default class AccountPage {
   }
 
   protected async startOrStop(on: boolean): Promise<void> {
-    const setup = await this.confirmState.submit(() => this.post<TwoStepSetup | null>(on ? 'two-step/stop' : 'two-step/start', this.confirmForm.getRawValue()));
+    const setup = await this.confirmState.submit(() => this.post<TwoStepSetup | null>(on ? 'two-step/stop' : 'two-step/start', { password: this.confirmForm.getRawValue().password, ...(on ? { code: this.confirmForm.getRawValue().code } : {}) }));
     if (setup === undefined) return;
     this.confirmForm.reset();
     if (setup) this.setup.set(setup);

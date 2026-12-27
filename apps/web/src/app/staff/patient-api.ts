@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
-  API_BASE, type ConsentKind, type DocumentCategory, type HealthKind, type Patient, type PatientDocument, type PatientInput, type PatientLine, type PatientStatus, type Saved,
+  API_BASE, type ConsentKind, type DocumentInput, type HealthKind, type Patient, type PatientDocument, type PatientInput, type PatientLine, type PatientStatus, type Saved,
   type Severity, type TimelineEntry,
 } from '@rivecore/contracts';
 import { ApiError, I18n } from '@rivecore/web-core';
@@ -36,7 +36,7 @@ export class PatientApi {
   noKnownAllergies = (id: string, none: boolean) => this.put(`patients/${id}/no-known-allergies`, { none });
 
   documents = (id: string) => this.get<PatientDocument[]>(`patients/${id}/documents`);
-  addDocument = (id: string, data: { fileId: string; category: DocumentCategory; title: string; dated: string }) => this.post<{ id: string }>(`patients/${id}/documents`, data);
+  addDocument = (id: string, data: DocumentInput) => this.post<{ id: string }>(`patients/${id}/documents`, data);
   archiveDocument = (id: string) => this.post(`documents/${id}/archive`);
   giveConsent = (id: string, data: { kind: ConsentKind; givenOn: string; givenBy: string | null; documentId: string | null }) => this.post(`patients/${id}/consents`, data);
   withdrawConsent = (id: string) => this.post(`consents/${id}/withdraw`);

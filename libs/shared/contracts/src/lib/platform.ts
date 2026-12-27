@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { usageFields } from './administration';
 import { FEATURES, PLATFORM_ROLES, TENANT_STATUSES, THEMES } from './codes';
 
 const name = z.string().trim().min(2).max(120);
@@ -13,7 +14,11 @@ export type PlatformMe = z.infer<typeof platformMeSchema>;
 
 export const overviewSchema = z.object({
   byStatus: z.partialRecord(z.enum(TENANT_STATUSES), z.number().int()),
+  demos: z.number().int(),
   trialsEnding: z.array(z.object({ id: z.uuid(), name: z.string(), trialEndsAt: z.string() })),
+  nextSteps: z.array(z.object({ id: z.uuid(), name: z.string(), status: z.enum(TENANT_STATUSES), next: z.enum(TENANT_STATUSES), at: z.string() })),
+  failingJobs: z.number().int(),
+  supportWaiting: z.number().int(),
 });
 export type Overview = z.infer<typeof overviewSchema>;
 
@@ -46,7 +51,7 @@ export const clinicListQuerySchema = pageQuerySchema.extend({
 export const clinicListSchema = page(
   z.object({
     id: z.uuid(), name: z.string(), slug: z.string(), status: z.enum(TENANT_STATUSES),
-    plan: z.string(), categories: z.array(z.string()), createdAt: z.string(),
+    plan: z.string(), isDemo: z.boolean(), categories: z.array(z.string()), createdAt: z.string(),
   }),
 );
 export type ClinicList = z.infer<typeof clinicListSchema>;
@@ -63,8 +68,10 @@ export const clinicOnboardSchema = z.object({
   timezone: z.string().min(1).max(64),
   ownerName: z.string().trim().min(1).max(120),
   ownerEmail: z.email().max(254),
+  /** Filled with invented people and removed after 30 days. */
+  demo: z.boolean().default(false),
 });
-export type ClinicOnboard = z.infer<typeof clinicOnboardSchema>;
+export type ClinicOnboard = z.input<typeof clinicOnboardSchema>;
 
 const overrides = z.object({ maxBranches: limit.nullable(), maxStaff: limit.nullable(), maxStorageMb: limit.nullable() });
 export const clinicProfileSchema = z.object({
@@ -77,6 +84,8 @@ export const clinicSubscriptionSchema = overrides.extend({
   version: z.number().int().positive(),
   planCode: z.string().max(40),
   trialEndsAt: z.iso.datetime({ offset: true }).nullable(),
+  /** The last paid day; empty: no end agreed. */
+  paidUntil: z.iso.date().nullable(),
   /** Modules that differ from the plan. */
   features: z.partialRecord(z.enum(FEATURES), z.boolean()),
 });
@@ -84,10 +93,11 @@ export const clinicStatusSchema = z.object({ status: z.enum(TENANT_STATUSES), re
 
 export const clinicDetailSchema = z.object({
   id: z.uuid(), name: z.string(), slug: z.string(), status: z.enum(TENANT_STATUSES), statusReason: z.string().nullable(),
-  statusChangedAt: z.string(), planCode: z.string(), trialEndsAt: z.string().nullable(), currency: z.string(), theme: z.string(),
+  statusChangedAt: z.string(), planCode: z.string(), trialEndsAt: z.string().nullable(), paidUntil: z.string().nullable(), currency: z.string(), theme: z.string(),
+  isDemo: z.boolean(), demoEndsAt: z.string().nullable(), supportBy: z.enum(['owner', 'platform']), nextStep: z.object({ status: z.enum(TENANT_STATUSES), at: z.string() }).nullable(),
   createdAt: z.string(), version: z.number().int(), overrides, categories: z.array(z.string()),
   featureOverrides: z.partialRecord(z.enum(FEATURES), z.boolean()),
-  usage: z.object({ branches: z.number().int(), staff: z.number().int() }),
+  usage: z.object(usageFields),
   owners: z.array(z.object({
     id: z.uuid(), fullName: z.string(), email: z.string(), status: z.enum(['invited', 'active', 'disabled']), lastSignInAt: z.string().nullable(),
   })),

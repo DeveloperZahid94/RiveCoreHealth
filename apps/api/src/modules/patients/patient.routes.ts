@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import express, { type Request, type Response, Router } from 'express';
+import express, { type Request, type RequestHandler, Router } from 'express';
 import {
   consentInputSchema, documentInputSchema, documentSchema, fileRefSchema, fileSchema, healthItemInputSchema, healthItemUpdateSchema, mergeSchema, noAllergiesSchema,
   patientCreateSchema, patientDuplicateSchema, patientLineSchema, patientSchema, patientSearchSchema, patientUpdateSchema, restrictSchema, savedSchema, timelineSchema,
@@ -7,30 +7,22 @@ import {
 import { AppError } from '../../common/errors';
 import { idParam } from '../../common/http';
 import { tenantContext } from '../../common/middleware/authenticate';
+import { limiter } from '../../common/rate-limit';
 import type { Call, Database } from '../../infrastructure/database/db';
 import { cleanFile } from '../../infrastructure/files/clean-file';
 import type { FileStore } from '../../infrastructure/files/file-store';
-
-interface StoredFile {
-  id: string;
-  mime: string;
-}
+import { sendFile, type StoredFile } from '../../infrastructure/files/send-file';
 
 /** Patients and their files. Who may see what is decided in the database. */
 export function patientRoutes(db: Database, files: FileStore) {
   const router = Router();
   const run = <T>(req: Request, work: (call: Call<'app'>) => Promise<T>) => db.tenant(tenantContext(req), work);
-  const send = async (req: Request, res: Response, file: StoredFile | null) => {
-    if (!file) return void res.status(204).end();
-    const bytes = await files.read(tenantContext(req).tenantId, file.id);
-    // Never run as a page, whatever is in it.
-    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
-    res.setHeader('Content-Disposition', 'attachment');
-    res.type(file.mime).send(bytes);
-  };
+  const send = sendFile(files, tenantContext);
 
   // ---- Files: first the bytes, then the record that uses them, so that titles stay out of addresses and headers.
-  router.post('/files', express.raw({ type: 'application/octet-stream', limit: '15mb' }), async (req, res) => {
+  const uploads = limiter({ windowMinutes: 5, limit: 100, message: 'Many files at once. Please wait a few minutes.', key: (req) => tenantContext(req).userId });
+  const allowed: RequestHandler = async (req, _res, next) => (await run(req, (call) => call('app.media_allowed')), next()); // before the bytes are taken in
+  router.post('/files', uploads, allowed, express.raw({ type: 'application/octet-stream', limit: '15mb' }), async (req, res) => {
     if (!Buffer.isBuffer(req.body) || !req.body.length) throw new AppError(400, 'file_type', 'Choose a file');
     const { tenantId } = tenantContext(req);
     const { mime, bytes } = await cleanFile(req.body);

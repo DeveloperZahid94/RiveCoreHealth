@@ -19,7 +19,7 @@ BEGIN
         'roles', (SELECT jsonb_agg(jsonb_build_object('code', r.code, 'name', r.name, 'everyBranch', EXISTS (
                             SELECT 1 FROM core.role_permissions rp WHERE rp.role_code = r.code AND rp.permission_code = 'branch.all'))
                     ORDER BY array_position(ARRAY['owner', 'admin', 'branch_manager', 'doctor', 'nurse', 'receptionist', 'pharmacist', 'inventory_manager', 'cashier', 'accountant'], r.code))
-                    FROM core.roles r),
+                    FROM core.roles r WHERE r.code !~ '^support'),
         'specialties', (SELECT jsonb_agg(jsonb_build_object('code', s.code, 'name', s.name) ORDER BY s.name) FROM clinic.specialties s));
 END $$;
 
@@ -41,7 +41,7 @@ CREATE OR REPLACE FUNCTION core.can_manage_user(p_user uuid) RETURNS boolean
 LANGUAGE sql STABLE
 SET search_path = pg_catalog, pg_temp
 AS $$
-    SELECT EXISTS (SELECT 1 FROM core.users WHERE tenant_id = core.current_tenant() AND id = p_user AND archived_at IS NULL)
+    SELECT EXISTS (SELECT 1 FROM core.users WHERE tenant_id = core.current_tenant() AND id = p_user AND archived_at IS NULL AND support_until IS NULL)
        AND core.can_manage(ARRAY(SELECT role_code FROM core.user_roles WHERE tenant_id = core.current_tenant() AND user_id = p_user),
                            ARRAY(SELECT branch_id FROM core.user_branches WHERE tenant_id = core.current_tenant() AND user_id = p_user))
 $$;
@@ -70,7 +70,7 @@ BEGIN
                 'branchIds', (SELECT coalesce(jsonb_agg(b.branch_id), '[]') FROM core.user_branches b WHERE b.tenant_id = u.tenant_id AND b.user_id = u.id),
                 'twoStep', coalesce(a.two_step, false), 'lastSignInAt', a.last_sign_in_at,
                 'practitioner', (SELECT jsonb_build_object(
-                        'id', p.id, 'title', p.title, 'registrationNo', p.registration_no, 'portalVisible', p.portal_visible, 'active', p.archived_at IS NULL, 'version', p.version,
+                        'id', p.id, 'title', p.title, 'registrationNo', p.registration_no, 'portalVisible', p.portal_visible, 'about', p.about, 'hasPhoto', p.photo_file_id IS NOT NULL, 'active', p.archived_at IS NULL, 'version', p.version,
                         'specialties', (SELECT coalesce(jsonb_agg(x.specialty_code), '[]') FROM clinic.practitioner_specialties x WHERE x.tenant_id = p.tenant_id AND x.practitioner_id = p.id),
                         'services', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', x.service_id, 'price', x.price::text)), '[]') FROM clinic.practitioner_services x WHERE x.tenant_id = p.tenant_id AND x.practitioner_id = p.id))
                       FROM clinic.practitioners p WHERE p.tenant_id = u.tenant_id AND p.user_id = u.id))
@@ -94,7 +94,7 @@ BEGIN
     PERFORM core.assert_tenant_writable();
     PERFORM core.assert_permission('staff.manage');
     IF p_id IS NOT NULL THEN PERFORM core.assert_manage_user(p_id); END IF;
-    IF cardinality(v_roles) = 0 OR (SELECT count(*) FROM core.roles WHERE code = ANY (v_roles)) <> cardinality(v_roles) THEN
+    IF cardinality(v_roles) = 0 OR (SELECT count(*) FROM core.roles WHERE code = ANY (v_roles) AND code !~ '^support') <> cardinality(v_roles) THEN
         RAISE EXCEPTION 'Choose at least one role' USING ERRCODE = 'RC400', HINT = 'invalid_input';
     END IF;
     IF (SELECT count(*) FROM core.branches WHERE tenant_id = v_t AND id = ANY (v_branches) AND archived_at IS NULL) <> cardinality(v_branches) THEN
@@ -187,15 +187,15 @@ DECLARE v_t uuid := core.current_tenant(); v_id uuid; v_version int; v_services 
 BEGIN
     PERFORM core.assert_manage_user(p_user);
     IF p_version IS NULL THEN
-        INSERT INTO clinic.practitioners (tenant_id, user_id, title, registration_no, portal_visible)
-        VALUES (v_t, p_user, p_data ->> 'title', p_data ->> 'registrationNo', (p_data ->> 'portalVisible')::boolean) RETURNING id, version INTO v_id, v_version;
+        INSERT INTO clinic.practitioners (tenant_id, user_id, title, registration_no, portal_visible, about)
+        VALUES (v_t, p_user, p_data ->> 'title', p_data ->> 'registrationNo', (p_data ->> 'portalVisible')::boolean, nullif(btrim(p_data ->> 'about'), '')) RETURNING id, version INTO v_id, v_version;
     ELSE
         IF NOT (p_data ->> 'active')::boolean AND EXISTS (SELECT 1 FROM sched.appointments a JOIN clinic.practitioners x ON x.tenant_id = a.tenant_id AND x.id = a.practitioner_id
                 WHERE a.tenant_id = v_t AND x.user_id = p_user AND a.starts_at > now() AND a.status IN ('booked', 'confirmed')) THEN
             RAISE EXCEPTION 'This person still has appointments. Move or cancel them first.' USING ERRCODE = 'RC422', HINT = 'has_appointments';
         END IF;
         UPDATE clinic.practitioners
-           SET title = p_data ->> 'title', registration_no = p_data ->> 'registrationNo', portal_visible = (p_data ->> 'portalVisible')::boolean,
+           SET title = p_data ->> 'title', registration_no = p_data ->> 'registrationNo', portal_visible = (p_data ->> 'portalVisible')::boolean, about = nullif(btrim(p_data ->> 'about'), ''),
                archived_at = CASE WHEN (p_data ->> 'active')::boolean THEN NULL ELSE coalesce(archived_at, now()) END
          WHERE tenant_id = v_t AND user_id = p_user AND version = p_version RETURNING id, version INTO v_id, v_version;
         IF NOT FOUND THEN PERFORM core.raise_stale(EXISTS (SELECT 1 FROM clinic.practitioners WHERE user_id = p_user), 'profile'); END IF;

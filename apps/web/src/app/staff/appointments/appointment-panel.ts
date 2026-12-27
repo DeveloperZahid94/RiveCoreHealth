@@ -5,16 +5,18 @@ import { RouterLink } from '@angular/router';
 import type { Appointment, TrailKind } from '@rivecore/contracts';
 import { Alert, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
 import { ApiError, FormState, I18n, ToastService, TranslatePipe } from '@rivecore/web-core';
-import { DayPipe, OPEN, STATUS } from '../appointment-text';
+import { DayPipe, OPEN, statusOf } from '../appointment-text';
 import { BranchStore } from '../branch.store';
+import { ClinicalApi } from '../clinical-api';
 import { ClinicStore } from '../clinic.store';
 import { injectSaved } from '../forms';
+import { PortalDeskApi } from '../portal-api';
 import { SchedulingApi } from '../scheduling-api';
 import { type Choice, SlotPicker } from './slot-picker';
 
 const TRAIL: Record<TrailKind, string> = {
   booked: 'staff.trail.booked', moved: 'staff.trail.moved', changed: 'staff.trail.changed', confirmed: 'staff.trail.confirmed', cancelled: 'staff.trail.cancelled', no_show: 'staff.trail.noShow', checked_in: 'staff.trail.checkedIn',
-  check_in_undone: 'staff.trail.checkInUndone', started: 'staff.trail.started', completed: 'staff.trail.completed', left: 'staff.trail.left', no_answer: 'staff.trail.noAnswer',
+  requested: 'staff.trail.requested', approved: 'staff.trail.approved', check_in_undone: 'staff.trail.checkInUndone', started: 'staff.trail.started', completed: 'staff.trail.completed', left: 'staff.trail.left', no_answer: 'staff.trail.noAnswer',
 };
 const VIA = { staff: '', link: 'staff.trail.viaLink', portal: 'staff.trail.viaPortal', system: 'staff.trail.viaSystem' } as const;
 
@@ -40,13 +42,15 @@ export class AppointmentPanel {
   readonly closed = output();
   readonly changed = output();
   private readonly api = inject(SchedulingApi);
+  private readonly clinical = inject(ClinicalApi);
+  private readonly portal = inject(PortalDeskApi);
   private readonly toasts = inject(ToastService);
   private readonly i18n = inject(I18n);
   private readonly notices = injectSaved();
   private readonly branch = inject(BranchStore);
   protected readonly store = inject(ClinicStore);
   protected readonly heading = () => this.i18n.t('staff.visit.title');
-  protected readonly status = STATUS;
+  protected readonly statusOf = statusOf;
   protected readonly trail = TRAIL;
   protected readonly via = VIA;
   protected readonly data = resource({ params: () => this.id(), loader: ({ params }) => this.api.appointment(params) });
@@ -110,6 +114,8 @@ export class AppointmentPanel {
     this.notices.saved();
     this.finish();
   }
+  protected openVisit = (a: Appointment) => this.action.submit(() => this.clinical.open({ patientId: a.patient.id, branchId: a.branchId }));
+  protected approve = (a: Appointment) => this.do(() => this.portal.approve(a.id));
   protected confirm = (a: Appointment) => this.do(() => this.api.confirm(a.id));
   protected noShow = (a: Appointment) => this.do(() => this.api.noShow(a.id));
   protected async checkIn(a: Appointment): Promise<void> {

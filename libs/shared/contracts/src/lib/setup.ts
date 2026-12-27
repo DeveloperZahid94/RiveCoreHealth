@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { branchSchema, optionalEmail, optionalText } from './clinic';
-import { NUMBER_KINDS, PAYMENT_KINDS, ROLES, ROOM_KINDS, THEMES } from './codes';
+import { CHART_TREATMENTS, NUMBERINGS, NUMBER_KINDS, PAYMENT_KINDS, ROLES, ROOM_KINDS, THEMES } from './codes';
 
 /** Clinic setup: settings, hours, rooms, services, staff and schedules (docs 1.4, CS-1 to CS-9). */
 
@@ -19,18 +19,66 @@ export const versionSchema = z.object({ version: z.number().int() });
 
 // ---- Settings: one section per form. Print layout joins with the modules that use them.
 const profile = z.object({ legalName: z.string().nullable(), taxNumber: z.string().nullable(), phone: z.string().nullable(), email: z.string().nullable(), website: z.string().nullable() });
-const security = z.object({ idleMinutes: z.number().int().min(5).max(240), twoStepRoles: z.array(z.enum(ROLES)).max(ROLES.length) });
+const security = z.object({ idleMinutes: z.number().int().min(5).max(240), twoStepRoles: z.array(z.enum(ROLES)).max(ROLES.length),
+  /** Who decides about support access: an owner, or a second person at RiveCoreHealth. */
+  supportBy: z.enum(['owner', 'platform']) });
 const booking = z.object({
   /** The calendar and the offered times go in these steps. */
   slotMinutes: z.union([5, 10, 15, 20, 30, 60].map((n) => z.literal(n))),
   /** Confirmations and reminders to patients. */
   emails: z.boolean(),
+  /** "Time for your next visit", a week before a recall is due. */
+  recallEmails: z.boolean(),
   /** Hours before the visit. */
   reminderHours: z.array(z.number().int().min(1).max(168)).max(3),
   /** A morning email to each practitioner: how many appointments, and a link. */
   daySheet: z.boolean(),
   /** Whoever was not checked in by the end of the day did not come. */
   noShow: z.boolean(),
+});
+
+const clinical = z.object({
+  /** How long after a visit it can still be entered. */
+  backdateHours: z.number().int().min(1).max(720),
+  /** Days in which a prescription can be handed out. */
+  rxValidDays: z.number().int().min(1).max(365),
+  prescriptionNote: z.string().nullable(),
+});
+
+const billing = z.object({
+  /** Percent of the whole invoice that anybody may take off. More needs `billing.discount` and a reason. */
+  discountLimit: z.number().min(0).max(100).multipleOf(0.5),
+  /** Prices contain the tax. For new invoices only. */
+  taxesIncluded: z.boolean(),
+  invoiceNote: z.string().nullable(),
+});
+
+const inventory = z.object({
+  /** A batch that expires within so many days is shown as expiring. */
+  expiryDays: z.number().int().min(1).max(730),
+  /** A morning email to pharmacists and inventory managers when something is low or out of date. */
+  digest: z.boolean(),
+});
+
+/** How teeth are numbered on screen and on paper. */
+const dental = z.object({ numbering: z.enum(NUMBERINGS) });
+
+/** The patient portal (docs 5): off until the clinic opens it. */
+const portal = z.object({
+  open: z.boolean(),
+  /** Staff answer each booking before it counts. */
+  approval: z.boolean(),
+  /** Show what a service costs. */
+  prices: z.boolean(),
+  noticeHours: z.number().int().min(0).max(168),
+  daysAhead: z.number().int().min(1).max(365),
+  /** Until when a patient may cancel or move a visit online. */
+  cancelHours: z.number().int().min(0).max(168),
+  /** Appointments of one patient on one day. */
+  dailyLimit: z.number().int().min(1).max(10),
+  /** From this age a child's record is no longer open to the parents. null: always open. */
+  guardianAge: z.number().int().min(10).max(25).nullable(),
+  policy: z.string().nullable(),
 });
 
 export const settingsInputs = {
@@ -40,6 +88,11 @@ export const settingsInputs = {
   }),
   security: security.extend({ version }),
   booking: booking.extend({ version }),
+  clinical: clinical.extend({ version, prescriptionNote: optionalText(300) }),
+  billing: billing.extend({ version, invoiceNote: optionalText(300) }),
+  inventory: inventory.extend({ version }),
+  dental: dental.extend({ version }),
+  portal: portal.extend({ version, policy: optionalText(1000) }),
   setup: z.object({ version, done: z.boolean() }),
 };
 export type SettingsSection = keyof typeof settingsInputs;
@@ -56,7 +109,7 @@ export const paymentMethodUpdateSchema = paymentMethodInputSchema.extend({ versi
 
 export const settingsSchema = z.object({
   version: z.number().int(), name: z.string(), theme: z.enum(THEMES),
-  profile, security, booking,
+  profile, security, booking, clinical, billing, inventory, dental, portal,
   numbers: z.array(z.object({ kind: z.enum(NUMBER_KINDS), prefix: z.string(), digits: z.number().int(), nextValue: z.number().int() })),
   taxes: z.array(z.object({ id: z.uuid(), name: z.string(), rate: z.string(), version: z.number().int() })),
   paymentMethods: z.array(z.object({ id: z.uuid(), name: z.string(), kind: z.enum(PAYMENT_KINDS), version: z.number().int() })),
@@ -85,11 +138,12 @@ export const roomUpdateSchema = roomInputSchema.extend({ version, archived: z.bo
 // ---- Services
 export const serviceInputSchema = z.object({
   name: label(120, 2), category: label(80), /** Afterwards, for cleaning up: nobody is booked in it. */ bufferMin: z.number().int().min(0).max(120).default(0), durationMin: z.number().int().min(5).max(480), price, taxRateId: z.uuid().nullable(), portalBookable: z.boolean(),
+  /** What it leaves on the tooth chart. */ chartCode: z.enum(CHART_TREATMENTS).nullable().default(null),
 });
 export const serviceUpdateSchema = serviceInputSchema.extend({ version, archived: z.boolean() });
 export const serviceSchema = z.object({
   id: z.uuid(), name: z.string(), category: z.string(), durationMin: z.number().int(), bufferMin: z.number().int(), price: z.string().nullable(), taxRateId: z.uuid().nullable(),
-  portalBookable: z.boolean(), version: z.number().int(), practitioners: z.number().int(),
+  portalBookable: z.boolean(), chartCode: z.enum(CHART_TREATMENTS).nullable(), version: z.number().int(), practitioners: z.number().int(),
 });
 export type Service = z.infer<typeof serviceSchema>;
 
@@ -109,7 +163,7 @@ const ownPrice = z.array(z.object({ id: z.uuid(), price })).max(2000);
 export const practitionerInputSchema = z.object({
   /** null: this person starts seeing patients. */
   version: version.nullable(),
-  title: optionalText(40), registrationNo: optionalText(60), portalVisible: z.boolean(), active: z.boolean(),
+  title: optionalText(40), registrationNo: optionalText(60), portalVisible: z.boolean(), /** For the booking page. */ about: optionalText(600), active: z.boolean(),
   specialties: z.array(z.string().max(40)).max(20),
   /** null: every service when starting, otherwise no change. */
   services: ownPrice.nullable(),
@@ -120,7 +174,7 @@ export const personSchema = z.object({
   id: z.uuid(), fullName: z.string(), email: z.string(), status: z.enum(['invited', 'active', 'disabled']), version: z.number().int(),
   roles: z.array(z.enum(ROLES)), branchIds: z.array(z.uuid()), twoStep: z.boolean(), lastSignInAt: z.string().nullable(),
   practitioner: z.object({
-    id: z.uuid(), title: z.string().nullable(), registrationNo: z.string().nullable(), portalVisible: z.boolean(), active: z.boolean(), version: z.number().int(),
+    id: z.uuid(), title: z.string().nullable(), registrationNo: z.string().nullable(), portalVisible: z.boolean(), about: z.string().nullable(), hasPhoto: z.boolean(), active: z.boolean(), version: z.number().int(),
     specialties: z.array(z.string()), services: z.array(z.object({ id: z.uuid(), price: z.string().nullable() })),
   }).nullable(),
 });

@@ -5,7 +5,7 @@ export const PERMISSIONS = [
   'appointment.manage', 'appointment.overbook',
   'emr.view', 'emr.vitals', 'emr.write', 'emr.sign', 'rx.write', 'rx.view',
   'pharmacy.dispense', 'inventory.view', 'inventory.manage', 'inventory.adjust',
-  'billing.create', 'billing.collect', 'billing.discount', 'billing.refund',
+  'billing.create', 'billing.collect', 'billing.discount', 'billing.refund', 'expense.manage',
   'report.operations', 'report.own', 'report.finance', 'audit.view',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
@@ -20,8 +20,17 @@ export type RoomKind = (typeof ROOM_KINDS)[number];
 export const PAYMENT_KINDS = ['cash', 'card', 'transfer', 'other'] as const;
 export type PaymentKind = (typeof PAYMENT_KINDS)[number];
 /** Documents that are numbered without gaps. */
-export const NUMBER_KINDS = ['patient', 'invoice', 'receipt', 'purchase_order'] as const;
+export const NUMBER_KINDS = ['patient', 'prescription', 'invoice', 'receipt', 'credit_note', 'purchase_order'] as const;
 export type NumberKind = (typeof NUMBER_KINDS)[number];
+
+export const EXPENSE_CATEGORIES = ['rent', 'salaries', 'utilities', 'supplies', 'other'] as const;
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+/** From the amounts, except the first two. `credited`: taken back in full. */
+export const INVOICE_STATUSES = ['draft', 'void', 'issued', 'partly_paid', 'paid', 'credited'] as const;
+export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
+/** Reports that can be saved as a file. */
+export const REPORT_KINDS = ['revenue', 'collections', 'outstanding', 'profit', 'prescriptions', 'stock', 'expiry', 'movement', 'purchases', 'pharmacy', 'controlled', 'appointments', 'patients', 'branches', 'trends'] as const;
+export type ReportKind = (typeof REPORT_KINDS)[number];
 
 export const SEXES = ['female', 'male', 'other', 'unknown'] as const;
 export type Sex = (typeof SEXES)[number];
@@ -48,9 +57,53 @@ export type TicketStatus = (typeof TICKET_STATUSES)[number];
 export const QUEUE_ACTIONS = ['call', 'skip', 'return', 'start', 'done', 'leave', 'undo'] as const;
 export type QueueAction = (typeof QUEUE_ACTIONS)[number];
 
+/** The types of a question in a visit template. */
+export const FIELD_TYPES = ['text', 'long', 'number', 'choice', 'yes_no', 'date'] as const;
+export type FieldType = (typeof FIELD_TYPES)[number];
+export const LETTER_KINDS = ['certificate', 'referral'] as const;
+export type LetterKind = (typeof LETTER_KINDS)[number];
+/** `expired` is worked out from the last valid day; the others are stored. */
+export const PRESCRIPTION_STATUSES = ['draft', 'issued', 'partly_dispensed', 'dispensed', 'cancelled', 'expired'] as const;
+export type PrescriptionStatus = (typeof PRESCRIPTION_STATUSES)[number];
+export const ROUTES = ['oral', 'sublingual', 'mouthwash', 'topical', 'inhaled', 'nasal', 'eye', 'ear', 'rectal', 'vaginal', 'injection'] as const;
+export type Route = (typeof ROUTES)[number];
+export const FREQUENCIES = ['once_daily', 'twice_daily', 'three_daily', 'four_daily', 'every_4_hours', 'every_6_hours', 'every_8_hours', 'at_night', 'alternate_days', 'weekly', 'as_needed', 'single_dose'] as const;
+export type Frequency = (typeof FREQUENCIES)[number];
+export const LOCATION_KINDS = ['pharmacy', 'store', 'room'] as const;
+export type LocationKind = (typeof LOCATION_KINDS)[number];
+export const STOCK_DOCUMENT_KINDS = ['receipt', 'transfer', 'adjustment', 'supplier_return', 'patient_return'] as const;
+export type StockDocumentKind = (typeof STOCK_DOCUMENT_KINDS)[number];
+export const STOCK_MOVES = ['receipt', 'dispense', 'sale', 'patient_return', 'transfer_out', 'transfer_in', 'adjustment', 'supplier_return'] as const;
+export type StockMove = (typeof STOCK_MOVES)[number];
+/** "count": the quantity is what was counted. The others: what goes away. */
+export const ADJUST_REASONS = ['count', 'used', 'damaged', 'expired', 'lost'] as const;
+export type AdjustReason = (typeof ADJUST_REASONS)[number];
+export const ORDER_STATUSES = ['draft', 'approved', 'sent', 'partly_received', 'received', 'closed', 'cancelled'] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+export const ITEM_KINDS = ['medicine', 'consumable', 'material', 'retail'] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
+
+export const NUMBERINGS = ['fdi', 'universal'] as const;
+export const TOOTH_SURFACES = ['M', 'O', 'D', 'B', 'L'] as const;
+/** What a service can leave on the tooth chart: codes of emr.dental_conditions that are treatments. */
+export const CHART_TREATMENTS = ['filling', 'sealant', 'root_canal', 'crown', 'veneer', 'extracted', 'bridge', 'implant'] as const;
+export type ChartTreatment = (typeof CHART_TREATMENTS)[number];
+export const PLAN_STATUSES = ['draft', 'presented', 'accepted', 'in_progress', 'completed', 'declined', 'stopped', 'replaced'] as const;
+export type PlanStatus = (typeof PLAN_STATUSES)[number];
+export const PLAN_ACTIONS = ['present', 'reopen', 'accept', 'decline', 'stop', 'void', 'revise'] as const;
+export type PlanAction = (typeof PLAN_ACTIONS)[number];
+
 export const FEATURES = ['appointments', 'emr', 'dental', 'inventory', 'pharmacy', 'billing', 'portal', 'reports'] as const;
 export type Feature = (typeof FEATURES)[number];
 
+/** What was changed, or which records were opened. */
+export const LOG_KINDS = ['changes', 'records'] as const;
+export type LogKind = (typeof LOG_KINDS)[number];
+/** `records`: also patients. A support guest can only look. */
+export const SUPPORT_SCOPES = ['setup', 'records'] as const;
+export type SupportScope = (typeof SUPPORT_SCOPES)[number];
+export const SUPPORT_STATUSES = ['asked', 'given', 'refused', 'ended'] as const;
+export type SupportStatus = (typeof SUPPORT_STATUSES)[number];
 export const TENANT_STATUSES = ['trial', 'active', 'past_due', 'read_only', 'suspended', 'closed'] as const;
 export type TenantStatus = (typeof TENANT_STATUSES)[number];
 
@@ -58,6 +111,12 @@ export const PLATFORM_ROLES = ['super_admin', 'support', 'billing'] as const;
 export type PlatformRole = (typeof PLATFORM_ROLES)[number];
 
 /** The curated looks a clinic can have; colours are in libs/web/ui/src/styles/_tokens.scss. */
+/** Who a portal account books for (docs 5.5). */
+export const PORTAL_RELATIONS = ['self', 'child', 'parent', 'partner', 'other'] as const;
+export type PortalRelation = (typeof PORTAL_RELATIONS)[number];
+export const PORTAL_LINK_ACTIONS = ['confirm', 'reviewed', 'end'] as const;
+export type PortalLinkAction = (typeof PORTAL_LINK_ACTIONS)[number];
+
 export const THEMES = ['teal', 'indigo', 'forest'] as const;
 export type Theme = (typeof THEMES)[number];
 

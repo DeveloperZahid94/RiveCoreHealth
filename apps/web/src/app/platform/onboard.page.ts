@@ -43,6 +43,7 @@ export default class OnboardPage {
     theme: ['teal' as Theme, Validators.required],
     branchName: ['Main', [Validators.required, Validators.minLength(2)]],
     timezone: [Intl.DateTimeFormat().resolvedOptions().timeZone, Validators.required],
+    demo: [false],
     ownerName: ['', Validators.required],
     ownerEmail: ['', [Validators.required, Validators.email]],
   });

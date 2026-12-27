@@ -196,6 +196,7 @@ A tenant, branch or patient ID in a URL or body is only ever a *request*. It is 
 - Only the **name** of an event reaches the browser. The page then asks for its data again through the API, which applies the access checks.
 - The session is checked again every 25 seconds, and the stream closes after 15 minutes; the page reconnects by itself with a fresh token and reloads, because it may have missed something.
 - Used by the calendar, queue, dashboard and lists; later by dispensing and low stock. In the page: `onLiveChange(branch, events, changed)`.
+- **One connection per branch and browser tab**, shared by every part of the page that listens (`LiveStreams`). A browser opens only six connections to one server over HTTP/1.1, for all tabs together, and a page that used five for itself made its own saves wait. The proxy in production serves HTTP/2, which has no such limit.
 - Server-sent events were chosen over Socket.IO: traffic goes one way only, and no library or second protocol has to be secured.
 - **One API instance.** An event is taken once, by one worker, which tells its own screens. A second instance needs a shared channel first (2.15). The proxy must not buffer this address.
 
@@ -207,14 +208,15 @@ A tenant, branch or patient ID in a URL or body is only ever a *request*. It is 
 | Send appointment email; try again after 1, 4, 9 and 16 minutes, then the patient is on the "to remind" list | Every 10 seconds |
 | Retry other email (invitations, links): encrypted while it waits, dropped when its link has expired | Every 10 seconds |
 | Plan reminders and the practitioners' morning email | Every minute |
-| Release expired booking holds (Phase 9) | Every minute |
+| Release expired booking holds | Every 30 seconds |
 | Low-stock and expiry digest | Daily, branch local morning |
-| Subscription state (trial end, past due, suspend) | Daily |
-| Report exports | On request |
+| Subscription state (trial end, past due, suspend), its warning emails, support access that ran out | Every 10 minutes |
+| Copies of a clinic's data and backups, one at a time | Every 15 seconds |
+| Remove copies after three days, demo clinics after 30, files of deleted clinics | Hourly |
 | Remove uploads no record used within a day | Hourly |
 | Mark no-shows | Hourly, for branch days that have ended, if the clinic enables it |
 
-The database decides what is due and hands each row to one worker, so a job can run too often but never twice. Jobs are idempotent and carry only IDs. No patient data goes into job names, payload logs or error messages.
+The database decides what is due and hands each row to one worker, so a job can run too often but never twice. Each job reports its last success and failure to `core.job_runs`, shown in the console under Operations. Jobs are idempotent and carry only IDs. No patient data goes into job names, payload logs or error messages.
 
 ## 2.12 Files and documents
 
@@ -239,6 +241,12 @@ Prescriptions, invoices, receipts, dispensing labels and visit summaries are HTM
 | CI | Fresh database per run; all test suites |
 | Staging | Production-like, synthetic data only. Never real patient data |
 | Production | One region. nginx, API containers, managed PostgreSQL or a hardened self-hosted instance, private object storage, encrypted off-site backups |
+
+The production images and an example installation are in `deploy/`: `api` (the API and its worker, read-only, without rights of its own), `web` (nginx with the web app, the security headers and the way to the API) and `ops` (migrations, first Super Admin, backup, restore). How to install, deploy and go back is in [11](11-runbooks.md). Tests run against these images too, over TLS, so that the security policy of the browser is tested and not only written.
+
+The API refuses to start in production with unsafe settings: two-step sign-in for the console off, the breached-password check off, an address without `https`, or another database account than `rivecore_app`.
+
+**No clinic can use up the server for the others.** One clinic gets at most 60% of the database connections; one import at a time per clinic and three in all; two pictures are cleaned at once, 100 uploads per person in five minutes; 8 live connections per session. Who asks for more gets "busy, try again" (503 or 429), and the pages say so.
 
 Migrations run from the pipeline through one runner: one run at a time, each file in its own transaction, never as a superuser.
 

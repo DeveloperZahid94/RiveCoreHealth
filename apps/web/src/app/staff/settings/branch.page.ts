@@ -31,7 +31,7 @@ export default class BranchPage {
   protected readonly branch = resource({ params: () => this.id(), loader: ({ params }) => this.api.branch(params) });
 
   protected readonly details = this.fb.group({
-    name: ['', [Validators.required, Validators.minLength(2)]], timezone: ['', Validators.required], phone: [''], email: ['', Validators.email], address: [''],
+    name: ['', [Validators.required, Validators.minLength(2)]], timezone: ['', Validators.required], phone: [''], email: ['', Validators.email], address: [''], portalOpen: [true],
   });
   protected readonly detailsState = new FormState(this.details);
   protected readonly times = this.fb.group({ hours: [[] as Period[], validWeek], holidays: this.fb.array([this.holiday()]) });
@@ -48,7 +48,7 @@ export default class BranchPage {
     effect(() => {
       if (!this.branch.hasValue()) return;
       const b = this.branch.value();
-      refill(this.details, { name: b.name, timezone: b.timezone, phone: b.phone ?? '', email: b.email ?? '', address: b.address ?? '' });
+      refill(this.details, { name: b.name, timezone: b.timezone, phone: b.phone ?? '', email: b.email ?? '', address: b.address ?? '', portalOpen: b.portalOpen });
       if (this.times.dirty) return;
       this.times.controls.holidays.clear();
       b.holidays.forEach((h) => this.times.controls.holidays.push(this.holiday(h.day, h.name)));
@@ -68,8 +68,8 @@ export default class BranchPage {
   }
 
   protected async saveDetails(b: BranchDetail): Promise<void> {
-    const { name, timezone, phone, email, address } = this.details.getRawValue();
-    this.done(await this.detailsState.submit(() => this.api.saveBranch(b.id, { version: b.version, name, timezone, phone: orNull(phone), email: orNull(email), address: orNull(address) })));
+    const { name, timezone, phone, email, address, portalOpen } = this.details.getRawValue();
+    this.done(await this.detailsState.submit(() => this.api.saveBranch(b.id, { version: b.version, name, timezone, phone: orNull(phone), email: orNull(email), address: orNull(address), portalOpen })));
   }
   protected async saveTimes(b: BranchDetail): Promise<void> {
     const { hours, holidays } = this.times.getRawValue();

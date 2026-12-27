@@ -119,6 +119,8 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 
 ### Phase 5: Consultation and prescriptions
 
+**Status**: built 27 December 2026; all local checks pass, including the exit: a signed visit refuses every change (database and API tests), and journey 3 with a lost connection and a closed browser on desktop, phone and Safari. A crash loses at most what was typed since the last save, normally 2 seconds. Open: CI on GitHub; **a pharmacist must review the starter list of 164 medicines and their allergy groups, and a clinician the starter ICD-10 codes, before go-live**. Changed: a "Vitals taken" mark on the queue card instead of a "With nurse" column; one call saves the whole draft. The allergy check compares the substance of listed medicines; for anything else only the name, and the screen says so. Moved: issued but not collected and substitutions to Phase 7.
+
 **Builds** (EM-1 to EM-11)
 
 - Visits, vitals with trends, template-driven notes with autosave, diagnoses with optional ICD-10 search, procedures.
@@ -135,6 +137,8 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 
 ### Phase 6: Billing, payments and business reports
 
+**Status**: built 27 December 2026; all local checks pass, including the exit: money tests (random invoices calculated twice, simultaneous payments with one key, numbers without gaps) and journey 6 on desktop, phone and Safari. Open: CI on GitHub; taking a payment in under 20 seconds has not been timed with a cashier. Moved: sharing an invoice with the patient to the portal in Phase 9 (until then print or save as PDF).
+
 **Builds** (BL-1 to BL-9, RP-3, RP-6, RP-8, the owner's part of RP-1)
 
 - Draft invoice from a visit; manual lines; taxes; discounts with permission.
@@ -149,10 +153,12 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 
 ### Phase 7: Inventory and pharmacy
 
+**Status**: built 27 December 2026; database, API, unit and build checks pass, including the exit: two dispenses of the last units give one success, ledger and balances agree after a random day, and journeys 5 and 7 pass on desktop, phone and Safari. Open: CI on GitHub; dispensing three items in under 60 seconds has not been timed with a pharmacist. Changed: one table for all stock documents; a transfer has no draft; a patient return makes its credit note at once; one page "Move or correct stock" for everything that is not a delivery or a sale.
+
 **Builds** (IN-1 to IN-12, PH-1 to PH-9)
 
 - Items (extends the Phase 5 list), categories, units and pack sizes, barcodes.
-- Locations, batches, the stock ledger, balances and `inv._move`.
+- Locations, batches, the stock ledger, balances and `core.stock_move`.
 - Suppliers, purchase orders, goods receipts, transfers, adjustments, supplier returns.
 - Dispensing queue, earliest-expiry batch selection, part dispensing, substitution.
 - Counter sale; prescription-only rules; patient returns.
@@ -164,6 +170,8 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 **Exit**: the concurrency test (two dispenses of the last unit) yields one success; ledger and balances agree after a randomised test run; end-to-end journeys 5 and 7 pass.
 
 ### Phase 8: Dental
+
+**Status**: built 27 December 2026; database, API, unit and build checks pass, and journey 4 passes on desktop, phone and Safari, partly by keyboard alone. Open: CI on GitHub; a dentist must review the list of tooth conditions and try the chart on a tablet at the chair. Changed: a plan item is done by signing the visit, not by a separate button; the planned layer is worked out from the plans; the patient signs on paper and the scan is attached.
 
 **Builds** (DN-1 to DN-7)
 
@@ -177,6 +185,8 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 
 ### Phase 9: Patient portal
 
+**Status**: built 27 December 2026; database, API, unit and build checks pass, and journey 8 passes on desktop, phone and Safari. On ordinary 4G the clinic page opens in 1.4 to 2.3 seconds (target 2.5, production build, simulated phone); on slow 4G in about 3. Open: CI on GitHub; booking in under two minutes has not been timed with a patient; the age at which a parent loses access (18 by default) depends on the law of the launch country. Changed: a bill is a page to print or save, not a file; the waiting-room screen and the one-click stop for recall emails were added here (moved from Phase 4). Drawing a signature on screen is later.
+
 **Builds** (PP-1 to PP-9)
 
 - Staff photo for the booking page; "visible in portal" on documents.
@@ -189,6 +199,8 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 **Exit**: the acceptance criteria in [05](05-patient-portal.md) section 5.9 are met; end-to-end journey 8 passes on mobile Chrome and WebKit.
 
 ### Phase 10: Reports and platform completion
+
+**Status**: built 27 December 2026; database, API, unit, build and browser checks pass (desktop, phone and Safari), including the exit: support access is in the clinic's log, a clinic is deleted only with a checked backup and comes back complete from it, and the report figures match the demo data. Open: CI on GitHub; real plan names, limits and prices. Changed: support access is always read-only; the copy of a clinic's data is an ordinary ZIP behind password and code, kept three days, not an encrypted archive with a link; payments for the product are entered by hand; bringing a deleted clinic back is a command on the server, not a button.
 
 **Builds** (RP-2, RP-5, RP-9, SA-3, SA-5, SA-7 to SA-10, SA-12, NA-5)
 

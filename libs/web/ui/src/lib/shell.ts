@@ -47,7 +47,7 @@ const now = <T>(v: Live<T>): T => (typeof v === 'function' ? (v as () => T)() : 
         </a>
       }
     </nav>
-    <main #main id="main" tabindex="-1"><router-outlet /></main>
+    <main #main id="main" tabindex="-1">@if (notices(); as n) {<ng-container *ngComponentOutlet="n" />}<router-outlet /></main>
     <rc-idle-dialog />
   `,
   styles: `
@@ -88,6 +88,8 @@ export class Shell {
   readonly nav = input<Live<readonly NavItem[]>>([]);
   /** The area's own buttons in the header, such as a search. */
   readonly tools = input<Type<unknown>>();
+  /** What the area says above every page. */
+  readonly notices = input<Type<unknown>>();
   protected readonly areaNow = computed(() => now(this.area()) ?? '');
   protected readonly navNow = computed(() => now(this.nav()));
   protected readonly auth = inject(AREA_AUTH, { optional: true });

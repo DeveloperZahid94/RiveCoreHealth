@@ -37,7 +37,12 @@ export class UpdateService {
     return () => void this.work.delete(isUnsaved);
   }
   /** True when nothing is unsaved, or the person agrees to lose it. */
-  mayLeave = () => !this.unsaved() || confirm(this.i18n.t('app.unsaved'));
+  mayLeave(): boolean {
+    if (!this.unsaved()) return true;
+    if (!confirm(this.i18n.t('app.unsaved'))) return false;
+    this.work.clear(); // asked once, also when the way leads through a redirect
+    return true;
+  }
   reload(): void {
     this.load(this.router.url);
   }

@@ -1,0 +1,172 @@
+<rc-load-state [of]="data" />
+@if (visit(); as v) {
+  @if (patients.patient(); as p) {<rc-patient-banner [patient]="p" />} @else {<rc-load-state [of]="patients.data" />}
+  @if (action.summary()) {<rc-alert [requestId]="action.requestId()">{{ action.summary() }}</rc-alert>}
+  @if (v.status === 'open' && !v.writing && draft.state() !== 'blocked') {
+    <rc-alert kind="info">{{ 'staff.consult.writtenBy' | t: { name: v.writer } }}
+      @if (store.can('emr.write') && active()) {<button type="button" class="rc-btn" [disabled]="action.busy()" (click)="takeOver()">{{ 'staff.consult.takeOver' | t }}</button>}</rc-alert>
+  }
+  @if (draft.state() === 'blocked') {
+    <rc-alert kind="warning"><strong>{{ 'staff.consult.notSavedTitle' | t }}</strong> {{ draft.problem()?.message }}
+      @if (other(); as o) {
+        @if (differences().length) {
+          <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'staff.consult.differences' | t"><table class="rc-table">
+            <thead><tr><th scope="col">{{ 'staff.consult.question' | t }}</th><th scope="col">{{ 'staff.consult.here' | t }}</th><th scope="col">{{ 'staff.consult.there' | t }}</th></tr></thead>
+            <tbody>@for (d of differences(); track $index) {<tr><th scope="row">{{ d.label }}</th><td>{{ d.mine }}</td><td>{{ d.theirs }}</td></tr>}</tbody></table></div>
+        }
+        <div class="rc-row">
+          @if (o.writing) {<button type="button" class="rc-btn rc-btn-primary" (click)="keepMine()">{{ 'staff.consult.keepMine' | t }}</button>}
+          @else if (o.status === 'open') {<button type="button" class="rc-btn rc-btn-primary" [disabled]="action.busy()" (click)="takeOver()">{{ 'staff.consult.takeOver' | t }}</button>}
+          <button type="button" class="rc-btn" (click)="keepTheirs()">{{ 'staff.consult.keepTheirs' | t }}</button>
+        </div>
+      }
+    </rc-alert>
+  }
+  @if (store.charts()) {
+    @defer (on immediate) {<rc-visit-teeth [visit]="v" [procedures]="note().procedures" [services]="offered()" [findService]="findService" (added)="addTreatments($event)" />}
+  }
+  <div class="work" [class.wide]="besideId()">
+    <section class="history rc-card rc-stack" aria-labelledby="w-history">
+      @if (besideId()) {
+        <div class="rc-row"><button type="button" class="rc-btn" (click)="besideId.set(undefined)"><rc-icon name="back" />{{ 'staff.consult.history' | t }}</button></div>
+        <h2 id="w-history">{{ 'staff.consult.earlier' | t }}</h2>
+        <rc-load-state [of]="beside" />
+        @if (beside.hasValue()) {<rc-visit-view [visit]="beside.value()" />}
+      } @else {
+        <h2 id="w-history">{{ 'staff.consult.history' | t }}</h2>
+        <rc-load-state [of]="history" />
+        @if (history.hasValue()) {
+          <ul class="plain">
+            @for (e of earlier(); track e.id) {<li><button type="button" class="rc-btn rc-btn-quiet past" (click)="besideId.set(e.id)"><strong>{{ e.visit.day | day }}</strong><br />{{ e.diagnoses.join(', ') || e.template }}<br /><span class="rc-muted">{{ e.practitioner }}</span></button></li>}
+            @empty {<li class="rc-muted">{{ 'staff.consult.first' | t }}</li>}
+          </ul>
+          @if (earlierRx().length) {
+            <h3>{{ 'staff.rx.earlier' | t }}</h3>
+            <ul class="plain">@for (r of earlierRx(); track r.id) {
+              <li class="rx"><strong>{{ r.number }}</strong>@for (l of r.items; track l.id) {<span>{{ l.name }}<br /><span class="rc-muted">{{ l | directions }}</span></span>}
+                @if (prescribes()) {<button type="button" class="rc-btn" [attr.aria-label]="('staff.rx.repeat' | t) + ': ' + r.number" (click)="repeat(r)">{{ 'staff.rx.repeat' | t }}</button>}</li>
+            }</ul>
+          }
+        }
+        @if (patients.patient(); as p) {
+          @for (h of p.health; track h.id) {@if (!h.ended && (h.kind === 'condition' || h.kind === 'medication' || h.kind === 'surgery')) {<p><strong>{{ h.name }}</strong>@if (h.detail) {<br /><span class="rc-muted">{{ h.detail }}</span>}</p>}}
+          <a [routerLink]="['/patients', p.id]">{{ 'staff.consult.record' | t }}</a>
+        }
+      }
+    </section>
+
+    <section class="today rc-stack" aria-labelledby="w-today">
+      <div class="rc-row title"><h2 id="w-today">{{ (v.enteredLater ? 'staff.consult.visitOf' : 'staff.consult.title') | t: { day: (v.visit.day | day) } }}</h2>
+        @if (v.status === 'signed') {<span class="rc-badge rc-badge-success"><rc-icon name="lock" />{{ 'staff.consult.signed' | t }}</span>}</div>
+      @if (!v.writing && draft.state() !== 'blocked') {
+        <div class="rc-card"><rc-visit-view [visit]="v" /></div>
+      } @else {
+        <div class="rc-card rc-stack">
+          <div class="rc-row title"><h3>{{ 'staff.vitals.title' | t }}</h3>@if (store.can('emr.vitals')) {<button type="button" class="rc-btn" (click)="measure()"><rc-icon name="plus" />{{ 'staff.vitals.add' | t }}</button>}</div>
+          @for (m of v.vitals; track m.id) {
+            <div><p class="rc-muted">{{ m.measured.time }}, {{ m.by }}&ngsp;<button type="button" class="rc-btn rc-btn-quiet" [attr.aria-label]="'staff.consult.removeLabel' | t: { name: ('staff.vitals.title' | t) + ' ' + m.measured.time }" (click)="removeVitals(m)">{{ 'staff.consult.remove' | t }}</button></p>
+              <dl class="rc-facts vitals">@for (x of read(m); track x.label) {<div><dt>{{ x.label | t }}</dt><dd>{{ x.value }}</dd></div>}</dl></div>
+          } @empty {<p class="rc-muted">{{ 'staff.consult.noVitals' | t }}</p>}
+        </div>
+        <div class="rc-card rc-stack note" (focusout)="saveSoon()">
+          @if (templates.hasValue() && templates.value().length > 1) {
+            <rc-field [label]="'staff.consult.template' | t"><select #form rcInput (change)="chooseTemplate(form)">@for (t of templates.value(); track t.id) {<option [value]="t.id" [selected]="t.id === note().templateId">{{ t.name }}</option>}</select></rc-field>
+          }
+          @for (s of definition()?.sections ?? []; track $index) {
+            <details open><summary>{{ s.title }}</summary>
+              <div class="rc-stack">
+                @for (f of s.fields; track f.key) {
+                  @let a = note().answers[f.key];
+                  @let name = f.unit ? f.label + ' (' + f.unit + ')' : f.label;
+                  @switch (f.type) {
+                    @case ('long') {<rc-field [label]="name" [required]="!!f.required"><textarea #box rcInput rows="2" maxlength="10000" [value]="a ?? ''" (input)="answer(f, box.value)"></textarea></rc-field>}
+                    @case ('number') {<rc-field [label]="name" [required]="!!f.required"><input #box rcInput type="number" step="any" [value]="a ?? ''" (input)="answer(f, number(box.value))" /></rc-field>}
+                    @case ('date') {<rc-field [label]="name" [required]="!!f.required"><input #box rcInput type="date" [value]="a ?? ''" (input)="answer(f, box.value)" /></rc-field>}
+                    @case ('yes_no') {<label class="rc-check"><input #box type="checkbox" [checked]="a === true" (change)="answer(f, box.checked)" />{{ name }}</label>}
+                    @case ('choice') {
+                      <div role="group" [attr.aria-label]="name"><p class="label" aria-hidden="true">{{ name }}{{ f.required ? ' *' : '' }}</p>
+                        <div class="rc-row choice">@for (o of f.options ?? []; track o) {<button type="button" class="rc-btn" [attr.aria-pressed]="a === o" (click)="answer(f, a === o ? null : o)">{{ o }}</button>}</div></div>
+                    }
+                    @default {<rc-field [label]="name" [required]="!!f.required"><input #box rcInput maxlength="1000" autocomplete="off" [value]="a ?? ''" (input)="answer(f, box.value)" /></rc-field>}
+                  }
+                }
+              </div>
+            </details>
+          }
+          <div class="rc-stack block">
+            <h3>{{ 'staff.consult.diagnoses' | t }}</h3>
+            @if (note().diagnoses.length) {<ul class="plain">@for (d of note().diagnoses; track d.name) {<li class="line"><span>{{ d.name }}@if (d.icd10) {&ngsp;<span class="rc-muted">{{ d.icd10 }}</span>}</span><button type="button" class="rc-btn rc-btn-quiet" [attr.aria-label]="'staff.consult.removeLabel' | t: { name: d.name }" (click)="removeDiagnosis(d)">{{ 'staff.consult.remove' | t }}</button></li>}</ul>}
+            <rc-combobox [label]="'staff.consult.addDiagnosis' | t" [placeholder]="'staff.consult.diagnosisPlaceholder' | t" [search]="findDiagnosis" [typed]="asTyped" (picked)="addDiagnosis($any($event).name, $any($event).code)" (entered)="addDiagnosis($event, null)" />
+          </div>
+          <div class="rc-stack block">
+            <h3>{{ 'staff.consult.procedures' | t }}</h3>
+            @if (note().procedures.length) {
+              <ul class="plain">@for (p of note().procedures; track $index) {
+                <li class="line"><span>{{ p.service }}@if (p.toothText) {, {{ p.toothText }}}@if (p.planItemId) {&ngsp;<span class="rc-badge">{{ 'staff.consult.planned' | t }}</span>}</span>
+                  @if (p.tooth === null) {<input #times class="rc-input times" type="number" min="1" max="99" [attr.aria-label]="'staff.consult.quantityOf' | t: { name: p.service }" [value]="p.quantity" (change)="editProcedure(p, { quantity: quantity(times.value) })" />}
+                  <input #text class="rc-input" maxlength="300" autocomplete="off" [placeholder]="'staff.consult.noteOnly' | t" [attr.aria-label]="'staff.consult.noteOf' | t: { name: p.service }" [value]="p.note ?? ''" (change)="editProcedure(p, { note: text.value.trim() || null })" />
+                  <button type="button" class="rc-btn rc-btn-quiet" [attr.aria-label]="'staff.consult.removeLabel' | t: { name: p.service + (p.toothText ? ', ' + p.toothText : '') }" (click)="removeProcedure(p)">{{ 'staff.consult.remove' | t }}</button></li>
+              }</ul>
+            }
+            <rc-combobox [label]="'staff.consult.addProcedure' | t" [placeholder]="'staff.consult.procedurePlaceholder' | t" [search]="findService" (picked)="addProcedure($any($event))" />
+          </div>
+        </div>
+      }
+    </section>
+
+    <aside class="rc-stack" [attr.aria-label]="'staff.consult.actions' | t">
+      @if (prescribes()) {<section class="rc-card rc-stack"><h2>{{ 'staff.rx.one' | t }}</h2><rc-rx-editor [visit]="v" (changed)="data.reload()" /></section>}
+      <section class="rc-card rc-stack">
+        <h2>{{ 'staff.consult.actions' | t }}</h2>
+        @if (v.letters.length) {<ul class="plain">@for (l of v.letters; track l.id) {<li><a [routerLink]="['/visits', v.id, 'letters', l.id]">{{ letter[l.kind] | t }}, {{ l.day | day }}</a></li>}</ul>}
+        @if (v.status === 'signed') {<a class="rc-btn" [routerLink]="['/visits', v.id, 'print']">{{ 'staff.consult.printVisit' | t }}</a>}
+        @if (store.can('emr.write') && active() && (v.writing || v.status === 'signed')) {
+          @if (v.status === 'signed') {<button type="button" class="rc-btn" (click)="side()?.openAddendum()">{{ 'staff.consult.addAddendum' | t }}</button>}
+          <button type="button" class="rc-btn" (click)="side()?.openLetter()">{{ 'staff.letter.new' | t }}</button>
+          @if (store.schedules()) {
+            <button type="button" class="rc-btn" (click)="side()?.openFollow()">{{ 'staff.follow.plan' | t }}</button>
+            <a class="rc-btn" routerLink="/appointments/new" [state]="handOver()">{{ 'staff.visit.book' | t }}</a>
+          }
+        }
+        <a class="rc-btn" [routerLink]="['/patients', v.patientId, 'documents']">{{ 'staff.consult.documents' | t }}</a>
+        @if (v.writing && blank()) {<button type="button" class="rc-btn rc-btn-danger" [disabled]="action.busy()" (click)="discard(v.patientId)">{{ 'staff.consult.discard' | t }}</button>}
+      </section>
+    </aside>
+  </div>
+
+  @if (v.writing || draft.state() === 'blocked') {
+    <footer class="bar rc-dock">
+      <p [attr.role]="draft.state() === 'failed' ? 'alert' : null" [class.bad]="draft.state() === 'failed' || draft.state() === 'blocked'">
+        @switch (draft.state()) {
+          @case ('saving') {{{ 'staff.consult.saving' | t }}}
+          @case ('waiting') {{{ 'staff.consult.typing' | t }}}
+          @case ('failed') {<rc-icon name="alert" />{{ 'staff.consult.failed' | t }}@if (draft.problem(); as f) { {{ f.message }}}<button type="button" class="rc-btn" (click)="save()">{{ 'app.retry' | t }}</button>}
+          @case ('blocked') {<rc-icon name="alert" />{{ 'staff.consult.failed' | t }}}
+          @default {@if (draft.savedAt(); as at) {{{ 'staff.consult.savedAt' | t: { time: (at | date: 'HH:mm') ?? '' } }}} @else {{{ 'staff.consult.auto' | t }}}}
+        }
+      </p>
+      <button type="button" class="rc-btn" aria-keyshortcuts="Control+S" (click)="save()">{{ 'staff.consult.saveDraft' | t }}</button>
+      @if (store.can('emr.sign')) {<button type="button" class="rc-btn rc-btn-primary" aria-keyshortcuts="Control+Enter" [disabled]="draft.state() === 'blocked'" (click)="askSign()">{{ 'staff.consult.sign' | t }}</button>}
+    </footer>
+  }
+  <rc-vitals-dialog [branchId]="v.branchId" (saved)="data.reload()" />
+  <rc-side-dialogs [visit]="v" [patientName]="patients.patient()?.fullName ?? ''" (changed)="data.reload()" />
+  <rc-dialog #signDialog [heading]="'staff.consult.signTitle' | t">
+    <div class="rc-stack">
+      @if (signing.summary()) {<rc-alert [requestId]="signing.requestId()">{{ signing.summary() }}</rc-alert>}
+      <dl class="rc-facts">
+        <div><dt>{{ 'staff.consult.diagnoses' | t }}</dt><dd>@for (d of note().diagnoses; track d.name) {<div>{{ d.name }}</div>} @empty {{{ 'staff.consult.none' | t }}}</dd></div>
+        <div><dt>{{ 'staff.consult.procedures' | t }}</dt><dd>@for (p of note().procedures; track $index) {<div>{{ p.service }}@if (p.toothText) {, {{ p.toothText }}}@if (p.quantity > 1) { × {{ p.quantity }}}</div>} @empty {{{ 'staff.consult.none' | t }}}</dd></div>
+        <div><dt>{{ 'staff.rx.title' | t }}</dt><dd>@for (r of v.prescriptions; track r.id) {@if (r.number) {<div>{{ r.number }}</div>}} @empty {{{ 'staff.consult.none' | t }}}</dd></div>
+      </dl>
+      <p>{{ 'staff.consult.signText' | t }}</p>
+    </div>
+    <button rcDialogActions type="button" class="rc-btn" (click)="signDialog.close()">{{ 'staff.consult.keepWriting' | t }}</button>
+    <button rcDialogActions type="button" class="rc-btn rc-btn-primary" [disabled]="signing.busy()" [attr.aria-busy]="signing.busy()" (click)="sign()">{{ 'staff.consult.signNow' | t }}</button>
+  </rc-dialog>
+  <rc-dialog #templateDialog [heading]="'staff.consult.switchTitle' | t">
+    <p>{{ 'staff.consult.switchText' | t }}</p><ul>@for (l of nextTemplate()?.lost ?? []; track l) {<li>{{ l }}</li>}</ul>
+    <button rcDialogActions type="button" class="rc-btn" (click)="templateDialog.close()">{{ 'staff.cancel' | t }}</button>
+    <button rcDialogActions type="button" class="rc-btn rc-btn-danger" (click)="useTemplate()">{{ 'staff.consult.switch' | t }}</button>
+  </rc-dialog>
+}

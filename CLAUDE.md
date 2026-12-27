@@ -11,12 +11,16 @@ Multi-tenant clinic management. `RiveCoreHealth_Docs/` is the reference: read `0
 - Passwords, sessions and links are in schema `auth`. Only `sys` and `plat` functions may use it; never grant it to `rivecore_exec`.
 - Another tenant's rows answer "not found". Errors are `RC4xx` SQLSTATEs with the machine code in `HINT`.
 - Background work is a `sys` function that claims rows (`FOR UPDATE SKIP LOCKED`), called by `apps/api/src/worker.ts`. A write others should see adds a `core.outbox` event; pages listen with `onLiveChange`. Events reach the browser as names only.
-- Money: decimal strings on the wire, `toMinor()` / `fromMinor()` in TypeScript, never floats.
+- Visits: answers are saved through `Draft` (`libs/web/core`), never in browser storage. Signed visits and issued prescriptions are locked by triggers; add an addendum or a new prescription. Clinical times are shown on the branch's clock (`{day, time}` from the server).
+- Money: decimal strings on the wire, `toMinor()` / `fromMinor()` in TypeScript, never floats. Issued invoices, payments and expenses are locked by triggers: use a credit note, refund or reversal.
+- Stock changes only through `core.stock_move`. A posting function calls `core.stock_lock(lines)` first, before it looks up the idempotency key (fixed lock order, no deadlocks).
 - No patient data in URLs, logs, job payloads, events or error messages. Synthetic data only.
 - Uploaded files go through `FileStore` and `cleanFile` in the API, and are served only after a database function allows it. A table that stores a patient id must be added to `app.patient_merge` and `app.patient_unmerge`.
 - One Angular app: `apps/web/src/app/{staff,portal,platform}` are separate lazy bundles and never import each other. Shared code goes in `libs/`.
+- Portal: a function that takes a patient id calls `core.assert_patient_link(id, record)`; records also call `core.assert_fresh_code()`. What works without signing in is a `sys` function that enters the clinic through `auth.portal_enter(slug)`.
 - Do not import Zod schemas in code the web app loads first (`libs/web/core`, `libs/web/ui`, `app.*`): it triples the first load.
 - UI: design tokens only (`libs/web/ui/src/styles/_tokens.scss`), text only from `en.json` files, WCAG 2.2 AA, 44 px targets. New shared component: add it to `/gallery`.
+- What a person chose exists once (U-13): share one object (`ToothChoice`) or emit the tap; never `update()` a child's `model()` that others also set.
 - Never `if (category === 'dental')`. Use feature codes and category packs.
 
 ## Commands
@@ -26,5 +30,7 @@ Multi-tenant clinic management. `RiveCoreHealth_Docs/` is the reference: read `0
 - `npm run test:api`: API tests against that database.
 - `npm run dev`: API on 3100, web on 4300. Email is caught at http://localhost:8027.
 - `npm run admin:create -- --email … --name …`: first Super Admin (prints the invitation link).
+- `npm run clinic:restore -- --file …`: brings back a deleted clinic from its backup.
 - `npm run demo`: a demo clinic and accounts on the local database. The sign-in page offers them in development builds only.
+- `npm run backup`, `npm run backup:restore -- --from … --drill`; images and an example server in `deploy/`; load test `node tools/ops/load-test.mjs fill|run|clear` on a trial installation only. All in `RiveCoreHealth_Docs/11-runbooks.md`.
 - `npx nx e2e web-e2e -- --project=chromium` (also `mobile-chrome`, `webkit`). Test clinics use the slug prefix `test-`, test admins `@team.rivecore.test`; both are removed afterwards.

@@ -1,6 +1,6 @@
 # 5. Patient Portal & Online Booking
 
-The portal is the `/c/:slug` area of the one Angular app. It is a separate lazy bundle, designed phone-first and installable as a PWA scoped to `/c/`. It needs the `portal` module.
+The portal is the `/c/:slug` area of the one Angular app. It is a separate lazy bundle, designed phone-first and installable as a PWA scoped to `/c/`. It needs the `portal` module, and it is **off until the clinic opens it** in Settings, Patient portal.
 
 ## 5.1 What a patient can do
 
@@ -35,10 +35,11 @@ Four screens, one decision per screen:
 
 Rules:
 
-- Choosing a slot places a **hold** for five minutes. A visible countdown shows it. The hold is released if the patient leaves.
+- Choosing a slot places a **hold** for five minutes. A visible countdown shows it, and in the last minute one button keeps it five minutes longer. The hold is released if the patient leaves. One internet address keeps at most 20 at a time.
+- The step is in the address, so the phone's back button goes one step back.
 - Identity is asked for only after a slot is chosen, so browsing is friction-free.
 - If the slot is lost, the patient returns to step 2 with everything else kept.
-- The clinic chooses whether portal bookings are confirmed at once or need staff approval.
+- The clinic chooses whether portal bookings are confirmed at once or need staff approval. A request has the status `booked` and the flag `needs_approval`: the time is taken while it waits, and the calendar shows it as not answered.
 
 ## 5.4 Availability
 
@@ -59,13 +60,13 @@ Availability shown on screen is advisory. The exclusion constraint makes the fin
 | Topic | Rule |
 |---|---|
 | Account | One per clinic and email address. Accounts are not shared between clinics in v1 |
-| One-time code | 6 digits, stored hashed, expires in 5 minutes, 5 attempts, then a new code is needed |
-| Rate limits | Per email, per IP and per clinic. Resend allowed after 30 seconds |
+| One-time code | 6 digits, stored hashed, expires in 5 minutes, 5 attempts, then a new code is needed. An earlier code stays valid until it expires, so a slow email still works; a wrong try counts for all of them |
+| Rate limits | 6 codes an hour per email address, limits per IP, and 500 an hour per clinic for addresses it does not know: a flood of invented addresses never keeps out its own patients. Resend allowed after 30 seconds |
 | Privacy | The response is the same whether or not the email is registered |
-| Linking to an existing record | Automatic only when email, date of birth and name all match exactly one patient. Otherwise a new record is created and flagged for staff to review and merge |
-| Dependents | Added by the account holder; marked "unverified" until staff confirm the relationship at the first visit |
-| Session | Access token 15 minutes; refresh token 30 days, rotating, with reuse detection. Sign-out on all devices available |
-| Sensitive views | Prescriptions and documents ask for a fresh code if the last one is older than 30 minutes |
+| Linking to an existing record | Automatic only for the account holder, when email, date of birth and name all match exactly one patient whose record is not restricted. Otherwise a new record is created, and flagged for staff if it looks like another. The patient is never told that a similar record exists. Not automatic for a child, for a record with a guardian, or where staff ended the link before. When staff merge two records and one was made online, its links wait for staff to confirm them |
+| Dependents | Always a new record, "unverified" until staff confirm the relationship: until then only appointments, no records. Somebody may book for another person without being a patient; their name and phone are kept on the account |
+| Session | Access token 15 minutes; refresh token 30 days, rotating, with reuse detection, 180 days in all. The cookie belongs to one clinic's address. Sign-out on all devices available |
+| Sensitive views | Prescriptions, documents and accepting an estimate ask for a fresh code if the last one is older than 30 minutes. Bills do not |
 
 ## 5.6 What is visible
 
@@ -80,45 +81,34 @@ Clinical content is released on purpose, not by default.
 | Consultation notes | Never in v1 |
 | Dental treatment plan | When presented, as an estimate the patient can accept |
 
-A dependent's records follow the same rules. The clinic can set an age at which a dependent's records stop being visible to the guardian.
+A dependent's records follow the same rules. The clinic sets the age at which a child's records stop being visible to the parents (18 unless changed; empty means never). **The law of the launch country decides the right age.**
 
 ## 5.7 API
 
-Public (no sign-in, heavily rate-limited, cacheable for a short time):
+Before signing in (rate-limited; the clinic's slug is the only input that names a clinic, and it works only while the portal is open):
 
 | Method | Endpoint |
 |---|---|
-| GET | `/api/v1/portal/public/clinics/:slug` |
-| GET | `/api/v1/portal/public/clinics/:slug/services` |
-| GET | `/api/v1/portal/public/clinics/:slug/practitioners` |
-| GET | `/api/v1/portal/public/clinics/:slug/availability` |
+| GET | `/api/v1/public/clinics/:slug` (branches, hours, services, practitioners in one answer), `/manifest.webmanifest`, `/logo`, `/practitioners/:id/photo` |
+| GET | `/api/v1/public/clinics/:slug/times?branchId&serviceId&practitionerId&from&days` |
+| POST | `/api/v1/public/clinics/:slug/hold`, `/hold/release` |
+| POST | `/api/v1/public/recall-emails/get`, `/stop` (link in a recall email) |
+| POST | `/api/v1/public/queue-screen` (waiting-room screen) |
+| POST | `/api/v1/auth/portal/:slug/code`, `/sign-in`, `/refresh`, `/sign-out` |
 
-Sign-in:
-
-| Method | Endpoint |
-|---|---|
-| POST | `/api/v1/auth/portal/otp/request` |
-| POST | `/api/v1/auth/portal/otp/verify` |
-| POST | `/api/v1/auth/portal/refresh` |
-| POST | `/api/v1/auth/portal/logout` |
-
-Signed in:
+Signed in, all under `/api/v1/portal`:
 
 | Method | Endpoint |
 |---|---|
-| GET / PATCH | `/api/v1/portal/me` |
-| GET / POST | `/api/v1/portal/dependents` |
-| POST | `/api/v1/portal/appointments/hold` |
-| POST | `/api/v1/portal/appointments/:id/confirm` |
-| GET | `/api/v1/portal/appointments` |
-| POST | `/api/v1/portal/appointments/:id/cancel` |
-| POST | `/api/v1/portal/appointments/:id/reschedule` |
-| GET | `/api/v1/portal/prescriptions` |
-| GET | `/api/v1/portal/documents` |
-| GET | `/api/v1/portal/documents/:id/file` |
-| GET | `/api/v1/portal/invoices` |
+| GET / PUT | `/me`; POST `/me/people`; GET `/me/sessions`; POST `/me/sessions/end-all` |
+| GET / POST | `/visits` (booking takes an `Idempotency-Key`) |
+| POST | `/visits/:id/cancel`, `/visits/:id/move`; GET `/visits/:id/times` |
+| GET | `/people/:id/records`, `/people/:id/bills`, `/rx/:id`, `/bills/:id`, `/files/:id` |
+| POST | `/plans/:id/accept` |
 
-The slot hold may be placed before sign-in; it is tied to an anonymous hold token and attached to the patient at confirmation.
+The hold is placed before sign-in. It is tied to a random token, of which only the hash is stored, and becomes an appointment when a signed-in patient confirms it.
+
+At the clinic (`/api/v1/staff`): `/branches/:id/online` (what waits for an answer), `/appointments/:id/approve`, `/portal-links/:id` (confirm, reviewed, end), `/patients/:id/portal`, `/documents/:id/released`, `/people/:id/photo`, `/branches/:id/queue-screen`.
 
 ## 5.8 Safety rules
 
@@ -126,9 +116,10 @@ The slot hold may be placed before sign-in; it is tied to an anonymous hold toke
 - No patient identifiers or clinical data in URLs, page titles or analytics.
 - Files are streamed after an access check; no long-lived links.
 - One-time codes, tokens and email addresses are redacted from logs.
-- Booking and cancelling take an idempotency key.
+- Booking takes an idempotency key; cancelling twice gives the same answer.
 - A simple challenge (proof-of-work or CAPTCHA) is added to code requests when abuse is detected.
-- The PWA caches the app shell and the public clinic page only. Patient data is never stored for offline use.
+- The service worker (`apps/web/public/c/sw.js`) keeps the app's own files only. It never stores an answer of the API, not even the public page. It is registered in production builds only.
+- The confirmation's calendar file names the clinic, never the service: calendars are shared.
 
 ## 5.9 Acceptance criteria
 
@@ -140,3 +131,7 @@ The slot hold may be placed before sign-in; it is tied to an anonymous hold toke
 - Every error says what happened and what to do next.
 - The confirmation shows clinic, branch, practitioner or service, date, time, address and how to cancel.
 - End-to-end tests cover: new patient booking, returning patient booking, booking for a dependent, lost slot recovery, cancel, reschedule.
+
+## 5.10 Waiting-room screen
+
+`/screen#<token>` shows called numbers and rooms, never a name. Reception creates the address on the Queue page; it is shown once, only its hash is stored, and a new one ends the old one.

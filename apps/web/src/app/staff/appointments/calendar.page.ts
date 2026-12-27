@@ -5,7 +5,7 @@ import type { AppointmentLine, Calendar } from '@rivecore/contracts';
 import { addDays, fromMinutes, localDay, toMinutes, weekStart } from '@rivecore/domain';
 import { Alert, Dialog, Icon, LoadState } from '@rivecore/ui';
 import { ApiError, FormState, I18n, TranslatePipe } from '@rivecore/web-core';
-import { DayPipe, dayText, OPEN, STATUS } from '../appointment-text';
+import { DayPipe, dayText, OPEN, statusOf } from '../appointment-text';
 import { BranchStore } from '../branch.store';
 import { ClinicStore } from '../clinic.store';
 import { injectSaved } from '../forms';
@@ -76,7 +76,7 @@ export default class CalendarPage {
   private readonly notices = injectSaved();
   protected readonly branch = inject(BranchStore);
   protected readonly store = inject(ClinicStore);
-  protected readonly status = STATUS;
+  protected readonly statusOf = statusOf;
   protected readonly views: { id: View; label: string }[] = [{ id: 'day', label: 'staff.calendar.day' }, { id: 'week', label: 'staff.calendar.week' }, { id: 'list', label: 'staff.calendar.list' }];
   /** On a phone the day is a list (docs 7.10). */
   private readonly narrow = matchMedia('(max-width: 600px)').matches;
@@ -195,5 +195,5 @@ export default class CalendarPage {
     this.data.reload();
     this.panel()?.refresh();
   }
-  protected label = (a: Calendar['appointments'][number]) => `${a.from} ${a.patient.fullName}, ${a.service}, ${this.i18n.t(STATUS[a.status].label)}`;
+  protected label = (a: Calendar['appointments'][number]) => `${a.from} ${a.patient.fullName}, ${a.service}, ${this.i18n.t(statusOf(a).label)}`;
 }

@@ -81,6 +81,141 @@ async function addAppointments() {
   return ids.length;
 }
 
+/** A few finished visits with prescriptions, vitals over time, and the clinic's own medicines. Added once. */
+async function addVisits() {
+  const tenant = await one(`SELECT id FROM core.tenants WHERE slug = 'demo'`);
+  if (await one('SELECT id FROM emr.encounters WHERE tenant_id = $1 LIMIT 1', [tenant])) return 0;
+  await as('app.tenant_id', tenant);
+  const user = (email) => one('SELECT id FROM core.users WHERE tenant_id = $1 AND email = $2', [tenant, email]);
+  const doctor = await user('doctor@demo.test');
+  await as('app.user_id', await user('owner@demo.test'));
+  for (const [name, medicineCode, genericName, strength, form] of [['Amoxil', 'amoxicillin-500-mg-capsule', 'Amoxicillin', '500 mg', 'capsule'], ['Azithromycin', 'azithromycin-500-mg-tablet', 'Azithromycin', '500 mg', 'tablet']]) {
+    if (!(await one('SELECT id FROM inv.items WHERE tenant_id = $1 AND medicine_code = $2', [tenant, medicineCode]))) await call('app.item_save', null, null, { kind: 'medicine', name, medicineCode, genericName, strength, form, prescriptionOnly: true });
+  }
+  await as('app.user_id', doctor);
+  const branchId = (await call('app.branch_list'))[0].id, services = await call('app.service_list'), templates = await call('app.template_list');
+  const patient = (name) => one('SELECT id FROM patient.patients WHERE tenant_id = $1 AND full_name = $2 AND merged_into IS NULL LIMIT 1', [tenant, name]);
+  const day = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10), rx = { itemId: null, medicineCode: null, route: 'oral', instructions: null, overrideReason: null };
+  let n = 0;
+  for (const [name, time, complaint, diagnosis, icd10, weights, line] of [
+    ['Omar Hassan', '09:00', 'Check of blood pressure and sugar', 'High blood pressure', null, [92, 90.5, 89, 87.5], { ...rx, name: 'Metformin 500 mg tablet', dose: '1 tablet', frequency: 'twice_daily', durationDays: 30, quantity: '60', instructions: 'With food' }],
+    ['Aisha Khan', '10:00', 'Sore throat and fever for two days', 'Sore throat', null, [61.2, 61], { ...rx, name: 'Azithromycin 500 mg tablet', dose: '1 tablet', frequency: 'once_daily', durationDays: 3, quantity: '3' }],
+  ]) {
+    const id = await patient(name);
+    if (!id) continue;
+    for (const [i, kg] of weights.entries()) {
+      await db.query(`INSERT INTO emr.vitals (tenant_id, branch_id, patient_id, systolic, diastolic, pulse, weight_kg, height_cm, measured_at, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7, 172, now() - make_interval(days => $8), $9)`,
+        [tenant, branchId, id, 148 - i * 6, 92 - i * 3, 78 - i, kg, (weights.length - i) * 60, doctor]);
+    }
+    const visit = await call('app.encounter_start', { patientId: id, branchId, day, time });
+    const template = templates.find((t) => t.name === 'General consultation') ?? templates[0], required = template.definition.sections.flatMap((s) => s.fields).filter((f) => f.required);
+    const { version } = await call('app.encounter_get', visit);
+    const service = services.find((s) => s.name === 'Consultation') ?? services[0];
+    const saved = await call('app.encounter_save', visit, version, { templateId: template.id, answers: Object.fromEntries(required.map((f) => [f.key, f.type === 'choice' ? f.options[0] : complaint])), diagnoses: [{ name: diagnosis, icd10 }], procedures: [{ serviceId: service.id, quantity: 1, note: null }] });
+    const draft = await call('app.prescription_save', visit, null, { note: null, items: [line] });
+    await call('app.prescription_issue', draft.id, draft.version);
+    await call('app.encounter_sign', visit, saved);
+    n++;
+  }
+  return n;
+}
+
+/** A pharmacy shelf with something low, something about to expire, and a prescription to hand out. */
+async function addStock() {
+  const tenant = await one(`SELECT id FROM core.tenants WHERE slug = 'demo'`);
+  if (await one('SELECT id FROM inv.stock_documents WHERE tenant_id = $1 LIMIT 1', [tenant])) return 0;
+  await as('app.tenant_id', tenant);
+  await as('app.user_id', await one(`SELECT id FROM core.users WHERE tenant_id = $1 AND email = 'owner@demo.test'`, [tenant]));
+  const branchId = (await call('app.branch_list')).find((b) => b.name === 'Main')?.id, place = (await call('app.inventory_options_get')).locations.find((l) => l.branchId === branchId);
+  if (!place) return 0;
+  const inDays = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10), known = await call('app.item_list');
+  // kind, name, strength, form, medicine, on prescription, unit, pack, price, order again at, barcode, [quantity, cost, days until it expires]
+  const shelf = [
+    ['medicine', 'Azithromycin', '500 mg', 'tablet', 'azithromycin-500-mg-tablet', true, 'tablets', 3, '1.80', '12', '4006381333924', [[30, '27', 400]]],
+    ['medicine', 'Amoxil', '500 mg', 'capsule', 'amoxicillin-500-mg-capsule', true, 'capsules', 21, '0.45', '60', '4006381333931', [[42, '8.40', 25], [210, '40', 520]]],
+    ['medicine', 'Ibuprofen', '400 mg', 'tablet', 'ibuprofen-400-mg-tablet', false, 'tablets', 20, '0.20', '100', '4006381333948', [[300, '21', 610]]],
+    ['medicine', 'Paracetamol', '500 mg', 'tablet', 'paracetamol-500-mg-tablet', false, 'tablets', 20, '0.10', '200', '4006381333955', [[120, '4.80', 430]]],
+    ['medicine', 'Chlorhexidine', '0.2%', 'mouthwash', null, false, 'bottles', 1, '6.50', '6', '4006381333962', [[14, '42', 300]]],
+    ['retail', 'Soft toothbrush', null, null, null, false, 'pieces', 1, '3.20', '10', '4006381333979', [[24, '30', null]]],
+    ['consumable', 'Nitrile gloves', 'M', null, null, false, 'pairs', 50, null, '200', null, [[400, '36', 900]]],
+    ['material', 'Composite A2', null, 'syringe', null, false, 'syringes', 1, null, '5', null, [[4, '72', 60]]],
+  ], lines = [];
+  for (const [kind, name, strength, form, medicineCode, prescriptionOnly, unit, packSize, price, reorderLevel, barcode, batches] of shelf) {
+    const there = known.find((i) => i.name === name && i.strength === strength), data = { kind, name, genericName: there?.genericName ?? (medicineCode ? name : null), strength, form, medicineCode, prescriptionOnly, unit, packSize, price, reorderLevel, barcode };
+    const { id } = await call('app.item_save', there?.id ?? null, there?.version ?? null, data);
+    batches.forEach(([quantity, cost, days], n) => lines.push({ itemId: id, quantity: String(quantity), cost, number: kind === 'retail' ? null : `D${lines.length + 1}${n}`, expiresOn: days ? inDays(days) : null, price: null, orderItemId: null }));
+  }
+  const { id: supplierId } = await call('app.supplier_save', null, null, { name: 'Demo Medical Supply', contact: 'Sam Seller', phone: '+1 555 0300', email: null, address: null });
+  await call('app.goods_receipt_post', randomUUID(), { locationId: place.id, supplierId, orderId: null, reference: 'DN-1001', note: null, lines });
+  const composite = lines.at(-1).itemId;
+  await call('app.purchase_order_save', null, null, randomUUID(), { branchId, supplierId, expectedOn: inDays(7), note: null, lines: [{ itemId: composite, quantity: '10', cost: '180' }] });
+  return lines.length;
+}
+
+/** Teeth with a past, an accepted plan and a draft. Added once. */
+async function addTeeth() {
+  const tenant = await one(`SELECT id FROM core.tenants WHERE slug = 'demo'`);
+  if (await one('SELECT id FROM emr.dental_records WHERE tenant_id = $1 LIMIT 1', [tenant])) return 0;
+  await as('app.tenant_id', tenant);
+  const dentist = await one(`SELECT id FROM core.users WHERE tenant_id = $1 AND email = 'dentist@demo.test'`, [tenant]);
+  await as('app.user_id', dentist);
+  const branchId = (await call('app.branch_list'))[0].id, services = await call('app.service_list'), service = (name) => services.find((s) => s.name === name)?.id;
+  const patient = (name) => one('SELECT id FROM patient.patients WHERE tenant_id = $1 AND full_name = $2 AND merged_into IS NULL LIMIT 1', [tenant, name]);
+  if (!service('Filling') || !service('Crown') || !service('Root canal treatment')) return 0;
+  let n = 0;
+  for (const [name, marks] of [
+    ['Maria Lopez', [[900, 48, 'missing'], [900, 38, 'impacted'], [900, 36, 'filling', 'O'], [560, 24, 'filling', 'DO'], [380, 46, 'caries', 'MO'], [370, 46, 'filling', 'MO'], [190, 11, 'veneer'], [40, 26, 'caries', 'MOD'], [40, 26, 'apical_lesion'], [40, 14, 'caries', 'D'], [40, 47, 'sealant', 'O']]],
+    ['John Smith', [[700, 18, 'missing'], [700, 28, 'missing'], [420, 36, 'extracted'], [300, 21, 'crown'], [300, 21, 'root_canal'], [5, 37, 'caries', 'MO'], [5, 31, 'mobile'], [5, 41, 'mobile']]],
+    ['Lily Chen', [[200, 55, 'sealant', 'O'], [200, 65, 'sealant', 'O'], [20, 74, 'caries', 'O'], [20, 16, 'unerupted'], [20, 26, 'unerupted']]],
+  ]) {
+    const id = await patient(name);
+    if (!id) continue;
+    for (const [ago, tooth, code, surfaces = ''] of marks) {
+      await db.query(`INSERT INTO emr.dental_records (tenant_id, branch_id, patient_id, tooth, surfaces, condition_code, status, day, created_by) VALUES ($1, $2, $3, $4, $5, $6, 'existing', current_date - $7::int, $8)`, [tenant, branchId, id, tooth, [...surfaces], code, ago, dentist]);
+      n++;
+    }
+  }
+  const item = (phase, name, price, tooth, surfaces = '') => ({ phase, serviceId: service(name), price, tooth, surfaces: [...surfaces], quantity: 1, note: null });
+  const plan = (patientId, name, note, items) => call('app.treatment_plan_save', null, null, randomUUID(), { patientId, branchId, name, note, items }), maria = await patient('Maria Lopez'), john = await patient('John Smith');
+  if (maria) {
+    const p = await plan(maria, 'Save the upper left molar', 'The tooth can be kept. Start within a month.', [item(1, 'Root canal treatment', '320', 26), item(2, 'Crown', '450', 26), item(2, 'Filling', '80.50', 14, 'D')]);
+    await call('app.treatment_plan_move', p.id, p.version, 'present', {});
+    await call('app.treatment_plan_move', p.id, (await call('app.treatment_plan_get', p.id)).version, 'accept', { by: 'Maria Lopez' });
+  }
+  if (john) await plan(john, 'Lower left', null, [item(1, 'Filling', '80.50', 37, 'MO')]);
+  return n;
+}
+
+/** The finished visits invoiced: one paid, one paid in part, and this month's expenses. Added once. */
+async function addBilling() {
+  const tenant = await one(`SELECT id FROM core.tenants WHERE slug = 'demo'`);
+  if (await one('SELECT id FROM bill.invoices WHERE tenant_id = $1 LIMIT 1', [tenant])) return 0;
+  await as('app.tenant_id', tenant);
+  await as('app.user_id', await one(`SELECT id FROM core.users WHERE tenant_id = $1 AND email = 'owner@demo.test'`, [tenant]));
+  const branchId = (await call('app.branch_list'))[0].id, { methods } = await call('app.billing_options_get'), { toBill: visits } = await call('app.billing_today_get', branchId);
+  for (const [i, v] of visits.slice(0, 2).entries()) {
+    const id = await call('app.invoice_draft_from_encounter', v.encounterId), draft = await call('app.invoice_get', id);
+    if (!draft.items.length) continue;
+    await call('app.invoice_issue', id, draft.version);
+    const { total, patient } = await call('app.invoice_get', id), amount = i ? '15.00' : total;
+    if (total === '0.00') continue;
+    await call('app.payment_record', randomUUID(), { branchId, patientId: patient.id, amount, methodId: methods[i % methods.length].id, reference: null, allocations: [{ invoiceId: id, amount }] });
+  }
+  const day = new Date().toISOString().slice(0, 10);
+  for (const [category, amount, note] of [['rent', '1200', 'Main branch'], ['utilities', '140.60', 'Electricity'], ['supplies', '38.25', 'Gloves and paper']]) await call('app.expense_record', randomUUID(), { branchId, day, category, amount, methodId: methods[0].id, note });
+  return visits.length;
+}
+
+/** The patient portal, opened once; after that it is as the clinic left it. */
+async function openPortal() {
+  const tenant = await one(`SELECT id FROM core.tenants WHERE slug = 'demo'`);
+  await as('app.tenant_id', tenant);
+  await as('app.user_id', await one(`SELECT id FROM core.users WHERE tenant_id = $1 AND email = 'owner@demo.test'`, [tenant]));
+  const { version, portal } = await call('app.settings_get');
+  if (portal.open || portal.policy) return;
+  await call('app.settings_update', version, 'portal', { ...portal, open: true, prices: true, policy: 'Please come ten minutes early and bring an identity document.' });
+}
+
 /** The clinic, set up through the same functions the app uses. */
 async function addClinic() {
   const tenant = (await call('plat.tenant_create', {
@@ -139,9 +274,11 @@ try {
   const { rowCount } = await db.query(
     `UPDATE auth.accounts SET password_hash = $2, password_changed_at = now(), failed_count = 0, locked_until = NULL, totp_secret = NULL, totp_confirmed_at = NULL
       WHERE admin_id = $3 OR user_id IN (${users})`, [staff, hash, admin]);
-  const patients = await addPatients(), appointments = await addAppointments();
+  const patients = await addPatients(), appointments = await addAppointments(), visits = await addVisits(), stock = await addStock(), invoices = await addBilling(), teeth = await addTeeth();
+  await openPortal();
   await db.query('COMMIT');
-  console.log(`${isNew ? 'Demo clinic added' : 'The demo clinic was already there; sign-in repaired'}. ${patients} patients and ${appointments} appointments added. ${rowCount} accounts, password: ${accounts.password}`);
+  console.log(`${isNew ? 'Demo clinic added' : 'The demo clinic was already there; sign-in repaired'}. ${patients} patients and ${appointments} appointments and ${visits} visits and ${invoices} invoices and ${stock} batches and ${teeth} marks on teeth added. ${rowCount} accounts, password: ${accounts.password}`);
+  console.log('Patient portal: http://localhost:4300/c/demo (sign-in codes arrive at http://localhost:8027)');
 } catch (e) {
   console.error(e);
   process.exitCode = 1;

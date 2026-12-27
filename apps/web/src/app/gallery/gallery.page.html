@@ -86,6 +86,15 @@
       <button type="button" class="rc-btn">Add walk-in</button>
     </rc-empty-state>
   </section>
+  <section>
+    <h2>Type-ahead</h2>
+    <rc-combobox label="Fruit" placeholder="Type two letters" [search]="findFruit" [typed]="asTyped" (picked)="lastResult.set('Picked ' + $event)" (entered)="lastResult.set('Typed ' + $event)" />
+  </section>
+  <section>
+    <h2>Tooth chart</h2>
+    <rc-tooth-chart label="Sample teeth" dentition="mixed" [marks]="toothMarks" [describe]="toothWords" [chosen]="teeth()" (toggled)="tapTooth($event)" />
+    <p>Chosen: {{ teeth().join(', ') || 'none' }}</p>
+  </section>
 </main>
 
 <rc-dialog #dialog heading="Sign this visit?" (closed)="lastResult.set($event || 'dismissed')">

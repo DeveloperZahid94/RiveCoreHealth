@@ -11,6 +11,8 @@ export default defineConfig({
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     baseURL,
+    // Set for a trial installation with a certificate of its own (docs 11.1).
+    ignoreHTTPSErrors: !!process.env['OWN_CERTIFICATE'],
     // No colour transitions, or the contrast check may measure a button halfway through one.
     contextOptions: { reducedMotion: 'reduce' },
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */

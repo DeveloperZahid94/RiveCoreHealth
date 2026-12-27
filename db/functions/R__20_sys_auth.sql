@@ -1,5 +1,5 @@
 -- =============================================================================
--- Sign-in for staff and platform admins (docs 2.8, 6.3). Runs before a context exists.
+-- Sign-in for staff, platform admins and patients (docs 2.8, 5.5, 6.3). Runs before a context exists.
 --   * Passwords and codes are checked in the API; the database keeps the state.
 --   * Tokens arrive as SHA-256 hashes. Raw tokens never reach the database.
 --   * p_realm is a constant of the route. p_subject comes from a verified token.
@@ -9,10 +9,22 @@
 \set ON_ERROR_STOP on
 BEGIN;
 
+-- Has the clinic opened its patient portal? Suspended and closed clinics have none.
+CREATE OR REPLACE FUNCTION core.portal_is_open(p_tenant uuid) RETURNS boolean
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+    SELECT EXISTS (SELECT 1 FROM core.tenants WHERE id = p_tenant AND status NOT IN ('suspended', 'closed')) AND core.tenant_has_feature(p_tenant, 'portal')
+       AND (core.tenant_settings(p_tenant) #>> '{portal,open}')::boolean
+$$;
+
 -- Who an account belongs to, and whether they may sign in.
 CREATE OR REPLACE VIEW auth.people AS
 SELECT a.id AS account_id, 'staff'::text AS realm, u.id AS subject_id, u.tenant_id, u.email, u.full_name,
-       t.name AS organisation, u.status, u.status = 'active' AND u.archived_at IS NULL AS active,
+       t.name AS organisation, u.status,
+       -- A guest of the platform team: only until the time the clinic agreed to.
+       u.status = 'active' AND u.archived_at IS NULL AND (u.support_until IS NULL OR u.support_until > now())
+           AND NOT EXISTS (SELECT 1 FROM core.platform_admins g WHERE g.id = u.support_admin AND g.status <> 'active') AS active,
        -- A suspended clinic's owner may still sign in, to see the notice (docs 10.3).
        CASE WHEN t.status = 'closed' THEN 'tenant_closed'
             WHEN t.status = 'suspended' AND NOT EXISTS (
@@ -21,7 +33,10 @@ SELECT a.id AS account_id, 'staff'::text AS realm, u.id AS subject_id, u.tenant_
 FROM auth.accounts a JOIN core.users u ON u.id = a.user_id JOIN core.tenants t ON t.id = u.tenant_id
 UNION ALL
 SELECT a.id, 'platform', p.id, NULL, p.email, p.full_name, 'RiveCoreHealth', p.status, p.status = 'active', NULL
-FROM auth.accounts a JOIN core.platform_admins p ON p.id = a.admin_id;
+FROM auth.accounts a JOIN core.platform_admins p ON p.id = a.admin_id
+UNION ALL
+SELECT a.id, 'patient', p.id, p.tenant_id, p.email, coalesce(p.full_name, p.email), t.name, 'active', true, CASE WHEN NOT core.portal_is_open(t.id) THEN 'portal_closed' END
+FROM auth.accounts a JOIN patient.portal_accounts p ON p.id = a.patient_account_id JOIN core.tenants t ON t.id = p.tenant_id;
 
 -- ---- Internal helpers -------------------------------------------------------------
 
@@ -38,7 +53,7 @@ BEGIN
     RETURN v;
 END $$;
 
--- The clinic's audit log for staff, the platform's for admins.
+-- The clinic's audit log for staff and patients, the platform's for admins.
 CREATE OR REPLACE FUNCTION auth.log(p_account uuid, p_action text, p_changes jsonb DEFAULT '{}') RETURNS void
 LANGUAGE plpgsql VOLATILE
 SET search_path = pg_catalog, pg_temp
@@ -46,9 +61,9 @@ AS $$
 DECLARE p auth.people%ROWTYPE;
 BEGIN
     SELECT * INTO p FROM auth.people WHERE account_id = p_account;
-    IF p.realm = 'staff' THEN
+    IF p.realm IN ('staff', 'patient') THEN
         INSERT INTO core.audit_log (tenant_id, actor_type, actor_id, action, entity_type, entity_id, changes, ip, request_id)
-        VALUES (p.tenant_id, 'user', p.subject_id, p_action, 'user', p.subject_id, p_changes, core.current_ip(), core.current_request_id());
+        VALUES (p.tenant_id, CASE p.realm WHEN 'staff' THEN 'user' ELSE 'patient' END, p.subject_id, p_action, CASE p.realm WHEN 'staff' THEN 'user' ELSE 'portal_account' END, p.subject_id, p_changes, core.current_ip(), core.current_request_id());
     ELSE
         INSERT INTO core.platform_audit (admin_id, action, entity_type, entity_id, changes, ip, request_id)
         VALUES (p.subject_id, p_action, 'platform_admin', p.subject_id, p_changes, core.current_ip(), core.current_request_id());
@@ -78,24 +93,25 @@ LANGUAGE plpgsql VOLATILE
 SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
-    IF p_kind <> 'sign_in' THEN
+    -- A link to reset a password does not cancel the one before: anybody can ask for one. Using one ends them all.
+    IF p_kind = 'invitation' THEN
         UPDATE auth.one_time_tokens SET used_at = now() WHERE account_id = p_account AND kind = p_kind AND used_at IS NULL;
     END IF;
     INSERT INTO auth.one_time_tokens (token_hash, account_id, kind, expires_at) VALUES (p_hash, p_account, p_kind, now() + p_valid);
 END $$;
 
--- Staff: 12 hours unused, 30 days in all. Platform: 1 hour unused, 12 hours in all.
+-- Staff: 12 hours unused, 30 days in all. Platform: 1 hour unused, 12 hours in all. Patients: 30 days unused, 180 in all.
 CREATE OR REPLACE FUNCTION auth.idle_time(p_realm text) RETURNS interval
 LANGUAGE sql IMMUTABLE
 SET search_path = pg_catalog, pg_temp
-AS $$ SELECT CASE p_realm WHEN 'staff' THEN interval '12 hours' ELSE interval '1 hour' END $$;
+AS $$ SELECT CASE p_realm WHEN 'staff' THEN interval '12 hours' WHEN 'patient' THEN interval '30 days' ELSE interval '1 hour' END $$;
 
 CREATE OR REPLACE FUNCTION auth.session_json(p_session uuid) RETURNS jsonb
 LANGUAGE sql STABLE
 SET search_path = pg_catalog, pg_temp
 AS $$
     SELECT jsonb_build_object('sessionId', s.id, 'subjectId', p.subject_id, 'tenantId', p.tenant_id,
-                              'fullName', p.full_name, 'email', p.email, 'expiresAt', s.expires_at)
+                              'fullName', p.full_name, 'email', p.email, 'expiresAt', s.expires_at, 'codeAt', s.code_at)
     FROM auth.sessions s JOIN auth.people p ON p.account_id = s.account_id WHERE s.id = p_session
 $$;
 
@@ -106,9 +122,10 @@ AS $$
 DECLARE v_id uuid; v_realm text;
 BEGIN
     SELECT realm INTO STRICT v_realm FROM auth.people WHERE account_id = p_account;
-    INSERT INTO auth.sessions (account_id, device, ip, expires_at, ends_at)
-    VALUES (p_account, left(p_device, 300), core.current_ip(), now() + auth.idle_time(v_realm),
-            now() + CASE v_realm WHEN 'staff' THEN interval '30 days' ELSE interval '12 hours' END)
+    INSERT INTO auth.sessions (account_id, device, ip, code_at, expires_at, ends_at)
+    SELECT p_account, left(p_device, 300), core.current_ip(), CASE v_realm WHEN 'patient' THEN now() END, least(now() + auth.idle_time(v_realm), u.support_until),
+           least(now() + CASE v_realm WHEN 'staff' THEN interval '30 days' WHEN 'patient' THEN interval '180 days' ELSE interval '12 hours' END, u.support_until)
+      FROM auth.accounts a LEFT JOIN core.users u ON u.id = a.user_id WHERE a.id = p_account
     RETURNING id INTO v_id;
     INSERT INTO auth.refresh_tokens (token_hash, session_id) VALUES (p_refresh_hash, v_id);
     UPDATE auth.accounts SET failed_count = 0, locked_until = NULL, last_sign_in_at = now() WHERE id = p_account;
@@ -245,6 +262,14 @@ BEGIN
     RETURN true;
 END $$;
 
+-- The same code or recovery code, asked for again before something that cannot be undone. Also works only once.
+CREATE OR REPLACE FUNCTION sys.auth_code_use(p_realm text, p_subject uuid, p_step bigint, p_recovery bytea) RETURNS boolean
+LANGUAGE sql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+    SELECT coalesce((SELECT auth.accept_code(a.id, p_step, p_recovery, NULL) FROM auth.accounts a WHERE a.id = auth.account_of(p_realm, p_subject) AND a.totp_confirmed_at IS NOT NULL), false)
+$$;
+
 -- Last step of a sign-in with a code. NULL: the code was used before.
 CREATE OR REPLACE FUNCTION sys.auth_challenge_passed(p_challenge bytea, p_step bigint, p_recovery bytea, p_recovery_codes bytea[],
                                                      p_refresh_hash bytea, p_device text) RETURNS jsonb
@@ -361,6 +386,16 @@ AS $$
     FROM auth.sessions s WHERE s.account_id = auth.account_of(p_realm, p_subject) AND s.ended_at IS NULL AND s.expires_at > now()
 $$;
 
+CREATE OR REPLACE FUNCTION sys.auth_sessions_end_all(p_realm text, p_subject uuid) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE v uuid := auth.account_of(p_realm, p_subject);
+BEGIN
+    PERFORM auth.end_sessions(v, 'signed_out');
+    PERFORM auth.log(v, 'auth.signed_out_everywhere');
+END $$;
+
 CREATE OR REPLACE FUNCTION sys.auth_session_end(p_realm text, p_subject uuid, p_session uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
@@ -383,8 +418,11 @@ SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE p auth.people%ROWTYPE;
 BEGIN
-    SELECT * INTO p FROM auth.people WHERE realm = p_realm AND email = lower(btrim(p_email)) AND active AND blocked IS NULL;
+    SELECT * INTO p FROM auth.people x WHERE realm = p_realm AND email = lower(btrim(p_email)) AND active AND blocked IS NULL
+       AND NOT EXISTS (SELECT 1 FROM core.users u WHERE u.id = x.subject_id AND u.support_until IS NOT NULL); -- a guest never has a password
     IF NOT FOUND THEN RETURN NULL; END IF;
+    PERFORM 1 FROM auth.accounts WHERE id = p.account_id FOR UPDATE;
+    IF (SELECT count(*) FROM auth.one_time_tokens WHERE account_id = p.account_id AND kind = 'password_reset' AND created_at > now() - interval '1 hour') >= 3 THEN RETURN NULL; END IF;
     PERFORM auth.issue_token(p.account_id, 'password_reset', p_token_hash, interval '30 minutes');
     RETURN jsonb_build_object('email', p.email, 'fullName', p.full_name);
 END $$;

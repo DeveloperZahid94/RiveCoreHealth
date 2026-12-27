@@ -91,12 +91,13 @@ AS $$
            WHERE (p_practitioner IS NULL OR h.practitioner_id = p_practitioner)
              AND EXISTS (SELECT 1 FROM clinic.practitioner_services x WHERE x.tenant_id = core.current_tenant() AND x.practitioner_id = h.practitioner_id AND x.service_id = p_service)),
     -- By start time, which the index can use; nothing lasts longer than ten hours.
-    taken AS (SELECT a.practitioner_id, a.room_id, a.busy FROM sched.appointments a
+    taken AS MATERIALIZED (SELECT a.practitioner_id, a.room_id, a.busy FROM sched.appointments a
                WHERE a.tenant_id = core.current_tenant() AND a.starts_at >= p_from - interval '2 days' AND a.starts_at < p_to + interval '3 days'
-                 AND core.appointment_holds_time(a.status) AND a.id IS DISTINCT FROM p_except)
+                 AND core.appointment_holds_time(a.status) AND (a.status <> 'held' OR a.hold_expires_at > now()) AND a.id IS DISTINCT FROM p_except
+                 AND (a.practitioner_id IN (SELECT w.practitioner_id FROM w) OR a.room_id IN (SELECT w.room_id FROM w)))
     SELECT w.practitioner_id, w.room_id, t.at
       FROM w CROSS JOIN s
-      CROSS JOIN LATERAL (SELECT coalesce(range_agg(k.busy), '{}'::tstzmultirange) AS busy FROM taken k WHERE k.practitioner_id = w.practitioner_id OR k.room_id = w.room_id) b
+      CROSS JOIN LATERAL (SELECT coalesce(range_agg(k.busy), '{}'::tstzmultirange) AS busy FROM taken k WHERE (k.practitioner_id = w.practitioner_id OR k.room_id = w.room_id) AND k.busy && range_merge(w.during, tstzrange(upper(w.during), upper(w.during) + interval '1 day'))) b
       CROSS JOIN LATERAL generate_series(lower(w.during), upper(w.during) - make_interval(mins => s.duration_min), make_interval(mins => p_step)) AS t (at)
      WHERE t.at > now() AND NOT b.busy && tstzrange(t.at, t.at + make_interval(mins => s.duration_min + s.buffer_min))
 $$;
@@ -121,6 +122,8 @@ BEGIN
         PERFORM 1 FROM clinic.rooms r WHERE r.tenant_id = v_t AND r.branch_id = p_branch AND r.id = place_appointment.room_id AND r.archived_at IS NULL FOR NO KEY UPDATE;
         IF NOT FOUND THEN PERFORM core.raise_stale(false, 'room'); END IF;
     END IF;
+    -- A visitor of the portal who did not finish in time no longer stands in the way.
+    UPDATE sched.appointments a SET status = 'expired' WHERE a.tenant_id = v_t AND a.status = 'held' AND a.hold_expires_at <= now() AND a.busy && v_busy AND (a.practitioner_id = p_practitioner OR a.room_id = place_appointment.room_id);
     overbooked := EXISTS (SELECT 1 FROM sched.appointments a
                            WHERE a.tenant_id = v_t AND a.starts_at >= p_start - interval '12 hours' AND a.starts_at < upper(v_busy) AND a.busy && v_busy
                              AND (a.practitioner_id = p_practitioner OR a.room_id = place_appointment.room_id)
@@ -171,7 +174,7 @@ AS $$
         'roomId', a.room_id, 'room', (SELECT r.name FROM clinic.rooms r WHERE r.tenant_id = a.tenant_id AND r.id = a.room_id),
         'serviceId', a.service_id, 'service', (SELECT s.name FROM clinic.services s WHERE s.tenant_id = a.tenant_id AND s.id = a.service_id),
         'day', (a.starts_at AT TIME ZONE b.timezone)::date, 'from', to_char(a.starts_at AT TIME ZONE b.timezone, 'HH24:MI'), 'to', to_char(a.ends_at AT TIME ZONE b.timezone, 'HH24:MI'),
-        'durationMin', (extract(epoch FROM a.ends_at - a.starts_at) / 60)::int, 'status', a.status, 'overbooked', a.overbooked, 'source', a.source, 'seriesId', a.series_id,
+        'durationMin', (extract(epoch FROM a.ends_at - a.starts_at) / 60)::int, 'status', a.status, 'needsApproval', a.needs_approval AND a.status = 'booked', 'overbooked', a.overbooked, 'source', a.source, 'seriesId', a.series_id,
         'note', CASE WHEN NOT p.restricted THEN a.note END,
         'token', (SELECT q.number FROM sched.queue_tickets q WHERE q.tenant_id = a.tenant_id AND q.appointment_id = a.id AND q.status <> 'undone'))
     FROM patient.patients p, core.branches b WHERE p.tenant_id = a.tenant_id AND p.id = a.patient_id AND b.id = a.branch_id
@@ -186,7 +189,10 @@ AS $$
         'service', (SELECT s.name FROM clinic.services s WHERE s.tenant_id = q.tenant_id AND s.id = q.service_id),
         'room', (SELECT r.name FROM sched.appointments a JOIN clinic.rooms r ON r.tenant_id = a.tenant_id AND r.id = a.room_id WHERE a.tenant_id = q.tenant_id AND a.id = q.appointment_id),
         'appointmentAt', (SELECT to_char(a.starts_at AT TIME ZONE core.branch_tz(q.branch_id), 'HH24:MI') FROM sched.appointments a WHERE a.tenant_id = q.tenant_id AND a.id = q.appointment_id),
-        'status', q.status, 'note', CASE WHEN NOT p.restricted THEN q.note END, 'arrivedAt', q.created_at, 'calledAt', q.called_at, 'startedAt', q.started_at, 'endedAt', q.ended_at)
+        'status', q.status, 'note', CASE WHEN NOT p.restricted THEN q.note END, 'arrivedAt', q.created_at, 'calledAt', q.called_at, 'startedAt', q.started_at, 'endedAt', q.ended_at,
+        -- That there is a visit and that the nurse has measured; what is in them is asked for separately.
+        'visitId', (SELECT e.id FROM emr.encounters e WHERE e.tenant_id = q.tenant_id AND e.ticket_id = q.id AND e.status <> 'discarded'),
+        'measured', EXISTS (SELECT 1 FROM emr.vitals v WHERE v.tenant_id = q.tenant_id AND v.patient_id = q.patient_id AND v.branch_id = q.branch_id AND v.voided_at IS NULL AND v.measured_at >= q.created_at))
     FROM patient.patients p WHERE p.tenant_id = q.tenant_id AND p.id = q.patient_id
 $$;
 
@@ -196,7 +202,7 @@ LANGUAGE plpgsql VOLATILE
 SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
-    INSERT INTO sched.appointment_events (tenant_id, appointment_id, kind, details, created_by) VALUES (a.tenant_id, a.id, p_kind, p_details, core.current_user_id());
+    INSERT INTO sched.appointment_events (tenant_id, appointment_id, kind, details, via, created_by) VALUES (a.tenant_id, a.id, p_kind, p_details, CASE WHEN core.current_account() IS NULL THEN 'staff' ELSE 'portal' END, core.current_user_id());
     PERFORM core.audit('appointment.' || p_kind, 'appointment', a.id, p_details, a.branch_id);
     PERFORM core.emit('appointment.changed', jsonb_build_object('id', a.id, 'status', a.status), a.branch_id);
 END $$;
@@ -264,8 +270,9 @@ BEGIN
     PERFORM core.assert_scheduling(p_branch, false);
     v_tz := core.branch_tz(p_branch);
     RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('practitionerId', f.practitioner_id, 'roomId', f.room_id, 'day', (f.starts_at AT TIME ZONE v_tz)::date, 'time', to_char(f.starts_at AT TIME ZONE v_tz, 'HH24:MI'))
-                                    ORDER BY f.starts_at, core.practitioner_name(f.practitioner_id)), '[]')
-              FROM core.free_slots(p_branch, p_service, p_practitioner, p_from, p_from + least(greatest(p_days, 1), 31) - 1, v_step, p_except) f);
+                                    ORDER BY f.starts_at, n.name), '[]')
+              FROM core.free_slots(p_branch, p_service, p_practitioner, p_from, p_from + least(greatest(p_days, 1), 31) - 1, v_step, p_except) f
+              JOIN (SELECT p.id, core.practitioner_name(p.id) AS name FROM clinic.practitioners p WHERE p.tenant_id = core.current_tenant()) n ON n.id = f.practitioner_id);
 END $$;
 
 CREATE OR REPLACE FUNCTION app.calendar_get(p_branch uuid, p_from date, p_days int) RETURNS jsonb
@@ -405,7 +412,7 @@ BEGIN
     END IF;
     UPDATE sched.appointments SET starts_at = v_start, ends_at = v_start + make_interval(mins => v_minutes),
            busy = CASE WHEN v_moves THEN tstzrange(v_start, v_start + make_interval(mins => v_minutes + s.buffer_min)) ELSE busy END, practitioner_id = v_practitioner, room_id = v_place.room_id,
-           service_id = v_service, overbooked = v_place.overbooked, note = CASE WHEN p_data ? 'note' THEN p_data ->> 'note' ELSE note END
+           service_id = v_service, needs_approval = needs_approval AND NOT v_moves, overbooked = v_place.overbooked, note = CASE WHEN p_data ? 'note' THEN p_data ->> 'note' ELSE note END
      WHERE tenant_id = a.tenant_id AND id = a.id RETURNING * INTO b;
     IF v_moves THEN
         PERFORM core.appointment_event(b, 'moved', jsonb_build_object('from', a.starts_at, 'to', b.starts_at, 'fromPractitioner', a.practitioner_id, 'toPractitioner', b.practitioner_id));
@@ -425,7 +432,7 @@ SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE a sched.appointments%ROWTYPE := core.appointment_take(p_id, ARRAY['booked']);
 BEGIN
-    UPDATE sched.appointments SET status = 'confirmed' WHERE tenant_id = a.tenant_id AND id = a.id RETURNING * INTO a;
+    UPDATE sched.appointments SET status = 'confirmed', needs_approval = false WHERE tenant_id = a.tenant_id AND id = a.id RETURNING * INTO a;
     PERFORM core.appointment_event(a, 'confirmed');
 END $$;
 
@@ -625,7 +632,10 @@ AS $$
 BEGIN
     PERFORM core.assert_scheduling(p_branch, false);
     RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'version', r.version, 'patient', core.patient_line(p), 'reason', CASE WHEN NOT p.restricted THEN r.reason END, 'dueOn', r.due_on,
-                        'overdue', r.due_on < core.branch_today(p_branch), 'status', r.status, 'practitioner', core.practitioner_name(r.practitioner_id)) ORDER BY r.due_on, r.id), '[]')
+                        'overdue', r.due_on < core.branch_today(p_branch), 'status', r.status,
+                        'emailedOn', (SELECT (max(n.finished_at) AT TIME ZONE core.branch_tz(p_branch))::date FROM core.notifications n WHERE n.tenant_id = r.tenant_id AND n.recall_id = r.id AND n.status = 'sent'),
+                        -- Whoever booked by themselves needs no call.
+                        'nextVisit', (SELECT (min(a.starts_at) AT TIME ZONE core.branch_tz(p_branch))::date FROM sched.appointments a WHERE a.tenant_id = r.tenant_id AND a.patient_id = r.patient_id AND a.starts_at > now() AND a.status IN ('booked', 'confirmed')), 'practitioner', core.practitioner_name(r.practitioner_id)) ORDER BY r.due_on, r.id), '[]')
               FROM (SELECT * FROM sched.recalls WHERE tenant_id = core.current_tenant() AND branch_id = p_branch AND status IN ('due', 'contacted')
                        AND due_on <= core.branch_today(p_branch) + least(greatest(p_days, 0), 366) ORDER BY due_on, id LIMIT 200) x
               JOIN sched.recalls r ON r.tenant_id = x.tenant_id AND r.id = x.id JOIN patient.patients p ON p.tenant_id = r.tenant_id AND p.id = r.patient_id WHERE p.status <> 'deceased');

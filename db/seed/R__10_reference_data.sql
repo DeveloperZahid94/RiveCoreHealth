@@ -30,7 +30,7 @@ INSERT INTO core.clinic_categories (code, name, feature_code, position) VALUES
     ('gynaecology', 'Gynaecology', NULL, 7),
     ('physiotherapy', 'Physiotherapy', NULL, 8),
     ('custom', 'Other', NULL, 9)
-ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, feature_code = EXCLUDED.feature_code, position = EXCLUDED.position;
+ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, feature_code = EXCLUDED.feature_code, position = EXCLUDED.position WHERE clinic_categories.edited_at IS NULL;
 
 WITH new_plans AS (
     INSERT INTO core.subscription_plans (code, name, max_branches, max_staff, max_storage_mb) VALUES
@@ -85,6 +85,7 @@ INSERT INTO core.permissions (code, description) VALUES
     ('billing.collect', 'Record payments'),
     ('billing.discount', 'Give discounts above the limit'),
     ('billing.refund', 'Refund and credit'),
+    ('expense.manage', 'Record expenses'),
     ('report.operations', 'See operational reports'),
     ('report.own', 'See own activity reports'),
     ('report.finance', 'See financial reports'),
@@ -104,7 +105,14 @@ INSERT INTO core.roles (code, name) VALUES
     ('accountant', 'Accountant')
 ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name;
 
-DELETE FROM core.role_permissions x WHERE (role_code, permission_code) NOT IN (VALUES
+-- Guests of the platform team (docs 6.6). No clinic can give these. Whatever they include, a guest changes nothing.
+INSERT INTO core.roles (code, name) VALUES ('support', 'Support: settings'), ('support_records', 'Support: settings and records') ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name;
+DELETE FROM core.role_permissions WHERE role_code ~ '^support';
+INSERT INTO core.role_permissions (role_code, permission_code)
+SELECT r, p FROM unnest(ARRAY['support', 'support_records']) r CROSS JOIN unnest(ARRAY['branch.all', 'settings.manage', 'staff.manage', 'inventory.view', 'report.operations', 'report.finance']) p
+UNION ALL SELECT 'support_records', unnest(ARRAY['patient.view', 'appointment.manage', 'emr.view', 'rx.view', 'billing.create', 'audit.view']);
+
+DELETE FROM core.role_permissions x WHERE role_code !~ '^support' AND (role_code, permission_code) NOT IN (VALUES
     ('owner', 'branch.all'),
     ('admin', 'branch.all'),
     ('accountant', 'branch.all'),
@@ -183,6 +191,10 @@ DELETE FROM core.role_permissions x WHERE (role_code, permission_code) NOT IN (V
     ('branch_manager', 'billing.discount'),
     ('owner', 'billing.refund'),
     ('admin', 'billing.refund'),
+    ('owner', 'expense.manage'),
+    ('admin', 'expense.manage'),
+    ('branch_manager', 'expense.manage'),
+    ('accountant', 'expense.manage'),
     ('owner', 'report.operations'),
     ('admin', 'report.operations'),
     ('branch_manager', 'report.operations'),
@@ -272,6 +284,10 @@ INSERT INTO core.role_permissions (role_code, permission_code) VALUES
     ('branch_manager', 'billing.discount'),
     ('owner', 'billing.refund'),
     ('admin', 'billing.refund'),
+    ('owner', 'expense.manage'),
+    ('admin', 'expense.manage'),
+    ('branch_manager', 'expense.manage'),
+    ('accountant', 'expense.manage'),
     ('owner', 'report.operations'),
     ('admin', 'report.operations'),
     ('branch_manager', 'report.operations'),

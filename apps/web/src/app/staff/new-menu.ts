@@ -33,6 +33,8 @@ export class NewMenu {
   protected readonly items = computed(() => [
     ...(this.store.schedules() ? [{ label: 'staff.new.appointment', link: '/appointments/new' }, { label: 'staff.new.walkIn', link: '/appointments/walk-in' }] : []),
     ...(this.store.can('patient.manage') ? [{ label: 'staff.new.patient', link: '/patients/new' }] : []),
+    ...(this.store.has('billing') && this.store.can('billing.create') ? [{ label: 'staff.new.invoice', link: '/billing/new' }] : []),
+    ...(this.store.dispenses() && !this.store.readOnly() ? [{ label: 'staff.new.sale', link: '/pharmacy/sale' }] : []),
   ]);
   protected close(focus = false): void {
     const el = this.menu()?.nativeElement;

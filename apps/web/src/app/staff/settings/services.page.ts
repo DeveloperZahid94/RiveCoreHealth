@@ -1,17 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, inject, resource, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import type { Service } from '@rivecore/contracts';
+import { CHART_TREATMENTS, type ChartTreatment, type Service } from '@rivecore/contracts';
 import { formatMoney } from '@rivecore/domain';
 import { Alert, Dialog, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
 import { FormState, protectUnsaved, TranslatePipe } from '@rivecore/web-core';
 import { ClinicApi } from '../clinic-api';
 import { ClinicStore } from '../clinic.store';
+import { PackNewsView } from './pack-news';
 import { AMOUNT, injectNotices, orNull } from './shared';
+
+const CHART_LABEL: Record<ChartTreatment, string> = {
+  filling: 'staff.chart.filling', sealant: 'staff.chart.sealant', root_canal: 'staff.chart.rootCanal', crown: 'staff.chart.crown', veneer: 'staff.chart.veneer', extracted: 'staff.chart.extracted', bridge: 'staff.chart.bridge', implant: 'staff.chart.implant',
+};
 
 /** What the clinic offers. The first list comes from the kind of clinic; prices are entered in one go. */
 @Component({
   selector: 'rc-services-page',
-  imports: [Alert, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, TranslatePipe],
+  imports: [Alert, Dialog, Field, Icon, InputDirective, LoadState, PackNewsView, ReactiveFormsModule, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './services.page.html',
   styles: `.group th { background: var(--rc-surface); color: var(--rc-text-muted); } .price { inline-size: 8rem; text-align: end; }`,
@@ -36,20 +41,22 @@ export default class ServicesPage {
   protected readonly editing = signal<Service | null>(null);
   protected readonly form = this.fb.group({
     name: ['', [Validators.required, Validators.minLength(2)]], category: ['', Validators.required], durationMin: [30, [Validators.required, Validators.min(5), Validators.max(480)]], bufferMin: [0, [Validators.required, Validators.min(0), Validators.max(120)]],
-    price: ['', Validators.pattern(AMOUNT)], taxRateId: [''], portalBookable: [false],
+    price: ['', Validators.pattern(AMOUNT)], taxRateId: [''], chartCode: ['' as ChartTreatment | ''], portalBookable: [false],
   });
   protected readonly state = new FormState(this.form);
+  protected readonly chartCodes = CHART_TREATMENTS;
+  protected readonly chartLabel = CHART_LABEL;
 
   protected edit(s: Service | null): void {
     this.editing.set(s);
-    this.form.reset(s ? { ...s, price: s.price ?? '', taxRateId: s.taxRateId ?? '' } : undefined);
+    this.form.reset(s ? { ...s, price: s.price ?? '', taxRateId: s.taxRateId ?? '', chartCode: s.chartCode ?? '' } : undefined);
     this.state.reset();
     this.dialog().open();
   }
   protected async save(archived = false): Promise<void> {
     const s = this.editing();
-    const { price, taxRateId, ...rest } = this.form.getRawValue();
-    const data = { ...rest, price: orNull(price), taxRateId: orNull(taxRateId) };
+    const { price, taxRateId, chartCode, ...rest } = this.form.getRawValue();
+    const data = { ...rest, price: orNull(price), taxRateId: orNull(taxRateId), chartCode: chartCode || null };
     if (!(await this.state.submit(() => this.api.saveService(s?.id ?? null, s ? { ...data, version: s.version, archived } : data)))) return;
     this.dialog().close();
     this.notices.saved();

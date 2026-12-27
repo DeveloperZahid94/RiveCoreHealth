@@ -35,7 +35,7 @@
           @for (a of c.appointments; track a.id) {
             <li><button type="button" [attr.aria-current]="open() === a.id || null" (click)="show({ open: a.id })">
               <strong>{{ a.from }}</strong><span class="what"><strong>{{ a.patient.fullName }}</strong><span class="rc-muted">{{ a.service }}, {{ a.practitioner }}@if (a.room) {, {{ a.room }}}</span></span>
-              <span class="rc-badge" [class]="status[a.status].badge"><rc-icon [name]="status[a.status].icon" />{{ status[a.status].label | t }}</span></button></li>
+              <span class="rc-badge" [class]="statusOf(a).badge"><rc-icon [name]="statusOf(a).icon" />{{ statusOf(a).label | t }}</span></button></li>
           } @empty {<li class="rc-muted none">{{ 'staff.calendar.nothing' | t }}</li>}
         </ul>
       } @else if (grid().length) {
@@ -53,8 +53,8 @@
                 @for (b of g.blocks; track b.a.id) {
                   <button type="button" [class]="'block ' + b.a.status" [attr.aria-label]="label(b.a)" [attr.aria-current]="open() === b.a.id || null" [draggable]="mayMove(b.a)" (dragstart)="drag($event, b.a)" (click)="show({ open: b.a.id })"
                           [style.inset-block-start.px]="b.top" [style.block-size.px]="b.height" [style.inset-inline-start.%]="b.left" [style.inline-size.%]="b.width">
-                    <span class="line"><rc-icon [name]="status[b.a.status].icon" /><strong>{{ b.a.from }} {{ b.a.patient.fullName }}</strong></span>
-                    @if (b.height >= 40) {<span class="line">{{ b.a.service }}</span>}
+                    <span class="line"><rc-icon [name]="statusOf(b.a).icon" /><strong>{{ b.a.from }} {{ b.a.patient.fullName }}</strong></span>
+                    @if (b.height >= 40) {&ngsp;<span class="line">{{ b.a.service }}</span>}
                   </button>
                 }
               </div>

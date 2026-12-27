@@ -1,11 +1,15 @@
 import sharp from 'sharp';
 import { AppError } from '../../common/errors';
+import { Slots } from '../../common/slots';
 
 export interface CleanFile {
   mime: 'application/pdf' | 'image/jpeg' | 'image/png' | 'image/webp';
   bytes: Buffer;
 }
 const refused = () => new AppError(400, 'file_type', 'Use a PDF, JPEG, PNG or WebP file');
+
+/** Two at once: a large picture takes a few hundred MB while it is drawn again. */
+const drawing = new Slots(2);
 
 /**
  * Decides by content, never by name or by what the browser says. Images are drawn again, which
@@ -21,9 +25,11 @@ export async function cleanFile(input: Buffer): Promise<CleanFile> {
     // 60 megapixels: larger than any camera or X-ray here, small enough not to exhaust memory.
     const image = sharp(input, { limitInputPixels: 60_000_000 }).autoOrient();
     // PNG stays lossless; the others at a quality where an X-ray shows no difference.
-    if (isPng) return { mime: 'image/png', bytes: await image.png().toBuffer() };
-    if (isWebp) return { mime: 'image/webp', bytes: await image.webp({ quality: 95 }).toBuffer() };
-    return { mime: 'image/jpeg', bytes: await image.jpeg({ quality: 95, chromaSubsampling: '4:4:4' }).toBuffer() };
+    return await drawing.run('', async () => {
+      if (isPng) return { mime: 'image/png', bytes: await image.png().toBuffer() };
+      if (isWebp) return { mime: 'image/webp', bytes: await image.webp({ quality: 95 }).toBuffer() };
+      return { mime: 'image/jpeg', bytes: await image.jpeg({ quality: 95, chromaSubsampling: '4:4:4' }).toBuffer() };
+    });
   } catch {
     throw new AppError(400, 'file_unreadable', 'This picture could not be read. Try saving it again or taking a new one.');
   }

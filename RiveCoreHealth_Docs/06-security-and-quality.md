@@ -1,6 +1,6 @@
 # 6. Security, Privacy & Quality
 
-Definition of Done for security: OWASP ASVS Level 2, plus the health-data rules below.
+Definition of Done for security: OWASP ASVS Level 2, plus the health-data rules below. What the review before launch found is in 6.13.
 
 ## 6.1 Threats this design answers
 
@@ -37,12 +37,15 @@ See [02-solution-architecture.md](02-solution-architecture.md) section 2.8. Addi
 - Password policy: minimum 12 characters, checked against a breached-password list, no forced rotation. The check asks Have I Been Pwned and sends only the first 5 characters of a hash. It is on in production (`PASSWORD_BREACH_CHECK`); if the service is down, the password is accepted.
 - Password change and reset end all other sessions.
 - TOTP secrets are encrypted at rest with a key held outside the database (`DATA_ENCRYPTION_KEY`). Losing the key means everyone with two-step sign-in must set it up again, so keep it with the backups' keys, not with the backups. Recovery codes are single-use and hashed.
-- Platform console: TOTP mandatory (`PLATFORM_TWO_STEP`; may be off only in development, the API logs a warning in production), optional IP allow-list, shorter session lifetime.
+- Platform console: TOTP mandatory (`PLATFORM_TWO_STEP`; may be off only in development: the API does not start in production without it), optional IP allow-list, shorter session lifetime.
 - Signing out in one tab signs out the other tabs.
+- Proving it is you again (stop two-step sign-in, copy of the data, delete a clinic) needs the password and, where it is on, a code. Wrong ones count toward the lock, and a code works once.
+- Disabling an admin, changing their role or signing them out ends their visits to clinics at once.
+- What is asked about an unknown email address takes the same steps as for a known one.
 
 ## 6.4 Application security
 
-- helmet, strict CORS, strict Content-Security-Policy for the web app (no inline scripts).
+- helmet, strict CORS, strict Content-Security-Policy for the web app: scripts only from our own address, none inline, no `eval`. The browser tests run against it and fail on a violation.
 - CSRF: Origin allow-list and a custom header on cookie endpoints.
 - Global and per-credential rate limits; tighter limits on sign-in, code request and public availability.
 - Zod validation strips unknown keys, which prevents mass assignment.
@@ -63,7 +66,7 @@ See [02-solution-architecture.md](02-solution-architecture.md) section 2.8. Addi
 | Messages | Email reminders carry no clinical detail: clinic, date, time only |
 | Retention | Tenant setting with a platform minimum; archive, not delete |
 | Non-production data | Staging and development use synthetic data only |
-| Breach response | Runbook: contain, assess with audit and access logs, notify clinics, record. Written before go-live |
+| Breach response | Runbook: contain, assess with audit and access logs, notify clinics, record: [11](11-runbooks.md) section 11.7 |
 
 Compliance with the launch country's law (for example GDPR, HIPAA, or a national health-data act) is confirmed by legal review before go-live. This baseline is designed to make that review straightforward; it is not a certification.
 
@@ -71,9 +74,9 @@ Compliance with the launch country's law (for example GDPR, HIPAA, or a national
 
 1. A platform admin requests access to one tenant with a reason and a duration (maximum 4 hours).
 2. A second platform admin approves, or the clinic owner approves from the staff app. The clinic chooses which in its settings; the default is owner approval.
-3. Access is read-only unless the request says otherwise and the owner agrees.
-4. Everything done under the grant is written to the clinic's audit log with the grant ID.
-5. The grant ends by itself. The owner can end it early.
+3. Access is always read-only. The request says whether patients are included; without them the guest sees settings, stock and reports.
+4. The console opens the clinic with a code that works once, for one minute. The guest is a user of the clinic of their own, with a banner on every page; asking, answering, each opening and every patient record opened are in the clinic's logs. A guest cannot save reports, logs or copies as files.
+5. The grant ends by itself. The owner can end it early: the session is over, and the next request is refused. Nobody approves their own request.
 
 ## 6.7 Audit
 
@@ -92,7 +95,7 @@ Audit rows hold field-level changes for key fields, not whole documents, and nev
 - Encryption at rest for the database volume, object storage and backups.
 - Secrets in the host's secret manager; none in source control; rotated on staff departure.
 - Column-level encryption for TOTP secrets and provider credentials.
-- Backups: daily full, write-ahead log archiving where available, 30-day retention, off-site copy, restore drill before launch and each quarter. Target: lose at most 15 minutes of data, be back within 4 hours.
+- Backups: database and files together, encrypted, every 15 minutes, 30-day retention, off-site copy, restore drill before launch and each quarter ([11](11-runbooks.md) section 11.4). Target: lose at most 15 minutes of data, be back within 4 hours.
 
 ## 6.9 Testing
 
@@ -105,7 +108,9 @@ Audit rows hold field-level changes for key fields, not whole documents, and nev
 | Web | Vitest component tests | Forms, guards, stores |
 | End to end | Playwright (desktop Chromium, mobile Chrome, WebKit) | The journeys in 6.10 |
 | Accessibility | axe in Playwright | No serious or critical issues on key pages |
-| Load | k6 | Calendar, search and booking at the target volumes |
+| Load | `tools/ops/load-test.mjs` | A round of work (search, record, calendar, free times, today) in a clinic with 100,000 patients, beside 40 others |
+
+LOADRESULT
 
 ### 6.10 End-to-end journeys that must stay green
 
@@ -125,7 +130,7 @@ Audit rows hold field-level changes for key fields, not whole documents, and nev
 - Metrics: latency and error rate per route, database pool, slow functions, job queue depth, outbox lag, notification failures.
 - Alerts: error-rate spike, failed backup, failed jobs, outbox stuck, ledger-versus-balance mismatch, unusual access volume by one user.
 - Health endpoints for liveness and readiness.
-- Runbooks: deploy, roll back, restore, suspend a tenant, rotate keys, breach response.
+- Runbooks: [11](11-runbooks.md).
 
 ## 6.12 Definition of Done (every change)
 
@@ -139,3 +144,30 @@ Audit rows hold field-level changes for key fields, not whole documents, and nev
 - [ ] No hard-coded colours or text; strings in language files.
 - [ ] `nx run-many -t lint test typecheck build` and `db:test` are green.
 - [ ] Docs updated when a rule or decision changed.
+
+## 6.13 Security review of December 2026
+
+Two reviewers who did not write the code read it, one the database and one the API, against OWASP ASVS Level 2. They found **no way to read another clinic's data and no way around the sign-in**. They made 22 findings; all but those below are repaired, each with a test where one is possible. The most important ones:
+
+| Found | Now |
+|---|---|
+| Staff could merge a real record into one a stranger had made online, and the stranger would have seen it | Merging closes such links until staff confirm them |
+| A stolen session could stop two-step sign-in with the password alone | It needs a code as well, and wrong ones count |
+| Disabling a console admin left their open visit to a clinic running | It ends at once |
+| One clinic could keep all database connections busy | A limit per clinic (2.14) |
+| An unknown email address could be told from a known one by time | The same steps for both |
+
+**Accepted, with the reason**
+
+| What | Why |
+|---|---|
+| Five wrong passwords lock an account for 15 minutes, so a stranger can lock somebody out | Guessing is the greater danger. "Forgot password" unlocks at once |
+| A stranger can use up the 6 portal codes an hour of an address they know | Codes already sent stay valid, and reception can book |
+| One API server | Enough for the first clinics; a restart takes seconds. The next step is in 2.15 |
+| Style attributes are allowed by the browser's policy | Angular needs them; scripts are not allowed |
+
+**Open before launch**
+
+- A penetration test by an outside company. A review by the makers' own reviewers does not replace it.
+- Pin the CI actions and the base images by digest, once the repository's CI runs.
+- Reports of undeliverable email, when the email provider is chosen.

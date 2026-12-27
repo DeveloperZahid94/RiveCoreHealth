@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { Alert, LoadState } from '@rivecore/ui';
+import { Alert, LoadState, Tab } from '@rivecore/ui';
 import { FormState, TranslatePipe } from '@rivecore/web-core';
 import { FormBuilder } from '@angular/forms';
 import { ClinicStore } from '../clinic.store';
@@ -12,7 +12,7 @@ import { PatientStore } from './patient.store';
 /** One patient, one place: the banner stays, the pages change below it (docs 7.4). */
 @Component({
   selector: 'rc-patient-page',
-  imports: [Alert, LoadState, PatientBanner, RouterLink, RouterLinkActive, RouterOutlet, TranslatePipe],
+  imports: [Alert, LoadState, PatientBanner, RouterLink, RouterLinkActive, RouterOutlet, Tab, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <rc-load-state [of]="store.data" />
@@ -24,10 +24,13 @@ import { PatientStore } from './patient.store';
         @if (undoing.summary()) {<rc-alert>{{ undoing.summary() }}</rc-alert>}
       }
       <nav class="rc-tabs" [attr.aria-label]="'staff.patient.pages' | t">
-        <a [routerLink]="['/patients', p.id]" routerLinkActive="active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: true }">{{ 'staff.patient.overview' | t }}</a>
-        @if (clinic.schedules()) {<a [routerLink]="['/patients', p.id, 'appointments']" routerLinkActive="active" ariaCurrentWhenActive="page">{{ 'staff.nav.appointments' | t }}</a>}
-        <a [routerLink]="['/patients', p.id, 'documents']" routerLinkActive="active" ariaCurrentWhenActive="page">{{ 'staff.documents.title' | t }}</a>
-        <a [routerLink]="['/patients', p.id, 'details']" routerLinkActive="active" ariaCurrentWhenActive="page">{{ 'staff.patient.details' | t }}</a>
+        <a [routerLink]="['/patients', p.id]" rcTab routerLinkActive="active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: true }">{{ 'staff.patient.overview' | t }}</a>
+        @if (clinic.reads()) {<a [routerLink]="['/patients', p.id, 'visits']" rcTab routerLinkActive="active" ariaCurrentWhenActive="page">{{ 'staff.visits.title' | t }}</a>}
+        @if (clinic.charts()) {<a [routerLink]="['/patients', p.id, 'dental']" rcTab routerLinkActive="active" ariaCurrentWhenActive="page">{{ 'staff.patient.dental' | t }}</a>}
+        @if (clinic.schedules()) {<a [routerLink]="['/patients', p.id, 'appointments']" rcTab routerLinkActive="active" ariaCurrentWhenActive="page">{{ 'staff.nav.appointments' | t }}</a>}
+        @if (clinic.bills()) {<a [routerLink]="['/patients', p.id, 'billing']" rcTab routerLinkActive="active" ariaCurrentWhenActive="page">{{ 'staff.nav.billing' | t }}</a>}
+        <a [routerLink]="['/patients', p.id, 'documents']" rcTab routerLinkActive="active" ariaCurrentWhenActive="page">{{ 'staff.documents.title' | t }}</a>
+        <a [routerLink]="['/patients', p.id, 'details']" rcTab routerLinkActive="active" ariaCurrentWhenActive="page">{{ 'staff.patient.details' | t }}</a>
       </nav>
       <router-outlet />
     }

@@ -18,6 +18,7 @@ This folder is the final reference for building it. Revised 27 December 2026.
 | 8 | [Rules](08-engineering-rules.md) | The non-negotiable rules, with IDs |
 | 9 | [Delivery Plan](09-delivery-plan.md) | Phases, exit criteria, risks, first ten days |
 | 10 | [Workflows & Operational Design](10-workflows-and-operations.md) | State machines, subscription lifecycle, connection loss, import and export, email, devices |
+| 11 | [Runbooks](11-runbooks.md) | Install, deploy, go back, backup and restore, stop a clinic, change keys, a data breach |
 
 Start with 1, 8 and 9.
 

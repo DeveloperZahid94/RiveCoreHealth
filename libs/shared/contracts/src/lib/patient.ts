@@ -63,6 +63,8 @@ export const patientSchema = z.object({
   clinical: z.boolean(),
   health: z.array(healthItemSchema),
   consents: z.array(consentSchema),
+  /** What the patient still owes; null for people who do not work with invoices. */
+  balance: z.string().nullable(),
   nextAppointment: z.object({ day: z.string(), time: z.string() }).nullable(),
   /** For owners only. */
   restrictedTo: z.array(z.uuid()).nullable(),
@@ -70,7 +72,7 @@ export const patientSchema = z.object({
 export type Patient = z.infer<typeof patientSchema>;
 
 export const timelineSchema = z.array(z.object({
-  kind: z.enum(['registered', 'document', 'consent_given', 'consent_withdrawn', 'merged']), at: z.string(), title: z.string().nullable(), by: z.string().nullable(),
+  kind: z.enum(['registered', 'document', 'consent_given', 'consent_withdrawn', 'merged', 'visit', 'prescription', 'invoice']), at: z.string(), title: z.string().nullable(), by: z.string().nullable(),
 }));
 export type TimelineEntry = z.infer<typeof timelineSchema>[number];
 
@@ -80,8 +82,10 @@ export const mergeSchema = z.object({ intoId: z.uuid() });
 /** An uploaded file waiting to be used. */
 export const fileSchema = z.object({ id: z.uuid() });
 export const fileRefSchema = z.object({ fileId: z.uuid().nullable() });
-export const documentInputSchema = z.object({ fileId: z.uuid(), category: z.enum(DOCUMENT_CATEGORIES), title: label(160), dated: day });
+export const documentInputSchema = z.object({ fileId: z.uuid(), category: z.enum(DOCUMENT_CATEGORIES), title: label(160), dated: day, /** FDI numbers, with the dental module. */ teeth: z.array(z.number().int().min(11).max(85)).max(32).default([]), encounterId: z.uuid().nullable().default(null) });
+export type DocumentInput = z.input<typeof documentInputSchema>;
 export const documentSchema = z.object({
-  id: z.uuid(), category: z.enum(DOCUMENT_CATEGORIES), title: z.string(), dated: z.string(), mime: z.string(), sizeBytes: z.number().int(), addedAt: z.string(), addedBy: z.string(),
+  id: z.uuid(), category: z.enum(DOCUMENT_CATEGORIES), title: z.string(), dated: z.string(), teeth: z.array(z.number().int()), mime: z.string(), sizeBytes: z.number().int(), addedAt: z.string(), addedBy: z.string(),
+  /** The patient sees it in the portal. */ released: z.boolean(),
 });
 export type PatientDocument = z.infer<typeof documentSchema>;

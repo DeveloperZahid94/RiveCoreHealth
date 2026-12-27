@@ -29,7 +29,7 @@ import { SchedulingApi } from '../scheduling-api';
                 <tr>
                   <th scope="row"><a routerLink="/appointments" [queryParams]="{ day: r.day, open: r.id }">{{ r.patient.fullName }}</a></th>
                   <td>@if (r.patient.phone) {<a [href]="'tel:' + r.patient.phone">{{ r.patient.phone }}</a>}</td>
-                  <td>{{ r.day | day }}, {{ r.from }}<br /><span class="rc-muted">{{ r.practitioner }}</span></td>
+                  <td class="rc-date">{{ r.day | day }}, {{ r.from }}<br /><span class="rc-muted">{{ r.practitioner }}</span></td>
                   <td>{{ (r.emailFailed ? 'staff.reminders.failed' : 'staff.reminders.noEmail') | t }}@if (r.calls) {<br /><span class="rc-muted">{{ 'staff.reminders.calls' | t: { n: r.calls } }}</span>}</td>
                   <td><div class="rc-row"><button type="button" class="rc-btn" [disabled]="state.busy()" [attr.aria-label]="('staff.reminders.comes' | t) + ': ' + r.patient.fullName" (click)="did(api.confirm(r.id))">{{ 'staff.reminders.comes' | t }}</button>
                     <button type="button" class="rc-btn rc-btn-quiet" [disabled]="state.busy()" [attr.aria-label]="('staff.reminders.noAnswer' | t) + ': ' + r.patient.fullName" (click)="did(api.noAnswer(r.id))">{{ 'staff.reminders.noAnswer' | t }}</button></div></td>

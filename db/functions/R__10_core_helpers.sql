@@ -36,6 +36,23 @@ BEGIN
     END IF;
 END $$;
 
+-- Somebody of the platform team who may look for a while (docs 6.6)?
+CREATE OR REPLACE FUNCTION core.is_guest() RETURNS boolean
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$ SELECT EXISTS (SELECT 1 FROM core.users WHERE id = core.current_user_id() AND tenant_id = core.current_tenant() AND support_until IS NOT NULL) $$;
+
+-- A guest looks: no change, no file with the clinic's data.
+CREATE OR REPLACE FUNCTION core.assert_not_guest() RETURNS void
+LANGUAGE plpgsql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+    IF core.is_guest() THEN
+        RAISE EXCEPTION 'Support access can look but not change anything or save files' USING ERRCODE = 'RC403', HINT = 'support_read_only';
+    END IF;
+END $$;
+
 CREATE OR REPLACE FUNCTION core.assert_tenant_writable() RETURNS void
 LANGUAGE plpgsql STABLE
 SET search_path = pg_catalog, pg_temp
@@ -46,7 +63,22 @@ BEGIN
         RAISE EXCEPTION 'This clinic''s account is read-only until the subscription is renewed'
             USING ERRCODE = 'RC403', HINT = 'tenant_read_only';
     END IF;
+    PERFORM core.assert_not_guest();
 END $$;
+
+-- What the calendar does next with a clinic's account, and when (docs 10.3). Nothing: NULL.
+CREATE OR REPLACE FUNCTION core.next_step(p_tenant uuid, OUT status text, OUT at timestamptz)
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+    SELECT CASE WHEN x.at IS NOT NULL THEN x.status END, x.at FROM (
+        SELECT CASE t.status WHEN 'trial' THEN CASE WHEN t.paid_until >= (t.trial_ends_at AT TIME ZONE 'UTC')::date THEN 'active' ELSE 'read_only' END
+                             WHEN 'active' THEN 'past_due' WHEN 'past_due' THEN 'read_only' WHEN 'read_only' THEN 'suspended' END AS status,
+               CASE t.status WHEN 'trial' THEN t.trial_ends_at WHEN 'active' THEN (t.paid_until + 1)::timestamp AT TIME ZONE 'UTC'
+                             WHEN 'past_due' THEN t.status_changed_at + interval '14 days'
+                             WHEN 'read_only' THEN CASE WHEN NOT t.status_by_hand THEN t.status_changed_at + interval '30 days' END END AS at
+          FROM core.tenants t WHERE t.id = p_tenant AND NOT t.is_demo) x
+$$;
 
 -- A clinic's own setting wins over its plan. A module also needs the module it builds on
 -- (Pharmacy needs Inventory).
@@ -97,7 +129,7 @@ AS $$
         JOIN core.user_roles ur       ON ur.tenant_id = u.tenant_id AND ur.user_id = u.id
         JOIN core.role_permissions rp ON rp.role_code = ur.role_code
         WHERE u.id = core.current_user_id() AND u.tenant_id = core.current_tenant()
-          AND u.status = 'active' AND u.archived_at IS NULL
+          AND u.status = 'active' AND u.archived_at IS NULL AND (u.support_until IS NULL OR u.support_until > now())
           AND rp.permission_code = p_code)
 $$;
 
@@ -122,7 +154,7 @@ AS $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM core.users u
                     WHERE u.id = core.current_user_id() AND u.tenant_id = core.current_tenant()
-                      AND u.status = 'active' AND u.archived_at IS NULL) THEN
+                      AND u.status = 'active' AND u.archived_at IS NULL AND (u.support_until IS NULL OR u.support_until > now())) THEN
         RAISE EXCEPTION 'Please sign in' USING ERRCODE = 'RC401', HINT = 'session_ended';
     END IF;
 END $$;
@@ -167,7 +199,7 @@ BEGIN
     ELSIF p_kind = 'staff' THEN
         SELECT l.max_staff INTO v_max FROM core.tenant_limits(core.current_tenant()) l;
         SELECT count(*) INTO v_used FROM core.users
-         WHERE tenant_id = core.current_tenant() AND archived_at IS NULL AND status <> 'disabled';
+         WHERE tenant_id = core.current_tenant() AND archived_at IS NULL AND status <> 'disabled' AND support_until IS NULL;
     ELSE
         RAISE EXCEPTION 'Unknown limit %', p_kind;
     END IF;
@@ -196,11 +228,32 @@ AS $$
     SELECT jsonb_object_agg(d.key, d.value || coalesce(t.settings -> d.key, '{}'))
     FROM core.tenants t CROSS JOIN jsonb_each('{
         "profile":  {"legalName": null, "taxNumber": null, "phone": null, "email": null, "website": null},
-        "security": {"idleMinutes": 30, "twoStepRoles": []},
-        "booking":  {"slotMinutes": 15, "noticeHours": 2, "daysAhead": 60, "cancelHours": 24, "reminderHours": [24], "emails": true, "daySheet": false, "noShow": false},
-        "print":    {"invoiceNote": null, "prescriptionNote": null},
+        "security": {"idleMinutes": 30, "twoStepRoles": [], "supportBy": "owner"},
+        "booking":  {"slotMinutes": 15, "reminderHours": [24], "emails": true, "recallEmails": false, "daySheet": false, "noShow": false},
+        "portal":   {"open": false, "approval": false, "prices": false, "noticeHours": 2, "daysAhead": 60, "cancelHours": 24, "dailyLimit": 2, "guardianAge": 18, "policy": null},
+        "clinical": {"backdateHours": 48, "rxValidDays": 30, "prescriptionNote": null},
+        "billing":  {"discountLimit": 10, "taxesIncluded": false, "invoiceNote": null},
+        "inventory": {"expiryDays": 90, "digest": false},
+        "dental":   {"numbering": "fdi"},
         "setup":    {"done": false}}') d
     WHERE t.id = p_tenant
+$$;
+
+-- Teeth are stored in FDI numbers. "Universal" is 1 to 32 and A to T.
+CREATE OR REPLACE FUNCTION core.tooth_label(p_tooth int) RETURNS text
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+    SELECT CASE WHEN core.tenant_settings(core.current_tenant()) #>> '{dental,numbering}' IS DISTINCT FROM 'universal' THEN p_tooth::text
+        ELSE (SELECT CASE p_tooth / 10 WHEN 1 THEN (9 - n)::text WHEN 2 THEN (8 + n)::text WHEN 3 THEN (25 - n)::text WHEN 4 THEN (24 + n)::text
+                          WHEN 5 THEN chr(70 - n) WHEN 6 THEN chr(69 + n) WHEN 7 THEN chr(80 - n) ELSE chr(79 + n) END FROM (SELECT p_tooth % 10 AS n) x) END
+$$;
+-- "16 MOD". The biting surface of a front tooth is its edge (incisal).
+CREATE OR REPLACE FUNCTION core.tooth_text(p_tooth int, p_surfaces text[]) RETURNS text
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+    SELECT core.tooth_label(p_tooth) || coalesce(' ' || (SELECT string_agg(CASE WHEN s = 'O' AND p_tooth % 10 <= 3 THEN 'I' ELSE s END, '' ORDER BY strpos('MODBL', s)) FROM unnest(p_surfaces) s), '')
 $$;
 
 -- After an UPDATE that matched nothing: the row is not there, or someone else changed it.
@@ -228,13 +281,19 @@ BEGIN
     RETURN s.prefix || lpad(v_used, greatest(s.digits, length(v_used)), '0');
 END $$;
 
+-- The signed-in patient account (docs 5.5). Never set together with a user.
+CREATE OR REPLACE FUNCTION core.current_account() RETURNS uuid
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$ SELECT nullif(current_setting('app.patient_account_id', true), '')::uuid $$;
+
 CREATE OR REPLACE FUNCTION core.audit(p_action text, p_entity_type text, p_entity_id uuid,
                                       p_changes jsonb DEFAULT '{}', p_branch_id uuid DEFAULT NULL) RETURNS void
 LANGUAGE sql VOLATILE
 SET search_path = pg_catalog, pg_temp
 AS $$
     INSERT INTO core.audit_log (tenant_id, branch_id, actor_type, actor_id, action, entity_type, entity_id, changes, ip, request_id)
-    VALUES (core.current_tenant(), p_branch_id, 'user', core.current_user_id(), p_action, p_entity_type, p_entity_id,
+    VALUES (core.current_tenant(), p_branch_id, CASE WHEN core.current_account() IS NULL THEN 'user' ELSE 'patient' END, coalesce(core.current_account(), core.current_user_id()), p_action, p_entity_type, p_entity_id,
             coalesce(p_changes, '{}'), core.current_ip(), core.current_request_id())
 $$;
 

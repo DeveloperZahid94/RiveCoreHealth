@@ -1,12 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, linkedSignal, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, linkedSignal, resource, signal, viewChild } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { QueueAction, Ticket } from '@rivecore/contracts';
 import { Alert, Icon, LoadState } from '@rivecore/ui';
 import { FormState, I18n, TranslatePipe } from '@rivecore/web-core';
+import { ClinicStore } from '../clinic.store';
+import { ClinicalApi } from '../clinical-api';
+import { VitalsDialog } from '../clinical/vitals-dialog';
 import { BranchStore } from '../branch.store';
 import { onLiveChange } from '../live';
 import { SchedulingApi } from '../scheduling-api';
+import { ScreenLink } from './screen-link';
 
 interface Step {
   action: QueueAction;
@@ -23,12 +27,12 @@ const STEPS: Record<Ticket['status'], Step[]> = {
 /** Who is here today, on every screen at once. */
 @Component({
   selector: 'rc-queue-page',
-  imports: [Alert, Icon, LoadState, RouterLink, TranslatePipe],
+  imports: [Alert, Icon, LoadState, RouterLink, ScreenLink, TranslatePipe, VitalsDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="rc-page-head">
       <h1 class="rc-page-title">{{ 'staff.queue.title' | t }}</h1>
-      <a class="rc-btn" routerLink="/appointments/walk-in"><rc-icon name="plus" />{{ 'staff.new.walkIn' | t }}</a>
+      <div class="rc-row">@if (branch.id(); as b) {<rc-screen-link [branchId]="b" />}<a class="rc-btn" routerLink="/appointments/walk-in"><rc-icon name="plus" />{{ 'staff.new.walkIn' | t }}</a></div>
     </div>
     @if (branch.id()) {<rc-load-state [of]="data" />}
     @if (data.hasValue()) {
@@ -49,9 +53,12 @@ const STEPS: Record<Ticket['status'], Step[]> = {
                   <div class="top"><span class="number">{{ x.number }}</span><div><strong>{{ x.patient.fullName }}</strong><br /><span class="rc-muted">{{ x.practitioner ?? ('staff.book.anyone' | t) }}@if (x.room) {, {{ x.room }}}</span></div></div>
                   <p class="rc-muted">@if (x.appointmentAt) {{{ 'staff.queue.appointment' | t: { time: x.appointmentAt } }}} @else {{{ 'staff.queue.walkIn' | t }}}@if (x.service) {, {{ x.service }}}@if (!x.endedAt) {, {{ waited(x) }}}</p>
                   @if (x.note) {<p>{{ x.note }}</p>}
+                  @if (x.measured) {<span class="rc-badge rc-badge-success"><rc-icon name="check" />{{ 'staff.queue.measured' | t }}</span>}
                   @if (x.status === 'skipped') {<span class="rc-badge rc-badge-warning"><rc-icon name="alert" />{{ 'staff.queue.skipped' | t }}</span>}
                   @if (x.status === 'left') {<span class="rc-badge">{{ 'staff.queue.left' | t }}</span>}
                   <div class="rc-row">
+                    @if (x.visitId && store.reads()) {<a class="rc-btn" [routerLink]="['/visits', x.visitId]" [attr.aria-label]="('staff.consult.open' | t) + ': ' + x.patient.fullName">{{ 'staff.consult.open' | t }}</a>}
+                    @if (measures() && !x.endedAt && !x.patient.restricted) {<button type="button" class="rc-btn rc-btn-quiet" [attr.aria-label]="('staff.vitals.add' | t) + ': ' + x.patient.fullName" (click)="vitals()?.open(x.patient)">{{ 'staff.vitals.add' | t }}</button>}
                     @for (s of steps[x.status]; track s.action; let first = $first) {<button type="button" class="rc-btn" [class.rc-btn-quiet]="!first" [disabled]="state.busy()" [attr.aria-label]="(s.label | t) + ': ' + x.patient.fullName" (click)="act(x, s.action)">{{ s.label | t }}</button>}
                   </div>
                 </li>
@@ -61,6 +68,7 @@ const STEPS: Record<Ticket['status'], Step[]> = {
         }
       </div>
     }
+    @if (branch.id(); as b) {<rc-vitals-dialog [branchId]="b" (saved)="data.reload()" />}
   `,
   styles: `
     .next { margin-block-end: var(--rc-space-4); }
@@ -82,6 +90,10 @@ export default class QueuePage {
   private readonly api = inject(SchedulingApi);
   private readonly i18n = inject(I18n);
   protected readonly branch = inject(BranchStore);
+  protected readonly store = inject(ClinicStore);
+  private readonly clinical = inject(ClinicalApi);
+  protected readonly measures = computed(() => this.store.has('emr') && this.store.can('emr.vitals'));
+  protected readonly vitals = viewChild(VitalsDialog);
   protected readonly steps = STEPS;
   protected readonly state = new FormState(inject(FormBuilder).group({}));
   protected readonly data = resource({ params: () => this.branch.id(), loader: ({ params }) => this.api.queue(params) });
@@ -103,10 +115,11 @@ export default class QueuePage {
   });
 
   constructor() {
-    onLiveChange(this.branch.id, ['queue.changed'], () => this.data.reload());
+    onLiveChange(this.branch.id, ['queue.changed', 'visit.changed'], () => this.data.reload());
     const timer = setInterval(() => this.clock.set(Date.now()), 30_000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
+  private mine = (t: Ticket) => { const me = this.people()?.me; return !!me && (t.practitionerId ?? this.who()) === me; };
   protected waited = (t: Ticket) => this.i18n.t('staff.queue.minutes', { n: Math.max(0, Math.floor((this.clock() - Date.parse(t.startedAt ?? t.arrivedAt)) / 60_000)) });
   protected async next(): Promise<void> {
     const branch = this.branch.id();
@@ -119,6 +132,11 @@ export default class QueuePage {
   protected async act(t: Ticket, action: QueueAction): Promise<void> {
     // Nobody was chosen for this patient: whoever is chosen above takes them.
     const taker = !t.practitionerId && (action === 'call' || action === 'start') ? this.who() || null : null;
+    // Whoever writes visits starts one: the same click opens it.
+    if (action === 'start' && this.store.treats() && this.mine(t)) {
+      if (await this.state.submit(() => this.clinical.open({ ticketId: t.id }))) return;
+      return void this.data.reload();
+    }
     await this.state.submit(() => this.api.move(t.id, action, taker));
     this.told.set('');
     this.data.reload();

@@ -1,0 +1,95 @@
+<h1 class="rc-page-title">{{ 'staff.import.title' | t }}</h1>
+<p>{{ 'staff.import.text' | t }}</p>
+<section class="rc-card rc-stack" aria-labelledby="import-what">
+  <h2 id="import-what">{{ 'staff.import.what' | t }}</h2>
+  <div class="grid">
+    <label class="pair">{{ 'staff.import.list' | t }}<select class="rc-input" [value]="kind()" (change)="choose($any($event.target).value)">@for (k of kinds(); track k) {<option [value]="k" [selected]="k === kind()">{{ text[k].label | t }}</option>}</select></label>
+    @if (places(); as list) {
+      <label class="pair">{{ (kind() === 'stock' ? 'staff.import.location' : 'staff.import.branch') | t }}<select class="rc-input" (change)="place.set($any($event.target).value)">@for (p of list; track p.id) {<option [value]="p.id" [selected]="p.id === place()">{{ p.name }}</option>}</select></label>
+    }
+  </div>
+  <p class="rc-muted">{{ text[kind()].hint | t }}</p>
+  <div class="rc-row">
+    <button type="button" class="rc-btn" (click)="template()"><rc-icon name="download" />{{ 'staff.import.template' | t }}</button>
+    <label class="pair">{{ 'staff.import.file' | t: { n: max } }}<input #picker class="rc-input" type="file" accept=".csv,.txt,.tsv,text/csv" (change)="read(picker)" /></label>
+  </div>
+  @if (fileProblem()) {<rc-alert>{{ fileProblem() }}</rc-alert>}
+</section>
+
+@if (sheet(); as s) {
+  <section class="rc-card rc-stack" aria-labelledby="import-columns">
+    <h2 id="import-columns">{{ 'staff.import.columns' | t }}</h2>
+    <p>{{ 'staff.import.columnsText' | t: { file: s.name, n: s.rows.length } }}</p>
+    <div class="grid">
+      @for (c of columns(); track c.key) {
+        <label class="pair"><span>{{ c.heading }}@if (c.required) {<span aria-hidden="true"> *</span>}</span>
+          <select class="rc-input" [attr.aria-required]="c.required" (change)="pair(c.key, $any($event.target).value)">
+            <option value="">{{ 'staff.import.none' | t }}</option>
+            @for (h of s.headings; track $index) {<option [value]="$index" [selected]="match()[c.key] === $index">{{ h || ('staff.import.unnamed' | t: { n: $index + 1 }) }}</option>}
+          </select>
+          <small class="rc-muted">{{ first(c.key) ? ('staff.import.first' | t: { value: first(c.key) }) : '\u00A0' }}</small></label>
+      }
+      @if (found() === null) {
+        <label class="pair">{{ 'staff.import.dates' | t }}
+          <select class="rc-input" (change)="order.set($any($event.target).value || null)"><option value="">{{ 'staff.import.chooseDates' | t }}</option>@for (o of orders; track o.id) {<option [value]="o.id" [selected]="order() === o.id">{{ o.label | t }}</option>}</select>
+          <small class="rc-muted">{{ 'staff.import.datesHint' | t }}</small></label>
+      }
+    </div>
+    @if (missing().length) {<rc-alert kind="info">{{ 'staff.import.missing' | t: { names: missingNames() } }}</rc-alert>}
+    @if (state.summary()) {<rc-alert [requestId]="state.requestId()">{{ state.summary() }}</rc-alert>}
+    @if (!result()) {
+      <div class="rc-row"><button type="button" class="rc-btn rc-btn-primary" [disabled]="state.busy() || missing().length > 0 || !order() || (places() && !place())" [attr.aria-busy]="state.busy()" (click)="check(false)">{{ 'staff.import.check' | t }}</button>
+        <span class="rc-muted">{{ 'staff.import.checkHint' | t }}</span></div>
+    }
+  </section>
+  <div aria-live="polite" class="rc-stack">
+    @if (result(); as r) {
+      <section class="rc-card rc-stack" aria-labelledby="import-result">
+        <h2 id="import-result">{{ (finished() ? 'staff.import.finished' : 'staff.import.review') | t }}</h2>
+        @if (finished(); as n) {<rc-alert kind="success">{{ 'staff.import.broughtIn' | t: { n } }}</rc-alert>}
+        @else if (r.ready) {<p><strong>{{ 'staff.import.ready' | t: { n: r.ready } }}</strong></p>}
+        @else {<rc-alert kind="info">{{ 'staff.import.noneReady' | t }}</rc-alert>}
+        @if (r.problems.length) {
+          <p>{{ 'staff.import.left' | t: { n: r.problems.length } }}</p>
+          <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'staff.import.leftTitle' | t"><table class="rc-table">
+            <thead><tr><th scope="col" class="rc-num">{{ 'staff.import.row' | t }}</th><th scope="col">{{ 'staff.import.entry' | t }}</th><th scope="col">{{ 'staff.import.column' | t }}</th><th scope="col">{{ 'staff.import.why' | t }}</th></tr></thead>
+            <tbody>@for (p of problems(); track p.row) {<tr><td class="rc-num">{{ p.row }}</td><th scope="row">{{ p.who }}</th><td>{{ p.column }}</td><td>{{ p.text | t }}</td></tr>}</tbody></table></div>
+          @if (r.problems.length > shownRows) {<p class="rc-muted">{{ 'staff.import.more' | t: { n: shownRows } }}</p>}
+          <div class="rc-row"><button type="button" class="rc-btn" (click)="saveLeft()"><rc-icon name="download" />{{ 'staff.import.saveLeft' | t }}</button></div>
+        }
+        @if (!finished()) {
+          @if (likely() || duplicates()) {<label class="rc-check"><input type="checkbox" [checked]="duplicates()" [disabled]="state.busy()" (change)="check($any($event.target).checked)" />{{ 'staff.import.duplicates' | t }}</label>}
+          @if (r.ready) {<div class="rc-row"><button type="button" class="rc-btn rc-btn-primary" [disabled]="state.busy()" [attr.aria-busy]="state.busy()" (click)="bring()">{{ 'staff.import.bring' | t: { n: r.ready } }}</button></div>}
+        } @else {<div class="rc-row"><button type="button" class="rc-btn" (click)="clear()">{{ 'staff.import.another' | t }}</button></div>}
+      </section>
+    }
+  </div>
+}
+
+<section class="rc-stack" aria-labelledby="import-done">
+  <h2 id="import-done">{{ 'staff.import.before' | t }}</h2>
+  <rc-load-state [of]="done" />
+  @if (done.hasValue()) {
+    @if (done.value().length) {
+      <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'staff.import.before' | t"><table class="rc-table">
+        <thead><tr><th scope="col">{{ 'staff.import.fileName' | t }}</th><th scope="col">{{ 'staff.import.list' | t }}</th><th scope="col">{{ 'staff.import.when' | t }}</th><th scope="col">{{ 'staff.import.by' | t }}</th><th scope="col" class="rc-num">{{ 'staff.import.rows' | t }}</th><th scope="col">{{ 'staff.action' | t }}</th></tr></thead>
+        <tbody>@for (b of done.value(); track b.id) {
+          <tr><th scope="row">{{ b.file }}</th><td>{{ text[b.kind].label | t }}</td><td>{{ b.at | date: 'd MMM y, HH:mm' }}</td><td>{{ b.by }}</td>
+            <td class="rc-num">{{ b.rows }}@if (b.undoneAt) {<br /><span class="rc-muted">{{ 'staff.import.takenBack' | t: { n: b.undone } }}</span>}</td>
+            <td>@if (b.undone < b.rows) {<button type="button" class="rc-btn" [attr.aria-label]="'staff.import.undoFile' | t: { file: b.file }" (click)="askUndo(b)">{{ 'staff.import.undo' | t }}</button>}</td></tr>
+        }</tbody></table></div>
+    } @else {<p class="rc-muted">{{ 'staff.import.nothing' | t }}</p>}
+  }
+</section>
+
+<rc-dialog #dialog [heading]="'staff.import.undoFile' | t: { file: undoing()?.file ?? '' }">
+  @if (undone(); as u) {
+    <rc-alert kind="success">{{ 'staff.import.takenBack' | t: { n: u.undone } }}</rc-alert>
+    @if (u.kept) {<p>{{ 'staff.import.kept' | t: { n: u.kept } }}</p>}
+  } @else {
+    <p>{{ (undoing()?.kind === 'stock' ? 'staff.import.undoStock' : undoing()?.kind === 'balances' ? 'staff.import.undoBalances' : 'staff.import.undoText') | t }}</p>
+    @if (undoState.summary()) {<rc-alert [requestId]="undoState.requestId()">{{ undoState.summary() }}</rc-alert>}
+  }
+  <button rcDialogActions type="button" class="rc-btn" (click)="dialog.close()">{{ (undone() ? 'staff.close' : 'staff.cancel') | t }}</button>
+  @if (!undone()) {<button rcDialogActions type="button" class="rc-btn rc-btn-danger" [disabled]="undoState.busy()" [attr.aria-busy]="undoState.busy()" (click)="undo()">{{ 'staff.import.undo' | t }}</button>}
+</rc-dialog>

@@ -51,9 +51,9 @@ Today            dashboard for the role
 Appointments     calendar · queue
 Patients         search · register
 Visits           my open visits · unsigned           (clinicians)
-Pharmacy         to dispense · counter sale · returns
-Inventory        stock · items · purchase orders · receive · transfers · adjustments · suppliers
-Billing          invoices · payments · outstanding
+Pharmacy         to hand out · counter sale · handed out (labels, returns)
+Stock            stock · orders · movements · suppliers and places · medicines and materials
+Billing          to do · invoices · collections · expenses
 Reports
 Settings         clinic · branches · staff · services · schedules · templates · billing · portal · audit
 ```
@@ -74,18 +74,22 @@ Overview | Visits | Dental chart | Prescriptions | Documents | Billing | Appoint
 ### Platform console (`/platform`)
 
 ```text
-Overview      clinics, trials ending, past due, system health
-Clinics       list · onboard · clinic detail (profile, plan, modules, usage, look, support access, danger zone)
-Plans         plans and limits
-Catalogue     categories · packs · medicine master · themes
-Announcements
-Admins        platform users · sessions
-Operations    migrations · jobs · storage · audit
+Overview        clinics, trials ending, what happens next, failing jobs, support that waits
+Clinics         list · usage · onboard (also a demo) · clinic detail (profile, plan, payments, support access, status, deletion)
+Support access  who asked, who can look in now
+Plans           plans and limits
+Catalogue       kinds of clinic with their services · medicines
+News            messages above every page of the clinics
+Platform team
+Activity
+Operations      jobs · what waits · storage · deleted clinics · database versions
 ```
 
 ### Patient portal (`/c/<clinic>`)
 
-Bottom tab bar: Home · Book · Appointments · Records · Profile.
+For signed-in patients a bar at the bottom on a phone, on top on a wide screen: Clinic · My visits · Records · My details. Without signing in only the clinic's page, booking and "Sign in". Booking is the main button of the first two pages, not a tab.
+
+The staff app answers the portal under Appointments, Online: requests to accept or decline, and new people to check. The Today page says when something waits.
 
 ## 7.5 Key screens
 
@@ -101,7 +105,7 @@ Bottom tab bar: Home · Book · Appointments · Records · Profile.
 
 ### Queue board
 
-- Columns: Waiting, Called, With the practitioner, Finished ("With nurse" comes with vitals in Phase 5). Each card shows token, name, wait time and practitioner.
+- Columns: Waiting, Called, With the practitioner, Finished (a card says "Vitals taken" once the nurse has measured). Each card shows token, name, wait time and practitioner.
 - "Call next" for the practitioner. An optional waiting-room display shows token numbers only, never names.
 
 ### Consultation workspace
@@ -121,29 +125,39 @@ Bottom tab bar: Home · Book · Appointments · Records · Profile.
 
 - The middle column is the category template. Sections collapse.
 - Past visit notes open beside the current note, not instead of it.
-- Prescription entry is one line per medicine with type-ahead: name, dose, frequency, duration. Quantity is calculated.
+- Prescription entry is one line per medicine with type-ahead: name, dose, frequency, duration. Quantity is calculated for tablets and capsules. A line is saved when it is added.
+- A signed visit is shown to read, never as disabled fields. On a laptop the history moves below the actions; an opened earlier visit always stands beside the note.
+- Two windows, or a colleague who took over: the page shows question by question what is here and what is saved, and asks which to keep.
 - Signing shows a summary and states that the visit will be locked.
 
 ### Dental chart
 
 - An SVG tooth chart: upper and lower arches, adult and primary toggle, FDI numbers.
-- Tap a tooth to select; tap a surface for surface-level work; multi-select for bridges.
-- A condition palette beside the chart. Three layers with distinct styles: existing (solid), planned (outlined), completed today (highlighted).
+- Tap one or more teeth, choose surfaces with large buttons below the chart (a surface on the drawing is too small for a gloved finger), then tap what was found. One tap records it on all chosen teeth.
+- With the keyboard: one Tab stop, arrow keys from tooth to tooth, Space chooses.
+- Layers with distinct styles: there (solid blue), a problem (red), planned (dashed outline), done today (green).
+- The view opens by age (primary under 6, both until 12) and never hides a tooth that has a mark.
+- In a visit the chart stands above the note over the full width: plan items have "Done today", and signing puts them on the chart.
 - Below the chart: the treatment plan table by phase, with tooth, procedure, price and status.
 - A date slider shows the chart as it was in the past.
 - Works with touch on a tablet at the chair; targets at least 44 px.
-- Conditions are never shown by colour alone; each has a symbol and a text list beside the chart for screen readers.
+- Conditions are never shown by colour alone; each has a symbol, its words are part of the name of the tooth, and a chosen tooth lists what it has and had. Every symbol is in the gallery.
 
 ### Dispensing
 
-- Left: the queue of issued prescriptions. Right: the selected prescription with allergy banner.
+- The queue of issued prescriptions opens one prescription on its own page, with the allergy banner.
 - Each line shows the prescribed medicine, stock at this counter, and the batch that will be used with its expiry.
 - Warnings: no stock, near expiry, substitution needed, allergy.
-- Scan a barcode to confirm each item. One "Dispense and bill" action.
+- One action, "Hand out and make invoice". Scanning finds another item; scanning to confirm the chosen one is a question for the pilot.
 
 ### Counter sale
 
-- A point-of-sale layout: scan or search to add, quantity steppers, total, payment.
+- A point-of-sale layout: scan or search to add, total, payment, change. A second scan of the same item adds one; the cursor stays ready for the next scan.
+
+### Stock
+
+- One page for everything that is not a delivery or a sale: first "What happened?" (moved, used, counted, damaged, expired, lost, sent back), then the items.
+- A delivery is entered with the keyboard: Enter goes from field to field and back to the search. An order fills the lines in advance.
 - Prescription-only items cannot be added without choosing a prescription.
 
 ### Goods receipt
@@ -154,8 +168,10 @@ Bottom tab bar: Home · Book · Appointments · Records · Profile.
 
 ### Invoice
 
-- Lines arrive from the visit. Discounts need a reason. Totals update as the user types.
+- Lines arrive from the visit. A discount above the clinic's limit needs permission and a reason; a price below the price list counts as a discount. Totals update as the user types.
 - "Issue" explains that the invoice will be locked. Payment follows on the same screen.
+- Cash: type what was handed over and the change is shown. One payment can settle several invoices, oldest first.
+- The balance is on the patient banner. Print: a page, or a receipt 80 mm wide.
 
 ### Dashboards
 
@@ -219,7 +235,7 @@ Every component ships with keyboard support, focus styles, a loading state and a
 | Pattern | Rule |
 |---|---|
 | Forms | Labels above fields. Required fields marked. Validate on blur and on submit; errors next to the field and summarised at the top. Never clear a form on error |
-| Autosave | Clinical drafts save 2 seconds after typing stops and on blur. The indicator says "Saving…", "Saved 10:42" or "Not saved — retry" |
+| Autosave | Clinical drafts save 2 seconds after typing stops, at the latest every 10 seconds, on blur and when leaving. Unsaved text lives in memory only (P-10). The indicator says "Saving…", "Saved 10:42" or "Not saved — retry" |
 | Conflicts | If someone else changed the record, show what changed and let the user reload or overwrite their own fields. Never silently discard |
 | Empty states | Say what belongs here and offer the first action |
 | Loading | Skeletons for pages; spinners only inside buttons |
@@ -237,13 +253,12 @@ Every component ships with keyboard support, focus styles, a loading state and a
 | Keys | Action |
 |---|---|
 | `Ctrl+K` | Global search |
-| `N` then `P` / `A` / `W` | New patient / appointment / walk-in (Phase 11, with a switch to turn them off: WCAG 2.1.4) |
-| `G` then `C` / `Q` / `P` | Go to calendar / queue / pharmacy (Phase 11, same switch) |
+| `N` then `P` / `A` / `W` | New patient / appointment / walk-in (can be turned off in the list of shortcuts: WCAG 2.1.4) |
+| `G` then `C` / `Q` / `P` | Go to calendar / queue / pharmacy (same switch) |
 | `Ctrl+S` | Save draft |
 | `Ctrl+Enter` | Primary action of the screen |
 | `Esc` | Close the panel |
 | `?` | Show shortcuts |
-| `Ctrl+L` | Lock the screen |
 
 Shortcuts are off while typing in a field, except those with `Ctrl`.
 
@@ -264,6 +279,9 @@ Shortcuts are off while typing in a field, except those with `Ctrl`.
 - The calendar and tooth chart have list alternatives that carry the same information.
 - Text resizes to 200% without loss. The portal respects the device's text size.
 - No time limits without a warning and a way to extend (booking hold, idle lock).
+- At 400% zoom (320 pixels) no page scrolls sideways; wide tables, the row of tabs and the tooth chart scroll inside their own frame.
+- Windows contrast themes replace our colours. What is pressed, open or chosen is then drawn in the theme's own highlight, from `aria-pressed` and `aria-current`: set those, not only a class. To look: start Chromium with `--force-high-contrast` and, in Playwright, `forcedColors: 'active'` too; each of them alone shows only half.
+- One browser test opens every page a link leads to, at 320 pixels, and checks heading, errors and axe.
 - Automated axe checks in the end-to-end suite, plus a manual screen-reader pass per release on the booking and registration journeys.
 
 ## 7.12 Language and writing

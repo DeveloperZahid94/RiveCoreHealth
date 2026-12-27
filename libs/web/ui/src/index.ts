@@ -11,3 +11,6 @@ export * from './lib/alert';
 export * from './lib/load-state';
 export * from './lib/idle-dialog';
 export * from './lib/week-hours';
+export * from './lib/combobox';
+export * from './lib/tooth-chart';
+export * from './lib/tabs';

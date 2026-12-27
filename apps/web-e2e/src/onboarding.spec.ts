@@ -1,38 +1,14 @@
 import { execFileSync } from 'node:child_process';
-import { createHmac, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { workspaceRoot } from '@nx/devkit';
-import { linkMailedTo, openFromMenu, PASSWORD, sound } from './helpers';
+import { linkMailedTo, openFromMenu, PASSWORD, setUpTwoStep, sound } from './helpers';
 
-/** What the authenticator app shows. */
-function codeFor(secret: string): string {
-  const bits = [...secret].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
-  const mac = createHmac('sha1', Buffer.from((bits.match(/.{8}/g) ?? []).map((b) => parseInt(b, 2)))).update(counter).digest();
-  return String((mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
-}
 const signIn = async (page: Page, email: string, password: string) => {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
 };
-/** Always runs in CI. On a developer's machine PLATFORM_TWO_STEP may be off. */
-const setUpTwoStep = async (admin: Page) => {
-  const setup = admin.getByRole('heading', { name: 'Set up two-step sign-in' });
-  await expect(setup.or(admin.getByRole('heading', { level: 1, name: 'Overview' }))).toBeVisible();
-  if (!process.env['CI'] && !(await setup.isVisible())) return;
-  await expect(setup).toBeVisible();
-  await sound(admin);
-  await admin.getByText("Can't scan?").click();
-  const secret = await admin.locator('rc-totp-setup code').innerText();
-  await admin.getByLabel('Code').fill(codeFor(secret));
-  await admin.getByRole('button', { name: 'Continue' }).click();
-  await expect(admin.getByRole('list', { name: 'Recovery codes' }).getByRole('listitem')).toHaveCount(10);
-  await sound(admin);
-  await admin.getByRole('button', { name: 'I have saved them' }).click();
-};
-
 // Journeys 1 (first half) and 9 of docs 6.10.
 test('a Super Admin adds a clinic, its owner gets in, and suspension closes it at once', async ({ page: admin, browser }) => {
   test.setTimeout(120_000);

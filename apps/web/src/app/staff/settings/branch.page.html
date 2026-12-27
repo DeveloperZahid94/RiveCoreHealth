@@ -54,6 +54,7 @@
           <rc-field [label]="'staff.field.email' | t" [error]="detailsState.error('email')"><input rcInput type="email" formControlName="email" autocomplete="off" /></rc-field>
         </div>
         <rc-field [label]="'staff.field.address' | t" [error]="detailsState.error('address')"><textarea rcInput rows="2" formControlName="address"></textarea></rc-field>
+        @if (store.has('portal')) {<label class="rc-check"><input type="checkbox" formControlName="portalOpen" />{{ 'staff.branch.portal' | t }}</label>}
         <div class="rc-row">
           <button class="rc-btn" [disabled]="detailsState.busy()" [attr.aria-busy]="detailsState.busy()">{{ 'staff.branch.saveDetails' | t }}</button>
           @if (store.managesClinic()) {<button type="button" class="rc-btn rc-btn-danger" (click)="archiveState.reset(); archiveDialog.open()">{{ 'staff.branch.archive' | t }}</button>}
