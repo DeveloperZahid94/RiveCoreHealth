@@ -262,6 +262,9 @@ BEGIN
             'contacts', (SELECT coalesce(jsonb_agg(jsonb_build_object('fullName', c.full_name, 'relation', c.relation, 'phone', c.phone, 'guardian', c.guardian) ORDER BY c.position), '[]')
                            FROM patient.contacts c WHERE c.tenant_id = v_t AND c.patient_id = p.id),
             'clinical', v_clinical,
+            'nextAppointment', (SELECT jsonb_build_object('day', (a.starts_at AT TIME ZONE b.timezone)::date, 'time', to_char(a.starts_at AT TIME ZONE b.timezone, 'HH24:MI'))
+                                  FROM sched.appointments a JOIN core.branches b ON b.id = a.branch_id WHERE a.tenant_id = v_t AND a.patient_id = p.id AND a.starts_at > now()
+                                   AND a.status IN ('booked', 'confirmed') AND core.has_feature('appointments') ORDER BY a.starts_at LIMIT 1),
             'health', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', h.id, 'kind', h.kind, 'name', h.name, 'detail', h.detail, 'severity', h.severity, 'ended', h.ended_at IS NOT NULL, 'version', h.version)
                                 ORDER BY h.ended_at IS NOT NULL, h.severity = 'severe' DESC NULLS LAST, h.id), '[]')
                          FROM patient.health_items h WHERE h.tenant_id = v_t AND h.patient_id = p.id AND (v_clinical OR (h.kind IN ('allergy', 'alert') AND h.ended_at IS NULL))),
@@ -499,7 +502,7 @@ CREATE OR REPLACE FUNCTION app.patient_merge(p_source uuid, p_target uuid) RETUR
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
-DECLARE v_t uuid := core.current_tenant(); v_id uuid; v_health uuid[]; v_documents uuid[]; v_consents uuid[];
+DECLARE v_t uuid := core.current_tenant(); v_id uuid; v_health uuid[]; v_documents uuid[]; v_consents uuid[]; v_appointments uuid[]; v_tickets uuid[]; v_recalls uuid[];
 BEGIN
     IF p_source = p_target THEN RAISE EXCEPTION 'Choose another patient' USING ERRCODE = 'RC400', HINT = 'invalid_input'; END IF;
     -- Always in the same order, so two merges cannot wait for each other.
@@ -515,12 +518,16 @@ BEGIN
     -- A consent the target has already stays behind; so does a withdrawn one of the same kind.
     WITH m AS (UPDATE patient.consents c SET patient_id = p_target WHERE c.tenant_id = v_t AND c.patient_id = p_source
                   AND NOT EXISTS (SELECT 1 FROM patient.consents x WHERE x.tenant_id = v_t AND x.patient_id = p_target AND x.kind = c.kind) RETURNING id) SELECT array_agg(id) INTO v_consents FROM m;
+    WITH m AS (UPDATE sched.appointments SET patient_id = p_target WHERE tenant_id = v_t AND patient_id = p_source RETURNING id) SELECT array_agg(id) INTO v_appointments FROM m;
+    WITH m AS (UPDATE sched.queue_tickets SET patient_id = p_target WHERE tenant_id = v_t AND patient_id = p_source RETURNING id) SELECT array_agg(id) INTO v_tickets FROM m;
+    WITH m AS (UPDATE sched.recalls SET patient_id = p_target WHERE tenant_id = v_t AND patient_id = p_source RETURNING id) SELECT array_agg(id) INTO v_recalls FROM m;
     -- "No known allergies" does not survive an allergy that came along.
     UPDATE patient.patients SET no_known_allergies = false WHERE tenant_id = v_t AND id = p_target AND no_known_allergies
        AND EXISTS (SELECT 1 FROM patient.health_items WHERE tenant_id = v_t AND patient_id = p_target AND kind = 'allergy' AND ended_at IS NULL);
     UPDATE patient.patients SET merged_into = p_target WHERE tenant_id = v_t AND id = p_source;
     INSERT INTO patient.merges (tenant_id, source_id, target_id, moved, created_by)
-    VALUES (v_t, p_source, p_target, jsonb_build_object('health', coalesce(v_health, '{}'), 'documents', coalesce(v_documents, '{}'), 'consents', coalesce(v_consents, '{}')), core.current_user_id());
+    VALUES (v_t, p_source, p_target, jsonb_build_object('health', coalesce(v_health, '{}'), 'documents', coalesce(v_documents, '{}'), 'consents', coalesce(v_consents, '{}'),
+            'appointments', coalesce(v_appointments, '{}'), 'tickets', coalesce(v_tickets, '{}'), 'recalls', coalesce(v_recalls, '{}')), core.current_user_id());
     PERFORM core.audit('patient.merged', 'patient', p_source, jsonb_build_object('into', p_target));
 END $$;
 
@@ -540,6 +547,9 @@ BEGIN
     UPDATE patient.health_items SET patient_id = p_source WHERE tenant_id = v_t AND patient_id = m.target_id AND id IN (SELECT jsonb_array_elements_text(m.moved -> 'health')::uuid);
     UPDATE patient.documents    SET patient_id = p_source WHERE tenant_id = v_t AND patient_id = m.target_id AND id IN (SELECT jsonb_array_elements_text(m.moved -> 'documents')::uuid);
     UPDATE patient.consents     SET patient_id = p_source WHERE tenant_id = v_t AND patient_id = m.target_id AND id IN (SELECT jsonb_array_elements_text(m.moved -> 'consents')::uuid);
+    UPDATE sched.appointments SET patient_id = p_source WHERE tenant_id = v_t AND patient_id = m.target_id AND id IN (SELECT jsonb_array_elements_text(m.moved -> 'appointments')::uuid);
+    UPDATE sched.queue_tickets SET patient_id = p_source WHERE tenant_id = v_t AND patient_id = m.target_id AND id IN (SELECT jsonb_array_elements_text(m.moved -> 'tickets')::uuid);
+    UPDATE sched.recalls SET patient_id = p_source WHERE tenant_id = v_t AND patient_id = m.target_id AND id IN (SELECT jsonb_array_elements_text(m.moved -> 'recalls')::uuid);
     UPDATE patient.patients SET merged_into = NULL WHERE tenant_id = v_t AND id = p_source;
     UPDATE patient.merges SET undone_at = now(), undone_by = core.current_user_id() WHERE tenant_id = v_t AND id = m.id;
     PERFORM core.audit('patient.unmerged', 'patient', p_source, jsonb_build_object('from', m.target_id));

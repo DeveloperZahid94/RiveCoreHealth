@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, resource, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { type PatientLine, type Sex, SEXES } from '@rivecore/contracts';
@@ -54,6 +54,9 @@ import { AgePipe, SEX_LABEL } from './patient-text';
   styles: `:host { display: block; max-inline-size: 48rem; } section { padding: var(--rc-space-4); border-radius: var(--rc-radius); background: var(--rc-warning-soft); } section h2 { font-size: var(--rc-text-md); } ul { margin: 0; padding-inline-start: var(--rc-space-6); } li a { display: inline-block; padding-block: var(--rc-space-3); } section .rc-muted { color: inherit; }`,
 })
 export default class NewPatientPage {
+  /** Registered while booking: go on there, with the patient. */
+  readonly next = input<string>();
+  private readonly back = (history.state as { back?: Record<string, string> } | null)?.back;
   private readonly api = inject(PatientApi);
   private readonly clinic = inject(ClinicApi);
   private readonly router = inject(Router);
@@ -90,7 +93,13 @@ export default class NewPatientPage {
     });
     if (saved) {
       this.notices.saved();
-      void this.router.navigate(['/patients', saved.id]);
+      if (this.next() === 'book' || this.next() === 'walk-in') await this.goOn(saved.id);
+      else void this.router.navigate(['/patients', saved.id]);
     } else this.form.markAsDirty(); // nothing is saved yet
+  }
+  private async goOn(id: string): Promise<void> {
+    const { mrn, fullName } = await this.api.patient(id);
+    const queryParams = Object.fromEntries(Object.entries(this.back ?? {}).filter(([, v]) => v));
+    void this.router.navigate(['/appointments', this.next() === 'book' ? 'new' : 'walk-in'], { queryParams, state: { patient: { id, mrn, fullName } } });
   }
 }

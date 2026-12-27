@@ -1,0 +1,198 @@
+.bar {
+  margin-block-end: var(--rc-space-4);
+}
+.next rc-icon {
+  rotate: 180deg;
+}
+.date,
+.who {
+  inline-size: auto;
+}
+.sheet {
+  margin-inline-start: auto;
+}
+.split {
+  display: flex;
+  align-items: start;
+  gap: var(--rc-space-4);
+}
+.main {
+  flex: 1;
+  min-inline-size: 0;
+}
+rc-appointment-panel {
+  flex: 0 0 22rem;
+  position: sticky;
+  inset-block-start: var(--rc-space-4);
+  max-block-size: calc(100dvh - 2 * var(--rc-space-4));
+  overflow-y: auto;
+}
+.scroll {
+  overflow: auto;
+  max-block-size: max(28rem, calc(100dvh - 17rem));
+  background: var(--rc-surface-raised);
+  border: 1px solid var(--rc-border);
+  border-radius: var(--rc-radius-card);
+}
+.grid {
+  display: grid;
+}
+.corner,
+h2 {
+  position: sticky;
+  z-index: 3;
+  inset-block-start: 0;
+  background: var(--rc-surface-raised);
+  border-block-end: 1px solid var(--rc-border);
+}
+.corner {
+  z-index: 4;
+  inset-inline-start: 0;
+}
+h2 {
+  padding: var(--rc-space-3) var(--rc-space-2);
+  font-size: var(--rc-text-sm);
+  text-align: center;
+  &.today {
+    color: var(--rc-brand-strong);
+    box-shadow: inset 0 -3px var(--rc-brand);
+  }
+}
+.hours {
+  position: sticky;
+  z-index: 2;
+  inset-inline-start: 0;
+  background: var(--rc-surface-raised);
+  span {
+    position: absolute;
+    inset-inline-end: var(--rc-space-2);
+    color: var(--rc-text-muted);
+    font-size: var(--rc-text-xs);
+  }
+}
+// Closed is grey with stripes; working hours are clear.
+.col {
+  position: relative;
+  border-inline-start: 1px solid var(--rc-border);
+  background: repeating-linear-gradient(135deg, var(--rc-surface-sunken) 0 6px, var(--rc-surface) 6px 12px);
+  cursor: pointer;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(to bottom, var(--rc-border) 0 1px, transparent 1px var(--step));
+    pointer-events: none;
+  }
+}
+.working {
+  position: absolute;
+  inset-inline: 0;
+  background: var(--rc-surface-raised);
+  pointer-events: none;
+}
+.now {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 0;
+  border-block-start: 2px solid var(--rc-danger);
+  pointer-events: none;
+}
+.block {
+  position: absolute;
+  z-index: 1;
+  overflow: hidden;
+  padding: 1px var(--rc-space-2);
+  border: 1px solid var(--rc-surface-raised);
+  border-inline-start: 4px solid var(--rc-info);
+  border-radius: var(--rc-radius);
+  background: var(--rc-info-soft);
+  color: var(--rc-text);
+  font: inherit;
+  font-size: var(--rc-text-xs);
+  text-align: start;
+  cursor: pointer;
+  &[draggable='true'] {
+    cursor: grab;
+  }
+  &[aria-current] {
+    outline: 3px solid var(--rc-brand);
+  }
+  &.checked_in {
+    border-inline-start-color: var(--rc-warning);
+    background: var(--rc-warning-soft);
+  }
+  &.in_consultation {
+    border-inline-start-color: var(--rc-success);
+    background: var(--rc-success-soft);
+  }
+  &.completed {
+    border-inline-start-color: var(--rc-border-strong);
+    background: var(--rc-surface-sunken);
+  }
+  &.no_show {
+    border-inline-start-color: var(--rc-danger);
+    background: var(--rc-danger-soft);
+  }
+}
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--rc-space-1);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--rc-surface-raised);
+  border: 1px solid var(--rc-border);
+  border-radius: var(--rc-radius-card);
+  list-style: none;
+  li + li {
+    border-block-start: 1px solid var(--rc-border);
+  }
+  button {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--rc-space-1) var(--rc-space-4);
+    inline-size: 100%;
+    min-block-size: var(--rc-target);
+    padding: var(--rc-space-3) var(--rc-space-4);
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    &:hover {
+      background: var(--rc-surface);
+    }
+    &[aria-current] {
+      box-shadow: inset 4px 0 var(--rc-brand);
+    }
+    &:focus-visible {
+      outline-offset: -3px;
+    }
+  }
+  .what {
+    display: grid;
+    flex: 1;
+  }
+  .none {
+    padding: var(--rc-space-6) var(--rc-space-4);
+  }
+}
+@media (max-width: 1024px) {
+  .split {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  rc-appointment-panel {
+    flex: none;
+    position: static;
+    max-block-size: none;
+  }
+}

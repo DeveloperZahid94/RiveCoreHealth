@@ -16,7 +16,7 @@
   "platform.no": "Off",
   "platform.invited": "Invitation sent to {email}",
   "platform.inviteAgain": "Send a new invitation",
-  "platform.emailFailed": "Saved, but the invitation email could not be sent. Use \"Send a new invitation\" to try again.",
+  "platform.emailFailed": "Saved, but the invitation email could not be sent yet. We keep trying for 7 days. If the address is wrong, correct it and invite again.",
   "platform.lastSignIn": "Last signed in {date}",
   "platform.status.trial": "Trial",
   "platform.status.active": "Active",

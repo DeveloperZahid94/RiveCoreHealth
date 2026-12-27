@@ -16,7 +16,7 @@ Each decision has its reason, so it can be challenged on purpose instead of drif
 | 8 | **Fixed roles mapped to permission codes**; a user can hold several roles | Owner-dentists are common. Permission-based checks make custom roles a later addition, not a rewrite |
 | 9 | **Clinic categories are data packs** plus optional registered chart tools | A new category needs seed data, not a release |
 | 10 | **Modules are feature codes**, checked in the database and reflected in the UI | A plan change takes effect at once and cannot be bypassed from the browser |
-| 11 | **PostgreSQL only at v1**: pg-boss for jobs, a transactional outbox for events. Redis only when there is more than one API instance | Fewer parts to run, secure and back up. This replaces Redis and BullMQ from the earlier baseline |
+| 11 | **PostgreSQL only at v1**: jobs are rows claimed with `FOR UPDATE SKIP LOCKED` by a worker inside the API, events a transactional outbox. Redis only when there is more than one API instance | Fewer parts to run, secure and back up. pg-boss was planned, but it needs direct access to tables, which decision 4 forbids |
 | 12 | **Idempotency by unique `(tenant_id, idempotency_key)`** on bookings, invoices, payments, dispensing and stock movements | The database guarantees no duplicates when a request is retried |
 | 13 | **Double booking is prevented by an exclusion constraint**, not by application checks | Two requests can race; a constraint cannot |
 | 14 | **Stock is an append-only ledger** with a balance table updated in the same transaction | Full traceability by batch, and negative stock is impossible |
@@ -37,8 +37,8 @@ Each decision has its reason, so it can be challenged on purpose instead of drif
 | Contracts | Zod schemas in a shared library |
 | Database | PostgreSQL 18 (`pg_trgm`, `btree_gist`) |
 | Database driver | `pg` |
-| Background jobs | pg-boss |
-| Realtime | Socket.IO, fed by the outbox |
+| Background jobs | Worker in the API, calling `sys` functions on a timer (2.11) |
+| Realtime | Server-sent events, fed by the outbox (2.10) |
 | Authentication | Argon2id passwords; EdDSA JWT access tokens (`jose`); opaque rotating refresh tokens; TOTP |
 | File storage | `Storage` interface: local disk in development, S3-compatible bucket in production |
 | Email | Provider adapter over SMTP; Mailpit in development. No SMS in v1 |
@@ -69,8 +69,8 @@ The versions match DineCore so tooling and knowledge carry over.
      app.*      portal.*      plat.*      sys.*        <- functions (the only API surface)
      core  clinic  patient  sched  emr  inv  bill      <- tables (no direct access)
                          |
-        outbox -> Socket.IO          pg-boss -> workers
-                                     (reminders, notifications, alerts, housekeeping)
+        outbox -> worker -> open screens (server-sent events)
+        due rows -> worker -> email, reminders, housekeeping
 ```
 
 ## 2.4 Repository layout
@@ -160,7 +160,7 @@ A token from one realm is refused by the routes of another. A route security tes
 4. Zod validates the body and strips unknown keys.
 5. The handler calls `Database.tenant(ctx, fn => …)`, which begins a transaction, runs `set_config('app.tenant_id', …, true)` and `set_config('app.user_id', …, true)`, and calls the stored function.
 6. The function checks tenant status, the module's feature code, the permission and the branch, then does the work, writes the audit row and adds outbox events.
-7. Commit. The outbox worker publishes events to Socket.IO rooms and job queues.
+7. Commit. Within a second the worker takes the events and tells the open screens of that branch.
 
 A tenant, branch or patient ID in a URL or body is only ever a *request*. It is never proof of access.
 
@@ -191,22 +191,30 @@ A tenant, branch or patient ID in a URL or body is only ever a *request*. It is 
 
 ## 2.10 Realtime
 
-The outbox publishes events to Socket.IO rooms named by tenant and branch. Used for the queue board, calendar changes, the dispensing queue, low-stock notices and session sign-out. Events carry IDs and status only, never clinical content; the client refetches through the API, which applies the access checks.
+`GET /staff/branches/:id/live` is a stream of server-sent events for one branch. It needs the same token and branch access as any request, so it is read with `fetch`, not `EventSource`, which cannot send a header.
+
+- Only the **name** of an event reaches the browser. The page then asks for its data again through the API, which applies the access checks.
+- The session is checked again every 25 seconds, and the stream closes after 15 minutes; the page reconnects by itself with a fresh token and reloads, because it may have missed something.
+- Used by the calendar, queue, dashboard and lists; later by dispensing and low stock. In the page: `onLiveChange(branch, events, changed)`.
+- Server-sent events were chosen over Socket.IO: traffic goes one way only, and no library or second protocol has to be secured.
+- **One API instance.** An event is taken once, by one worker, which tells its own screens. A second instance needs a shared channel first (2.15). The proxy must not buffer this address.
 
 ## 2.11 Background jobs
 
 | Job | Trigger |
 |---|---|
-| Appointment reminders | Scheduled by booking time and clinic settings |
-| Notification delivery with retry | Outbox |
-| Release expired booking holds | Every minute |
+| Take events from the outbox | Every second |
+| Send appointment email; try again after 1, 4, 9 and 16 minutes, then the patient is on the "to remind" list | Every 10 seconds |
+| Retry other email (invitations, links): encrypted while it waits, dropped when its link has expired | Every 10 seconds |
+| Plan reminders and the practitioners' morning email | Every minute |
+| Release expired booking holds (Phase 9) | Every minute |
 | Low-stock and expiry digest | Daily, branch local morning |
 | Subscription state (trial end, past due, suspend) | Daily |
 | Report exports | On request |
-| Unused media clean-up | Daily, report-only by default |
-| Mark no-shows | End of branch day, if the clinic enables it |
+| Remove uploads no record used within a day | Hourly |
+| Mark no-shows | Hourly, for branch days that have ended, if the clinic enables it |
 
-Jobs are idempotent and carry only IDs. No patient data goes into job names, payload logs or error messages.
+The database decides what is due and hands each row to one worker, so a job can run too often but never twice. Jobs are idempotent and carry only IDs. No patient data goes into job names, payload logs or error messages.
 
 ## 2.12 Files and documents
 
@@ -238,7 +246,7 @@ Migrations run from the pipeline through one runner: one run at a time, each fil
 
 | Signal | Step |
 |---|---|
-| More than one API instance | Add Redis for the Socket.IO adapter and rate-limit store |
+| More than one API instance | Add Redis to pass events between instances and for the rate-limit store |
 | Heavy reports slow the clinic | Read replica for `reports` |
 | Very large tenants | Partition appointments, stock ledger and audit log by month |
 | Many file downloads | CDN for public assets; private files stay behind the API |

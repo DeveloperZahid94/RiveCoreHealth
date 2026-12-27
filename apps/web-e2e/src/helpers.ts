@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { workspaceRoot } from '@nx/devkit';
 import { expect, type Page, test } from '@playwright/test';
-import { addTestClinic } from '../../../tools/db/test-data.mjs';
+import { addTestClinic, openTestClinic, remindNow } from '../../../tools/db/test-data.mjs';
 
 export const PASSWORD = 'copper lantern drift';
 const MAIL = process.env['MAIL_URL'] ?? 'http://localhost:8027';
@@ -55,6 +55,9 @@ export const newClinic = async (page: Page) => {
   await expect(page.getByRole('heading', { name: `Set up Test ${run}` })).toBeVisible();
   return run;
 };
+/** The same clinic, ready to work. Returns the link that signs the receptionist in. */
+export const openClinic = async (run: string) => `/set-password#${await openTestClinic(process.env['DATABASE_MIGRATION_URL'] as string, run)}`;
+export const sendReminder = (run: string) => remindNow(process.env['DATABASE_MIGRATION_URL'] as string, run);
 export const heading = (page: Page, name: string) => expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
 export const saved = async (page: Page) => {
   await expect(page.getByText('Saved', { exact: true }).last()).toBeVisible();

@@ -123,5 +123,16 @@
   "staff.merge.same": "This is the same record. Choose another one.",
   "staff.merge.do": "Merge",
   "staff.merge.isMerged": "This record was merged. Continue in",
-  "staff.merge.undo": "Undo the merge"
+  "staff.merge.undo": "Undo the merge",
+  "staff.patient.next": "Next appointment: {when}",
+  "staff.visit.planned": "Planned",
+  "staff.visit.nonePlanned": "Nothing planned.",
+  "staff.visit.past": "Past and cancelled",
+  "staff.visit.nonePast": "No earlier appointments.",
+  "staff.recall.plan": "Plan a recall",
+  "staff.recall.title": "Recalls",
+  "staff.recall.text": "The patient appears in the recall list when it is time to call them in again.",
+  "staff.recall.reason": "Reason",
+  "staff.recall.reasonHint": "For example: yearly check-up.",
+  "staff.recall.due": "Due"
 }

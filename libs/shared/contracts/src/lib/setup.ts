@@ -17,9 +17,21 @@ const orderProblem = { path: ['to'], message: 'The end must be after the start' 
 /** Answer to creating or changing one record. */
 export const versionSchema = z.object({ version: z.number().int() });
 
-// ---- Settings: one section per form. Booking policy and print layout join with the modules that use them.
+// ---- Settings: one section per form. Print layout joins with the modules that use them.
 const profile = z.object({ legalName: z.string().nullable(), taxNumber: z.string().nullable(), phone: z.string().nullable(), email: z.string().nullable(), website: z.string().nullable() });
 const security = z.object({ idleMinutes: z.number().int().min(5).max(240), twoStepRoles: z.array(z.enum(ROLES)).max(ROLES.length) });
+const booking = z.object({
+  /** The calendar and the offered times go in these steps. */
+  slotMinutes: z.union([5, 10, 15, 20, 30, 60].map((n) => z.literal(n))),
+  /** Confirmations and reminders to patients. */
+  emails: z.boolean(),
+  /** Hours before the visit. */
+  reminderHours: z.array(z.number().int().min(1).max(168)).max(3),
+  /** A morning email to each practitioner: how many appointments, and a link. */
+  daySheet: z.boolean(),
+  /** Whoever was not checked in by the end of the day did not come. */
+  noShow: z.boolean(),
+});
 
 export const settingsInputs = {
   profile: z.object({
@@ -27,6 +39,7 @@ export const settingsInputs = {
     phone: optionalText(40), email: optionalEmail, website: optionalText(200),
   }),
   security: security.extend({ version }),
+  booking: booking.extend({ version }),
   setup: z.object({ version, done: z.boolean() }),
 };
 export type SettingsSection = keyof typeof settingsInputs;
@@ -43,7 +56,7 @@ export const paymentMethodUpdateSchema = paymentMethodInputSchema.extend({ versi
 
 export const settingsSchema = z.object({
   version: z.number().int(), name: z.string(), theme: z.enum(THEMES),
-  profile, security,
+  profile, security, booking,
   numbers: z.array(z.object({ kind: z.enum(NUMBER_KINDS), prefix: z.string(), digits: z.number().int(), nextValue: z.number().int() })),
   taxes: z.array(z.object({ id: z.uuid(), name: z.string(), rate: z.string(), version: z.number().int() })),
   paymentMethods: z.array(z.object({ id: z.uuid(), name: z.string(), kind: z.enum(PAYMENT_KINDS), version: z.number().int() })),
@@ -71,11 +84,11 @@ export const roomUpdateSchema = roomInputSchema.extend({ version, archived: z.bo
 
 // ---- Services
 export const serviceInputSchema = z.object({
-  name: label(120, 2), category: label(80), durationMin: z.number().int().min(5).max(480), price, taxRateId: z.uuid().nullable(), portalBookable: z.boolean(),
+  name: label(120, 2), category: label(80), /** Afterwards, for cleaning up: nobody is booked in it. */ bufferMin: z.number().int().min(0).max(120).default(0), durationMin: z.number().int().min(5).max(480), price, taxRateId: z.uuid().nullable(), portalBookable: z.boolean(),
 });
 export const serviceUpdateSchema = serviceInputSchema.extend({ version, archived: z.boolean() });
 export const serviceSchema = z.object({
-  id: z.uuid(), name: z.string(), category: z.string(), durationMin: z.number().int(), price: z.string().nullable(), taxRateId: z.uuid().nullable(),
+  id: z.uuid(), name: z.string(), category: z.string(), durationMin: z.number().int(), bufferMin: z.number().int(), price: z.string().nullable(), taxRateId: z.uuid().nullable(),
   portalBookable: z.boolean(), version: z.number().int(), practitioners: z.number().int(),
 });
 export type Service = z.infer<typeof serviceSchema>;

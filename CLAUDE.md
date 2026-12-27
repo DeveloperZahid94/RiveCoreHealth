@@ -10,6 +10,7 @@ Multi-tenant clinic management. `RiveCoreHealth_Docs/` is the reference: read `0
 - Every `app` and `portal` function needs a cross-tenant case in `db/tests/`. `db:test` fails if one is never called.
 - Passwords, sessions and links are in schema `auth`. Only `sys` and `plat` functions may use it; never grant it to `rivecore_exec`.
 - Another tenant's rows answer "not found". Errors are `RC4xx` SQLSTATEs with the machine code in `HINT`.
+- Background work is a `sys` function that claims rows (`FOR UPDATE SKIP LOCKED`), called by `apps/api/src/worker.ts`. A write others should see adds a `core.outbox` event; pages listen with `onLiveChange`. Events reach the browser as names only.
 - Money: decimal strings on the wire, `toMinor()` / `fromMinor()` in TypeScript, never floats.
 - No patient data in URLs, logs, job payloads, events or error messages. Synthetic data only.
 - Uploaded files go through `FileStore` and `cleanFile` in the API, and are served only after a database function allows it. A table that stores a patient id must be added to `app.patient_merge` and `app.patient_unmerge`.

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * npm run demo: a demo clinic with branches, staff, hours, prices and invented patients, and a demo Super Admin.
+ * npm run demo: a demo clinic with branches, staff, hours, prices, invented patients and appointments, and a demo Super Admin.
  * The sign-in page offers these accounts in development. Run it again to repair their sign-in;
  * clinic data that is already there is left alone. Local databases only: the password is public.
  */
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import argon2 from 'argon2';
@@ -51,6 +51,34 @@ async function addPatients() {
     if (i % 2 === 0) await call('app.consent_record', id, { kind: 'treatment', givenOn: '2026-12-01', givenBy: contacts[0]?.fullName ?? null, documentId: null });
   }
   return people.length;
+}
+
+/** Today and the next week at the front desk. Added again when nothing is planned any more. */
+async function addAppointments() {
+  const tenant = await one(`SELECT id FROM core.tenants WHERE slug = 'demo'`);
+  await as('app.tenant_id', tenant);
+  await as('app.user_id', await one(`SELECT id FROM core.users WHERE tenant_id = $1 AND email = 'owner@demo.test'`, [tenant])); // may book outside working hours
+  const branchId = (await call('app.branch_list')).find((b) => b.name === 'Main')?.id;
+  if (!branchId) return 0;
+  const { today, practitioners } = await call('app.calendar_get', branchId, new Date().toISOString().slice(0, 10), 1);
+  if (await one('SELECT id FROM sched.appointments WHERE tenant_id = $1 AND starts_at >= $2::date LIMIT 1', [tenant, today])) return 0;
+  const patients = (await db.query(`SELECT id FROM patient.patients WHERE tenant_id = $1 AND status = 'active' AND merged_into IS NULL ORDER BY mrn LIMIT 8`, [tenant])).rows.map((p) => p.id);
+  const who = practitioners.filter((p) => p.active && p.serviceIds.length);
+  if (!who.length || patients.length < 3) return 0;
+  const day = (n) => new Date(Date.parse(today) + n * 86_400_000).toISOString().slice(0, 10), times = ['09:00', '10:15', '11:30', '14:00', '15:30', '16:45'], ids = [];
+  for (let d = 0; d < 7; d++) {
+    if (d && [0, 6].includes(new Date(day(d)).getUTCDay())) continue; // today always has some
+    for (const [i, time] of times.entries()) {
+      const p = who[i % who.length];
+      ids.push(await call('app.appointment_book', randomUUID(), { branchId, patientId: patients[(i + d) % patients.length], practitionerId: p.id, serviceId: p.serviceIds[(i + d) % p.serviceIds.length], roomId: null, day: day(d), time, note: null, overbook: true }));
+    }
+  }
+  await call('app.appointment_confirm', ids[1]);
+  await call('app.appointment_check_in', ids[0]);
+  await call('app.appointment_check_in', ids[1]);
+  await call('app.walk_in_create', randomUUID(), { branchId, patientId: patients.at(-1), practitionerId: null, serviceId: null, note: 'Toothache since yesterday' });
+  for (const [i, reason, inDays] of [[0, 'Six-month dental check', -3], [2, 'Yearly health check', 20]]) await call('app.recall_save', null, null, { branchId, patientId: patients[i], practitionerId: null, reason, dueOn: day(inDays) });
+  return ids.length;
 }
 
 /** The clinic, set up through the same functions the app uses. */
@@ -111,9 +139,9 @@ try {
   const { rowCount } = await db.query(
     `UPDATE auth.accounts SET password_hash = $2, password_changed_at = now(), failed_count = 0, locked_until = NULL, totp_secret = NULL, totp_confirmed_at = NULL
       WHERE admin_id = $3 OR user_id IN (${users})`, [staff, hash, admin]);
-  const patients = await addPatients();
+  const patients = await addPatients(), appointments = await addAppointments();
   await db.query('COMMIT');
-  console.log(`${isNew ? 'Demo clinic added' : 'The demo clinic was already there; sign-in repaired'}. ${patients} patients added. ${rowCount} accounts, password: ${accounts.password}`);
+  console.log(`${isNew ? 'Demo clinic added' : 'The demo clinic was already there; sign-in repaired'}. ${patients} patients and ${appointments} appointments added. ${rowCount} accounts, password: ${accounts.password}`);
 } catch (e) {
   console.error(e);
   process.exitCode = 1;

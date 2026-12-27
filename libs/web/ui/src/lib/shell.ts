@@ -66,6 +66,7 @@ const now = <T>(v: Live<T>): T => (typeof v === 'function' ? (v as () => T)() : 
     main { grid-area: main; padding: var(--rc-space-6); outline: none; }
     .skip { position: absolute; inset-inline-start: var(--rc-space-4); inset-block-start: -100px; z-index: 50; padding: var(--rc-space-3); background: var(--rc-surface-raised); }
     .skip:focus { inset-block-start: var(--rc-space-2); }
+    @media print { :host { display: block; } header, nav, .skip { display: none; } main { padding: 0; } }
     @media (max-width: 1024px) {
       :host { grid-template: 'head' auto 'main' 1fr / minmax(0, 1fr); position: relative; }
       header .rc-btn-icon { display: inline-flex; }

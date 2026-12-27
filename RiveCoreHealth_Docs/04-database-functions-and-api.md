@@ -101,14 +101,16 @@ Messages are written for the user and say how to recover. No stack traces, table
 | Platform (`plat`) | Built: `me_get`, `overview_get`, `reference_get`, `plan_list`, `plan_save`, `tenant_list`, `tenant_get`, `tenant_create`, `tenant_update`, `subscription_set` (plan, limits, modules), `tenant_status_set`, `owner_invite`, `admin_list`, `admin_invite`, `admin_reinvite`, `admin_update`, `admin_two_step_reset`, `admin_sign_out`, `audit_list`. Phase 10: `tenant_delete_start`, `tenant_delete_finish`, `category_save`, `pack_publish`, `usage_get`, `support_access_request`, `support_access_approve`, `announcement_save` |
 | Clinic (`app`) | `tenant_get`, `setup_get`, `settings_get`, `settings_update` (one section at a time), `number_format_set`, `tax_rate_save`, `payment_method_save`, `branch_list`, `branch_get`, `branch_save`, `branch_hours_set`, `branch_archive`, `room_save`, `service_list`, `service_save`, `staff_reference_get`, `staff_list`, `staff_save` (without an id: invites), `staff_reinvite`, `staff_enable`, `staff_two_step_reset`, `practitioner_save`, `practitioner_list`, `schedule_get`, `schedule_set`, `schedule_exception_add`, `schedule_exception_cancel` |
 | Patients (`app`) | `patient_search`, `patient_duplicates_find`, `patient_save` (without an id: registers), `patient_get`, `patient_timeline_get`, `patient_photo_set`, `patient_photo_get`, `health_item_save`, `no_known_allergies_set`, `document_add`, `document_list`, `document_open`, `document_archive`, `consent_record`, `consent_withdraw`, `patient_restrict`, `patient_merge`, `patient_unmerge` |
-| Scheduling (`app`) | `availability_get`, `appointment_book`, `appointment_reschedule`, `appointment_cancel`, `appointment_check_in`, `appointment_no_show`, `calendar_get`, `walk_in_create`, `queue_get`, `queue_call_next`, `queue_update` |
+| Scheduling (`app`) | `availability_get`, `calendar_get` (also the day sheet), `appointment_get`, `patient_appointments_get`, `appointment_book`, `appointment_reschedule` (time, person, room, service, length, note), `appointment_confirm`, `appointment_cancel`, `appointment_no_show`, `appointment_check_in`, `walk_in_create`, `queue_get`, `queue_call_next`, `queue_update`, `reminder_list`, `reminder_no_answer`, `recall_save`, `recall_list`, `dashboard_get` |
+| Worker (`sys`) | `outbox_take`, `notifications_plan`, `notification_claim`, `notification_done`, `mail_retry_add`, `mail_retry_claim`, `mail_retry_sent`, `unused_files_take`, `housekeeping` |
+| Link in a reminder (`sys`) | `visit_link_get`, `visit_link_confirm` |
 | EMR (`app`) | `encounter_start`, `encounter_get`, `vitals_save`, `note_save`, `diagnosis_save`, `procedure_add`, `encounter_sign`, `addendum_add`, `template_list`, `template_save`, `form_response_save`, `prescription_save`, `prescription_issue`, `prescription_cancel`, `rx_favourite_save` |
 | Dental (`app`) | `dental_chart_get`, `dental_chart_record`, `treatment_plan_save`, `treatment_plan_present`, `treatment_plan_accept`, `treatment_plan_item_complete` |
 | Inventory (`app`) | `item_save`, `item_search`, `supplier_save`, `location_save`, `purchase_order_save`, `purchase_order_approve`, `goods_receipt_post`, `transfer_send`, `transfer_receive`, `adjustment_post`, `supplier_return_post`, `stock_get`, `stock_ledger_list`, `stock_alerts_get` |
 | Pharmacy (`app`) | `dispense_queue_get`, `prescription_dispense`, `counter_sale_create`, `patient_return_post` |
 | Billing (`app`) | `invoice_draft_from_encounter`, `invoice_save`, `invoice_issue`, `invoice_void`, `payment_record`, `credit_note_issue`, `refund_record`, `patient_balance_get`, `invoice_get`, `invoice_list`, `expense_record`, `expense_reverse`, `expense_list` |
 | Portal (`portal`) | `me_get`, `profile_update`, `dependent_add`, `appointment_hold`, `appointment_confirm`, `appointment_list`, `appointment_cancel`, `appointment_reschedule`, `prescription_list`, `document_list`, `invoice_list`, `preferences_update` |
-| Reports (`app`) | `dashboard_get`, `report_appointments`, `report_revenue`, `report_collections`, `report_outstanding`, `report_stock`, `report_expiry`, `report_pharmacy_sales`, `report_prescriptions`, `report_profit`, `report_branches`, `export_start`. Each checks the feature of the module it describes; only `report_branches` and trends need `reports` |
+| Reports (`app`) | `report_appointments`, `report_revenue`, `report_collections`, `report_outstanding`, `report_stock`, `report_expiry`, `report_pharmacy_sales`, `report_prescriptions`, `report_profit`, `report_branches`, `export_start`. Each checks the feature of the module it describes; only `report_branches` and trends need `reports` |
 | Cross-cutting (`app`) | `audit_list`, `access_log_list`, `notification_list`, `notification_read`, `media_register`, `logo_get`, `logo_set` |
 
 The contract for each function (parameters, return shape, permission, errors) is its Zod schema in `libs/shared/contracts` plus the function header comment. There is no separate document to drift.
@@ -150,12 +152,18 @@ The contract for each function (parameters, return shape, permission, errors) is
 | GET | `/staff/patients/:id` | Profile with banner data |
 | GET | `/staff/patients/:id/timeline` | Timeline |
 | GET | `/staff/documents/:id/file` | The file, after the access check and an entry in the access log |
-| GET | `/staff/calendar?branch=&date=&view=` | Calendar |
-| GET | `/staff/availability` | Free slots |
-| POST | `/staff/appointments` | Book |
-| POST | `/staff/appointments/:id/reschedule` | Move |
-| POST | `/staff/appointments/:id/check-in` | Check in, issue token |
-| GET | `/staff/queue` | Queue board |
+| GET | `/staff/branches/:id/live` | Stream of event names for the open screens (server-sent events) |
+| GET | `/staff/branches/:id/calendar?from=&days=` | Calendar, 1 to 7 days; also the day sheet |
+| GET | `/staff/branches/:id/availability` | Free times |
+| GET | `/staff/branches/:id/dashboard` | The day in numbers, who comes next |
+| POST | `/staff/appointments` | Book, once or as a series; needs an `Idempotency-Key` |
+| GET / PUT | `/staff/appointments/:id` | One appointment with its trail; move or change |
+| POST | `/staff/appointments/:id/check-in` | Check in, issue token. Also `/confirm`, `/cancel`, `/no-show`, `/no-answer` |
+| POST | `/staff/walk-ins` | Token without an appointment |
+| GET | `/staff/branches/:id/queue` | Queue board; `POST …/queue/next` calls the next patient |
+| POST | `/staff/queue/:id` | Call, start, finish, skip, return, leave, undo |
+| GET | `/staff/branches/:id/reminders, /recalls` | Whom to call; `POST /staff/recalls`, `PUT /staff/recalls/:id` |
+| POST | `/visit/link, /visit/confirm` | The link in a reminder, without signing in. The token is in the body |
 | POST | `/staff/encounters` | Start a visit |
 | PUT | `/staff/encounters/:id/notes` | Save draft |
 | POST | `/staff/encounters/:id/sign` | Sign and lock |
@@ -202,10 +210,13 @@ Portal endpoints are in [05-patient-portal.md](05-patient-portal.md).
 
 ## 4.9 Realtime events
 
-| Event | Room | Sent when |
+The browser receives the name of an event only (docs 2.10).
+
+| Event | Where | Sent when |
 |---|---|---|
-| `appointment.changed` | Branch | Booked, moved, cancelled, checked in |
+| `appointment.changed` | Branch | Booked, moved, changed, confirmed, cancelled, no-show, or its visit moved on |
 | `queue.changed` | Branch | Token issued, called, finished |
+| `schedule.changed` | Branch | Working hours, leave or holidays changed |
 | `prescription.issued` | Branch pharmacy | A prescription is ready to dispense |
 | `stock.alert` | Branch | Low stock or near expiry |
 | `invoice.changed` | Branch | Issued or paid |

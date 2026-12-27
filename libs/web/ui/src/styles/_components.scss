@@ -31,6 +31,7 @@
 // Vertical rhythm for pages, cards and forms.
 .rc-stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); // wide content scrolls in its own box, not the page
   gap: var(--rc-space-4);
   min-inline-size: 0;
 }

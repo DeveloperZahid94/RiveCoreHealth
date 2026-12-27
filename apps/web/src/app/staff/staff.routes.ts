@@ -13,6 +13,7 @@ function navigation() {
   const store = inject(ClinicStore);
   return computed((): NavItem[] => [
     { label: 'staff.nav.today', link: '/', icon: 'calendar', exact: true },
+    ...(store.schedules() ? [{ label: 'staff.nav.appointments', link: '/appointments', icon: 'clock' } as const] : []),
     ...(store.can('patient.view') ? [{ label: 'staff.nav.patients', link: '/patients', icon: 'user' } as const] : []),
     ...(managesSomething(store) ? [{ label: 'staff.nav.settings', link: '/settings', icon: 'settings' } as const] : []),
   ]);
@@ -24,6 +25,7 @@ const routes: Routes = [
     providers: [provideAreaAuth(StaffAuth), provideEnvironmentInitializer(() => inject(I18n).add(en))],
     children: [
       ...authPages,
+      { path: 'visit', loadComponent: () => import('./visit.page') },
       { path: 'suspended', canActivate: [signedIn], loadComponent: () => import('./suspended.page') },
       {
         path: '',
@@ -39,6 +41,7 @@ const routes: Routes = [
             children: [
               { path: '', pathMatch: 'full', loadComponent: () => import('./today.page') },
               { path: 'patients', canActivate: [allowed((s) => s.can('patient.view'))], loadChildren: () => import('./patients/patients.routes') },
+              { path: 'appointments', canActivate: [allowed((s) => s.schedules())], loadChildren: () => import('./appointments/appointments.routes') },
               { path: 'settings', canActivate: [allowed(managesSomething)], loadChildren: () => import('./settings/settings.routes') },
               accountPage,
             ],

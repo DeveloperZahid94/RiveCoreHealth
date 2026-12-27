@@ -50,7 +50,7 @@ Start with 1, 8 and 9.
 - **Messages**: email only in v1, for reminders, invitations and patient sign-in codes. No SMS.
 - **Database**: PostgreSQL, SQL-first. All data access through stored functions; the API role can only execute functions.
 - **Isolation**: verified token context, checks in every function, row-level security with composite keys.
-- **Infrastructure**: PostgreSQL only at v1 (pg-boss jobs, transactional outbox). Redis when there is more than one API instance.
+- **Infrastructure**: PostgreSQL only at v1 (job rows and a transactional outbox, served by a worker in the API). Redis when there is more than one API instance.
 - **Integrity**: signed visits, issued invoices, payments, the stock ledger and the audit log are immutable.
 - **Privacy**: platform admins cannot read patient data without a time-limited, audited grant.
 
@@ -61,7 +61,7 @@ Start with 1, 8 and 9.
 | Scope | Clinics and hospitals (wards, nursing, emergency, theatre) | Clinics only. Lab and imaging results as documents in v1 |
 | Structure | Angular and Express, layout unspecified | Nx monorepo, one Angular app with three route areas, shared Zod contracts |
 | Database layout | 14 schemas, direction only | 7 table schemas and 4 function schemas, with roles, RLS and a function checklist |
-| Queue and cache | Redis and BullMQ from day one | PostgreSQL only: pg-boss and an outbox |
+| Queue and cache | Redis and BullMQ from day one | PostgreSQL only: job rows and an outbox |
 | Tests | Jest | Vitest, SQL tests as the API role, Playwright |
 | Super Admin | A list of wishes | Numbered requirements, a separate security realm, support-access procedure, verified tenant deletion |
 | Clinic categories | A list of specialties | Category packs: templates, services and chart tools as data |

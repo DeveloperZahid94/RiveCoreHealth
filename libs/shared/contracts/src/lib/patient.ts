@@ -63,6 +63,7 @@ export const patientSchema = z.object({
   clinical: z.boolean(),
   health: z.array(healthItemSchema),
   consents: z.array(consentSchema),
+  nextAppointment: z.object({ day: z.string(), time: z.string() }).nullable(),
   /** For owners only. */
   restrictedTo: z.array(z.uuid()).nullable(),
 });

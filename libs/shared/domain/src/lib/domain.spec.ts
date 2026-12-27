@@ -1,4 +1,4 @@
-import { ageOn, formatMoney, fromMinor, isCalendarDate, localDay, toMinor } from '../index';
+import { addDays, ageOn, formatMoney, fromMinor, fromMinutes, isCalendarDate, localDay, toMinor, toMinutes, weekStart } from '../index';
 
 describe('money', () => {
   it('converts exactly, including amounts floats get wrong', () => {
@@ -15,6 +15,11 @@ describe('money', () => {
 });
 
 describe('dates', () => {
+  it('counts days over months and leap years, and finds Mondays', () => {
+    expect([addDays('2028-02-28', 1), addDays('2027-01-01', -1)]).toEqual(['2028-02-29', '2026-12-31']);
+    expect([weekStart('2027-01-10'), weekStart('2027-01-11')]).toEqual(['2027-01-04', '2027-01-11']);
+    expect([toMinutes('09:05'), fromMinutes(545)]).toEqual([545, '09:05']);
+  });
   it('knows real calendar dates', () => {
     expect(isCalendarDate('2028-02-29')).toBe(true);
     expect(isCalendarDate('2027-02-29')).toBe(false);

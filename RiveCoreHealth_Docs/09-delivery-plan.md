@@ -102,14 +102,16 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 
 ### Phase 4: Appointments and queue
 
+**Status**: built 27 December 2026; all local checks pass, including the exit test (10 simultaneous requests for one time, one success) and the front desk journey on desktop, phone and Safari. Open: CI on GitHub; a day at a real front desk. Moved: recall email with booking link and unsubscribe, release of expired holds, and the waiting-room screen to Phase 9; the "With nurse" column to Phase 5; two-key shortcuts to Phase 11; bounce reports from the email provider to the choice of provider before go-live. Changed: no pg-boss and no Socket.IO (docs 2.10, 2.11); the day sheet is a print page and the morning email only a count and a link; the length of a visit is a field, not a drag.
+
 **Builds** (AP-1 to AP-9)
 
 - Availability function; exclusion constraints; idempotent booking.
 - Calendar: day by practitioner or room, week, drag to move.
 - Walk-ins, check-in, queue tokens, queue board, call next.
-- Realtime: outbox worker and Socket.IO.
+- Realtime: outbox worker and server-sent events.
 - Nightly job: remove uploaded files that no record uses after a day.
-- pg-boss; all email sent through it, with retries; reminder jobs; email adapter and provider choice; "call to remind" list for patients without email.
+- Job rows and worker; email with retries; reminder jobs; "call to remind" list for patients without email.
 - Series bookings. Recalls and the due list (AP-10). Day sheet, printable and emailed (AP-11).
 - Reception dashboard.
 

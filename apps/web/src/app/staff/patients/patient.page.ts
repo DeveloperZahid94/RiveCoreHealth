@@ -25,6 +25,7 @@ import { PatientStore } from './patient.store';
       }
       <nav class="rc-tabs" [attr.aria-label]="'staff.patient.pages' | t">
         <a [routerLink]="['/patients', p.id]" routerLinkActive="active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: true }">{{ 'staff.patient.overview' | t }}</a>
+        @if (clinic.schedules()) {<a [routerLink]="['/patients', p.id, 'appointments']" routerLinkActive="active" ariaCurrentWhenActive="page">{{ 'staff.nav.appointments' | t }}</a>}
         <a [routerLink]="['/patients', p.id, 'documents']" routerLinkActive="active" ariaCurrentWhenActive="page">{{ 'staff.documents.title' | t }}</a>
         <a [routerLink]="['/patients', p.id, 'details']" routerLinkActive="active" ariaCurrentWhenActive="page">{{ 'staff.patient.details' | t }}</a>
       </nav>

@@ -186,6 +186,9 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM core.branches WHERE tenant_id = core.current_tenant() AND archived_at IS NULL AND id <> p_id) THEN
         RAISE EXCEPTION 'A clinic needs at least one branch' USING ERRCODE = 'RC422', HINT = 'last_one';
     END IF;
+    IF EXISTS (SELECT 1 FROM sched.appointments WHERE tenant_id = core.current_tenant() AND branch_id = p_id AND starts_at > now() AND status IN ('booked', 'confirmed')) THEN
+        RAISE EXCEPTION 'This branch still has appointments. Move or cancel them first.' USING ERRCODE = 'RC422', HINT = 'has_appointments';
+    END IF;
     UPDATE core.branches SET archived_at = now(), updated_by = core.current_user_id() WHERE id = p_id AND version = p_version AND archived_at IS NULL;
     IF NOT FOUND THEN PERFORM core.raise_stale(EXISTS (SELECT 1 FROM core.branches WHERE id = p_id AND archived_at IS NULL), 'branch'); END IF;
     DELETE FROM clinic.schedules WHERE tenant_id = core.current_tenant() AND branch_id = p_id;
@@ -210,6 +213,9 @@ BEGIN
         IF (p_data ->> 'archived')::boolean AND EXISTS (SELECT 1 FROM clinic.schedules WHERE tenant_id = core.current_tenant() AND room_id = p_id) THEN
             RAISE EXCEPTION 'A schedule still uses this room. Change the schedule first.' USING ERRCODE = 'RC422', HINT = 'in_use';
         END IF;
+        IF (p_data ->> 'archived')::boolean AND EXISTS (SELECT 1 FROM sched.appointments WHERE tenant_id = core.current_tenant() AND room_id = p_id AND starts_at > now() AND status IN ('booked', 'confirmed')) THEN
+            RAISE EXCEPTION 'Appointments are planned in this room. Move or cancel them first.' USING ERRCODE = 'RC422', HINT = 'has_appointments';
+        END IF;
         UPDATE clinic.rooms SET name = btrim(p_data ->> 'name'), kind = p_data ->> 'kind', archived_at = CASE WHEN (p_data ->> 'archived')::boolean THEN now() END
          WHERE tenant_id = core.current_tenant() AND branch_id = p_branch AND id = p_id AND version = p_version AND archived_at IS NULL RETURNING version INTO v_version;
         IF NOT FOUND THEN PERFORM core.raise_stale(EXISTS (SELECT 1 FROM clinic.rooms WHERE id = p_id AND branch_id = p_branch), 'room'); END IF;
@@ -230,7 +236,7 @@ BEGIN
     PERFORM core.assert_tenant_readable();
     PERFORM core.assert_staff();
     RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object(
-                'id', s.id, 'name', s.name, 'category', c.name, 'durationMin', s.duration_min, 'price', s.price::text, 'taxRateId', s.tax_rate_id,
+                'id', s.id, 'name', s.name, 'category', c.name, 'durationMin', s.duration_min, 'bufferMin', s.buffer_min, 'price', s.price::text, 'taxRateId', s.tax_rate_id,
                 'portalBookable', s.portal_bookable, 'version', s.version,
                 'practitioners', (SELECT count(*) FROM clinic.practitioner_services ps JOIN clinic.practitioners p ON p.tenant_id = ps.tenant_id AND p.id = ps.practitioner_id
                                    WHERE ps.tenant_id = s.tenant_id AND ps.service_id = s.id AND p.archived_at IS NULL))
@@ -255,14 +261,14 @@ BEGIN
     INSERT INTO clinic.service_categories (tenant_id, name) VALUES (core.current_tenant(), v_name) ON CONFLICT DO NOTHING;
     SELECT id INTO STRICT v_category FROM clinic.service_categories WHERE tenant_id = core.current_tenant() AND lower(name) = lower(v_name);
     IF p_id IS NULL THEN
-        INSERT INTO clinic.services (tenant_id, category_id, name, duration_min, price, tax_rate_id, portal_bookable)
-        VALUES (core.current_tenant(), v_category, btrim(p_data ->> 'name'), (p_data ->> 'durationMin')::int, (p_data ->> 'price')::numeric, v_tax, (p_data ->> 'portalBookable')::boolean)
+        INSERT INTO clinic.services (tenant_id, category_id, name, duration_min, buffer_min, price, tax_rate_id, portal_bookable)
+        VALUES (core.current_tenant(), v_category, btrim(p_data ->> 'name'), (p_data ->> 'durationMin')::int, coalesce((p_data ->> 'bufferMin')::int, 0), (p_data ->> 'price')::numeric, v_tax, (p_data ->> 'portalBookable')::boolean)
         RETURNING id, version INTO v_id, v_version;
         INSERT INTO clinic.practitioner_services (tenant_id, practitioner_id, service_id)
         SELECT tenant_id, id, v_id FROM clinic.practitioners WHERE tenant_id = core.current_tenant() AND archived_at IS NULL;
     ELSE
         UPDATE clinic.services
-           SET category_id = v_category, name = btrim(p_data ->> 'name'), duration_min = (p_data ->> 'durationMin')::int, price = (p_data ->> 'price')::numeric,
+           SET category_id = v_category, name = btrim(p_data ->> 'name'), duration_min = (p_data ->> 'durationMin')::int, buffer_min = coalesce((p_data ->> 'bufferMin')::int, 0), price = (p_data ->> 'price')::numeric,
                tax_rate_id = v_tax, portal_bookable = (p_data ->> 'portalBookable')::boolean, archived_at = CASE WHEN (p_data ->> 'archived')::boolean THEN now() END
          WHERE tenant_id = core.current_tenant() AND id = p_id AND version = p_version AND archived_at IS NULL RETURNING version INTO v_version;
         IF NOT FOUND THEN PERFORM core.raise_stale(EXISTS (SELECT 1 FROM clinic.services WHERE id = p_id), 'service'); END IF;

@@ -10,6 +10,7 @@
 \i db/migrations/V003__identity.sql
 \i db/migrations/V004__clinic_setup.sql
 \i db/migrations/V005__patients.sql
+\i db/migrations/V006__scheduling.sql
 \i db/functions/R__10_core_helpers.sql
 \i db/functions/R__20_sys_auth.sql
 \i db/functions/R__25_accounts_for_clinics.sql
@@ -18,6 +19,8 @@
 \i db/functions/R__31_app_settings.sql
 \i db/functions/R__32_app_staff.sql
 \i db/functions/R__33_app_patients.sql
+\i db/functions/R__34_app_scheduling.sql
+\i db/functions/R__50_sys_jobs.sql
 \i db/functions/R__60_platform.sql
 \i db/seed/R__10_reference_data.sql
 \i db/seed/R__20_category_packs.sql

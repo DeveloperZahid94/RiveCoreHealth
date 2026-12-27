@@ -35,7 +35,7 @@ export default class ServicesPage {
   private readonly dialog = viewChild.required(Dialog);
   protected readonly editing = signal<Service | null>(null);
   protected readonly form = this.fb.group({
-    name: ['', [Validators.required, Validators.minLength(2)]], category: ['', Validators.required], durationMin: [30, [Validators.required, Validators.min(5), Validators.max(480)]],
+    name: ['', [Validators.required, Validators.minLength(2)]], category: ['', Validators.required], durationMin: [30, [Validators.required, Validators.min(5), Validators.max(480)]], bufferMin: [0, [Validators.required, Validators.min(0), Validators.max(120)]],
     price: ['', Validators.pattern(AMOUNT)], taxRateId: [''], portalBookable: [false],
   });
   protected readonly state = new FormState(this.form);

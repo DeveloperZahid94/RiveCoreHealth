@@ -3,13 +3,14 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import type { Patient } from '@rivecore/contracts';
 import { Icon } from '@rivecore/ui';
 import { TranslatePipe } from '@rivecore/web-core';
+import { DayPipe } from '../appointment-text';
 import { PrivateImage } from '../private-image';
 import { AgePipe, PATIENT_STATUS_LABEL, SEX_LABEL } from './patient-text';
 
 /** Who this is and what must not be missed. On every screen that shows a patient (C-3, U-8). */
 @Component({
   selector: 'rc-patient-banner',
-  imports: [AgePipe, DatePipe, Icon, PrivateImage, TranslatePipe],
+  imports: [AgePipe, DatePipe, DayPipe, Icon, PrivateImage, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'group', '[attr.aria-label]': 'patient().fullName' },
   template: `
@@ -19,6 +20,7 @@ import { AgePipe, PATIENT_STATUS_LABEL, SEX_LABEL } from './patient-text';
       <h1>{{ p.fullName }}</h1>
       <p>{{ sexLabel[p.sex] | t }}, {{ p.birthDate | age: p.birthEstimated }}@if (!p.birthEstimated) { ({{ p.birthDate | date: 'd MMM y' }})}</p>
       <p class="rc-muted">{{ p.mrn }} · {{ p.phone }}</p>
+      @if (p.nextAppointment; as n) {<p class="rc-muted">{{ 'staff.patient.next' | t: { when: (n.day | day) + ', ' + n.time } }}</p>}
     </div>
     <div class="warnings">
       @for (a of allergies(); track a.id) {<span class="rc-badge rc-badge-clinical"><rc-icon name="alert" />{{ 'staff.patient.allergyTo' | t: { name: a.name } }}</span>}

@@ -197,7 +197,7 @@ AS $$
     FROM core.tenants t CROSS JOIN jsonb_each('{
         "profile":  {"legalName": null, "taxNumber": null, "phone": null, "email": null, "website": null},
         "security": {"idleMinutes": 30, "twoStepRoles": []},
-        "booking":  {"slotMinutes": 15, "noticeHours": 2, "daysAhead": 60, "cancelHours": 24, "reminderHours": [24]},
+        "booking":  {"slotMinutes": 15, "noticeHours": 2, "daysAhead": 60, "cancelHours": 24, "reminderHours": [24], "emails": true, "daySheet": false, "noShow": false},
         "print":    {"invoiceNote": null, "prescriptionNote": null},
         "setup":    {"done": false}}') d
     WHERE t.id = p_tenant
@@ -245,5 +245,11 @@ AS $$
     INSERT INTO core.outbox (tenant_id, branch_id, event, payload)
     VALUES (core.current_tenant(), p_branch_id, p_event, coalesce(p_payload, '{}'))
 $$;
+
+-- A moment as a day and a time on the branch's clock.
+CREATE OR REPLACE FUNCTION core.local_time(p_at timestamptz, p_timezone text) RETURNS jsonb
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$ SELECT jsonb_build_object('day', (p_at AT TIME ZONE p_timezone)::date, 'time', to_char(p_at AT TIME ZONE p_timezone, 'HH24:MI')) $$;
 
 COMMIT;

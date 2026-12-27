@@ -24,6 +24,7 @@ const routes: Routes = [
       { path: 'staff/:id', canActivate: [staff], canDeactivate: [mayLeave], loadComponent: () => import('./person.page') },
       { path: 'services', canActivate: [clinic], canDeactivate: [mayLeave], loadComponent: () => import('./services.page') },
       { path: 'schedules', canActivate: [settings], canDeactivate: [mayLeave], loadComponent: () => import('./schedules.page') },
+      { path: 'booking', canActivate: [allowed((s) => s.managesClinic() && s.has('appointments'))], canDeactivate: [mayLeave], loadComponent: () => import('./booking.page') },
       { path: 'billing', canActivate: [clinic], loadComponent: () => import('./billing.page') },
     ],
   },

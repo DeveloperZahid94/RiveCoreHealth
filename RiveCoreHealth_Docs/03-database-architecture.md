@@ -103,7 +103,8 @@ Failed sign-ins and locks are written to the audit log of the clinic or the plat
 | `access_log` | Append-only. Who opened which patient's clinical record |
 | `outbox` | Events for realtime and jobs, claimed with `FOR UPDATE SKIP LOCKED` |
 | `media_files` | MIME, size, SHA-256, who uploaded it, what it is used as (set once). The bytes are in the file store under tenant and file id |
-| `notification_templates`, `notifications` | Channel, recipient, status, attempts |
+| `notifications` | Email about appointments: kind, appointment, time it speaks of, status, attempts, hash of the confirm link. The text is written when it is sent, from what is true then; nothing personal is stored |
+| `mail_retries` | Other email that could not be sent, encrypted, with an expiry |
 | `data_exports` | Who exported what and when |
 | `import_batches` | File, kind, row counts, status; imported rows carry the batch ID |
 
@@ -141,10 +142,10 @@ Failed sign-ins and locks are written to the audit log of the clinic or the plat
 
 | Table | Notes |
 |---|---|
-| `appointments` | Patient, practitioner, room, service, `during tstzrange`, status, source (staff, portal, walk-in), overbooked flag, hold expiry, idempotency key |
-| `appointment_events` | Status trail |
+| `appointments` | Patient, practitioner, room, service, start and end, `busy tstzrange` (the visit and the service's clean-up time), status, source (staff, portal), overbooked flag, hold expiry, idempotency key |
+| `appointment_events` | Append-only trail: what, when, by whom or through what (link, portal, system) |
 | `appointment_series` | Recurring and multi-visit groups |
-| `queue_tickets` | Branch, local date, practitioner, token number, status |
+| `queue_tickets` | Branch, local date, practitioner (none: anyone), token number, status. Walk-ins have a ticket and no appointment |
 | `recalls` | Patient, reason, due date, practitioner, status (`due`, `contacted`, `booked`, `dismissed`) |
 | `waitlist` *(later)* | |
 
@@ -235,7 +236,7 @@ ALTER TABLE sched.appointments
   EXCLUDE USING gist (
       tenant_id       WITH =,
       practitioner_id WITH =,
-      during          WITH &&
+      busy            WITH &&
   ) WHERE (status IN ('held','booked','confirmed','checked_in','in_consultation')
            AND NOT overbooked);
 ```

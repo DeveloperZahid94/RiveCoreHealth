@@ -151,7 +151,7 @@ test('a new owner sets up the clinic with the checklist', async ({ page, browser
   await openFromMenu(page, 'Today');
   await expect(page.getByText('6 of 6 done.')).toBeVisible();
   await page.getByRole('button', { name: 'Finish setup' }).click();
-  await expect(page.getByRole('heading', { name: 'No appointments yet' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No appointments today' })).toBeVisible();
   await sound(page);
 });
 

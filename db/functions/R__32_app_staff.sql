@@ -190,6 +190,10 @@ BEGIN
         INSERT INTO clinic.practitioners (tenant_id, user_id, title, registration_no, portal_visible)
         VALUES (v_t, p_user, p_data ->> 'title', p_data ->> 'registrationNo', (p_data ->> 'portalVisible')::boolean) RETURNING id, version INTO v_id, v_version;
     ELSE
+        IF NOT (p_data ->> 'active')::boolean AND EXISTS (SELECT 1 FROM sched.appointments a JOIN clinic.practitioners x ON x.tenant_id = a.tenant_id AND x.id = a.practitioner_id
+                WHERE a.tenant_id = v_t AND x.user_id = p_user AND a.starts_at > now() AND a.status IN ('booked', 'confirmed')) THEN
+            RAISE EXCEPTION 'This person still has appointments. Move or cancel them first.' USING ERRCODE = 'RC422', HINT = 'has_appointments';
+        END IF;
         UPDATE clinic.practitioners
            SET title = p_data ->> 'title', registration_no = p_data ->> 'registrationNo', portal_visible = (p_data ->> 'portalVisible')::boolean,
                archived_at = CASE WHEN (p_data ->> 'active')::boolean THEN NULL ELSE coalesce(archived_at, now()) END

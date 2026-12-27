@@ -40,6 +40,14 @@ export type DocumentCategory = (typeof DOCUMENT_CATEGORIES)[number];
 export const CONSENT_KINDS = ['treatment', 'data_processing', 'marketing', 'photography'] as const;
 export type ConsentKind = (typeof CONSENT_KINDS)[number];
 
+/** `held` and `expired` belong to online booking (Phase 9). */
+export const APPOINTMENT_STATUSES = ['held', 'expired', 'booked', 'confirmed', 'checked_in', 'in_consultation', 'completed', 'cancelled', 'no_show'] as const;
+export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
+export const TICKET_STATUSES = ['waiting', 'called', 'skipped', 'in_consultation', 'done', 'left'] as const;
+export type TicketStatus = (typeof TICKET_STATUSES)[number];
+export const QUEUE_ACTIONS = ['call', 'skip', 'return', 'start', 'done', 'leave', 'undo'] as const;
+export type QueueAction = (typeof QUEUE_ACTIONS)[number];
+
 export const FEATURES = ['appointments', 'emr', 'dental', 'inventory', 'pharmacy', 'billing', 'portal', 'reports'] as const;
 export type Feature = (typeof FEATURES)[number];
 

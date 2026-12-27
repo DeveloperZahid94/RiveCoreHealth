@@ -20,7 +20,7 @@ A status changes only through the function named for that change. Any other tran
 
 | Record | States and allowed moves |
 |---|---|
-| Appointment | `held` → `booked` → `confirmed` → `checked_in` → `in_consultation` → **`completed`**. From `held`: **`expired`**. From `booked` or `confirmed`: **`cancelled`**, **`no_show`**. Rescheduling changes the time and keeps the status, with a trail entry |
+| Appointment | `held` → `booked` → `confirmed` → `checked_in` → `in_consultation` → **`completed`**. From `held`: **`expired`**. From `booked` or `confirmed`: **`cancelled`**, `no_show`. A patient who comes late after all is checked in from `no_show`. A check-in by mistake can be undone. Who leaves before being seen: `cancelled`. Rescheduling changes the time and keeps the status, with a trail entry |
 | Queue ticket | `waiting` → `called` → `in_consultation` → **`done`**. From `waiting` or `called`: `skipped` → `waiting`, or **`left`** |
 | Visit | `open` → **`signed`**. An open visit with no content can be **`discarded`**. After signing, only addenda |
 | Prescription | `draft` → `issued` → `partly_dispensed` → **`dispensed`**. From `draft` or `issued`: **`cancelled`**. An issued prescription expires after a clinic-set number of days: **`expired`** |
@@ -58,7 +58,7 @@ What it does instead:
 - A clear "connection lost" bar. Screens stay readable; actions are disabled, not hidden.
 - Text already typed in a clinical draft is held in memory and saved the moment the connection returns. The autosave indicator says so.
 - Requests retried after a timeout carry the same idempotency key, so nothing is booked, charged or dispensed twice.
-- **Day sheet**: each morning the branch's appointment list is emailed to the branch address as a PDF and can be printed at any time. It has names, times and phone numbers only. A clinic whose internet fails can still run its day on paper and enter the visits afterwards.
+- **Day sheet**: a print page with names, times, phone numbers and desk notes, for everyone or one practitioner. The morning email, which a clinic can switch on, tells each practitioner how many appointments they have and links to it; the list itself is never in an email (P-3). A clinic that wants paper as a fallback prints it each morning.
 - Visits may be back-dated by a clinician within a clinic-set limit (default 48 hours). The record shows both the visit time and the time it was entered.
 
 True offline working (a local queue with conflict handling) is a v2 topic, and only for the front desk.
@@ -119,7 +119,7 @@ Email is the only message channel in v1, so it must be dependable.
 
 - A transactional email service, with SPF, DKIM and DMARC on the platform's sending domain.
 - Messages are sent from the platform's domain with the clinic's name as the sender name and the clinic's address as reply-to. Clinics do not configure mail servers.
-- Each message is a row in `core.notifications` with status, attempts and the provider's delivery result. Bounces and complaints come back by webhook; a hard bounce marks the patient's email as undeliverable and puts them on the "call to remind" list.
+- Each message is a row in `core.notifications` with status, attempts and the provider's delivery result. Bounces and complaints come back by webhook, once the provider is chosen (before go-live); a hard bounce marks the patient's email as undeliverable and puts them on the "call to remind" list.
 - Sign-in codes and security notices go on a separate, higher-priority queue from reminders.
 - Rate limits per clinic stop one clinic from harming the shared sending reputation.
 - No clinical content in any email. Links open the portal, which asks for sign-in.

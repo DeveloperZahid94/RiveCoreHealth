@@ -7,6 +7,7 @@ import { startApp } from './testing';
 const PUBLIC = [
   'GET /health', 'GET /ready',
   ...['staff', 'platform'].flatMap((r) => ['sign-in', 'code', 'refresh', 'sign-out', 'forgot-password', 'link', 'set-password'].map((p) => `POST /auth/${r}/${p}`)),
+  'POST /visit/link', 'POST /visit/confirm',
 ];
 
 const touched: string[] = [];
@@ -42,7 +43,7 @@ function routes(): string[] {
 }
 
 it('finds the routes it is meant to protect', () => {
-  expect(routes()).toEqual(expect.arrayContaining([...PUBLIC, 'GET /clinic', 'PUT /branches/:id', 'PUT /settings/:section', 'POST /people', 'POST /files', 'POST /patients/search', 'GET /documents/:id/file', 'PUT /practitioners/:id/schedule', 'POST /clinics/:id/status', 'DELETE /account/sessions/:id']));
+  expect(routes()).toEqual(expect.arrayContaining([...PUBLIC, 'GET /clinic', 'PUT /branches/:id', 'PUT /settings/:section', 'POST /people', 'POST /files', 'POST /patients/search', 'GET /documents/:id/file', 'PUT /practitioners/:id/schedule', 'POST /appointments', 'GET /branches/:id/live', 'POST /clinics/:id/status', 'DELETE /account/sessions/:id']));
 });
 
 describe.each(['staff', 'platform', 'portal'] as const)('the %s realm', (area) => {

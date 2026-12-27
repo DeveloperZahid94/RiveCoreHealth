@@ -1,0 +1,65 @@
+<div class="head">
+  <h2 #title tabindex="-1">@if (data.hasValue()) {{{ data.value().patient.fullName }}} @else {{{ 'staff.visit.title' | t }}}</h2>
+  <button type="button" class="rc-btn rc-btn-quiet rc-btn-icon" [attr.aria-label]="'staff.close' | t" (click)="closed.emit()"><rc-icon name="close" /></button>
+</div>
+<rc-load-state [of]="data" />
+@if (data.hasValue()) {
+  @let a = data.value();
+  <div class="rc-row">
+    <span class="rc-badge" [class]="status[a.status].badge"><rc-icon [name]="status[a.status].icon" />{{ status[a.status].label | t }}</span>
+    @if (a.token) {<span class="rc-badge">{{ 'staff.token.number' | t: { n: a.token } }}</span>}
+    @if (a.overbooked) {<span class="rc-badge rc-badge-warning">{{ 'staff.visit.overbooked' | t }}</span>}
+    @if (a.seriesId) {<span class="rc-badge">{{ 'staff.visit.series' | t }}</span>}
+  </div>
+  <p><strong>{{ a.day | day }}, {{ a.from }}–{{ a.to }}</strong><br />{{ a.service }}<br />{{ a.practitioner }}@if (a.room) {, {{ a.room }}}</p>
+  @if (a.note) {<p>{{ a.note }}</p>}
+  @if (a.cancelReason) {<p>{{ 'staff.visit.reasonWas' | t: { reason: a.cancelReason } }}</p>}
+  <p class="rc-muted">{{ a.patient.mrn }}@if (a.patient.phone) {, <a [href]="'tel:' + a.patient.phone">{{ a.patient.phone }}</a>}</p>
+  @if (!a.patient.restricted) {<a class="rc-btn" [routerLink]="['/patients', a.patient.id]"><rc-icon name="user" />{{ 'staff.visit.record' | t }}</a>}
+  @if (action.summary()) {<rc-alert [requestId]="action.requestId()">{{ action.summary() }}</rc-alert>}
+
+  @switch (mode()) {
+    @case ('view') {
+      @if (mayCheckIn(a)) {<button type="button" class="rc-btn rc-btn-primary" [disabled]="action.busy()" (click)="checkIn(a)"><rc-icon name="check" />{{ 'staff.visit.checkIn' | t }}</button>}
+      @if (open(a)) {
+        <div class="rc-row">
+          @if (a.status === 'booked') {<button type="button" class="rc-btn" [disabled]="action.busy()" (click)="confirm(a)">{{ 'staff.visit.confirm' | t }}</button>}
+          <button type="button" class="rc-btn" (click)="start('move', a)">{{ 'staff.visit.move' | t }}</button>
+          <button type="button" class="rc-btn" (click)="start('note', a)">{{ 'staff.edit' | t }}</button>
+          @if (mayNoShow(a)) {<button type="button" class="rc-btn" [disabled]="action.busy()" (click)="noShow(a)">{{ 'staff.visit.didNotCome' | t }}</button>}
+          <button type="button" class="rc-btn rc-btn-danger" (click)="start('cancel', a)">{{ 'staff.visit.cancel' | t }}</button>
+        </div>
+      }
+      <details>
+        <summary>{{ 'staff.trail.title' | t }}</summary>
+        <ol>@for (e of a.trail; track $index) {<li><strong>{{ trail[e.kind] | t }}</strong><br /><span class="rc-muted">{{ e.at | date: 'd MMM y, HH:mm' }}, {{ e.by ?? (via[e.via] | t) }}</span></li>}</ol>
+      </details>
+    }
+    @case ('move') {
+      <rc-slot-picker [branchId]="a.branchId" [serviceId]="a.serviceId" [practitionerId]="''" [except]="a.id" [today]="today()" [people]="offering(a)" [start]="a.day" [(choice)]="choice" />
+      <p role="status"><strong>{{ movedTo() || ('staff.slots.none' | t) }}</strong></p>
+      <div class="rc-row">
+        <button type="button" class="rc-btn rc-btn-primary" [disabled]="action.busy() || !movedTo()" [attr.aria-busy]="action.busy()" (click)="move(a, false)">{{ 'staff.visit.moveHere' | t }}</button>
+        @if (clash()) {<button type="button" class="rc-btn" [disabled]="action.busy()" (click)="move(a, true)">{{ 'staff.book.anyway' | t }}</button>}
+        <button type="button" class="rc-btn" (click)="mode.set('view')">{{ 'staff.back' | t }}</button>
+      </div>
+    }
+    @case ('note') {
+      <form class="rc-stack" [formGroup]="noteForm" (ngSubmit)="saveNote(a)" novalidate>
+        @if (noteState.summary()) {<rc-alert [requestId]="noteState.requestId()">{{ noteState.summary() }}</rc-alert>}
+        <rc-field [label]="'staff.book.note' | t" [hint]="'staff.book.noteHint' | t" [error]="noteState.error('note')"><input rcInput formControlName="note" maxlength="300" autocomplete="off" /></rc-field>
+        <rc-field [label]="'staff.visit.length' | t" [error]="noteState.error('durationMin')"><input rcInput type="number" min="5" max="480" step="5" formControlName="durationMin" /></rc-field>
+        <div class="rc-row"><button class="rc-btn rc-btn-primary" [disabled]="noteState.busy()" [attr.aria-busy]="noteState.busy()">{{ 'staff.save' | t }}</button><button type="button" class="rc-btn" (click)="mode.set('view')">{{ 'staff.back' | t }}</button></div>
+      </form>
+    }
+    @case ('cancel') {
+      <form class="rc-stack" [formGroup]="form" (ngSubmit)="cancel(a)" novalidate>
+        @if (state.summary()) {<rc-alert [requestId]="state.requestId()">{{ state.summary() }}</rc-alert>}
+        <rc-field [label]="'staff.visit.reason' | t" [error]="state.error('reason')" [required]="true"><input rcInput formControlName="reason" maxlength="200" list="cancel-reasons" autocomplete="off" /></rc-field>
+        <datalist id="cancel-reasons"><option [value]="'staff.visit.reasonPatient' | t"></option><option [value]="'staff.visit.reasonIll' | t"></option><option [value]="'staff.visit.reasonClinic' | t"></option></datalist>
+        @if (a.laterInSeries) {<label class="rc-check"><input type="checkbox" formControlName="following" />{{ 'staff.visit.following' | t: { n: a.laterInSeries } }}</label>}
+        <div class="rc-row"><button class="rc-btn rc-btn-danger" [disabled]="state.busy()" [attr.aria-busy]="state.busy()">{{ 'staff.visit.cancelNow' | t }}</button><button type="button" class="rc-btn" (click)="mode.set('view')">{{ 'staff.back' | t }}</button></div>
+      </form>
+    }
+  }
+}

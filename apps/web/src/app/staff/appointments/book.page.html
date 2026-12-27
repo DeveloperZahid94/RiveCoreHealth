@@ -1,0 +1,43 @@
+<div class="rc-page-head"><h1 class="rc-page-title">{{ 'staff.book.title' | t }}</h1><rc-branch-picker /></div>
+<div class="rc-stack">
+  <section class="rc-card rc-stack" aria-labelledby="b-patient">
+    <h2 id="b-patient">{{ 'staff.book.patient' | t }}</h2>
+    <rc-patient-choice [(patient)]="patient" next="book" [carry]="{ back: { practitioner: practitioner(), day: day(), time: time(), recall: recall() } }" />
+  </section>
+  <rc-load-state [of]="services" />
+  <rc-load-state [of]="plan" />
+  @if (services.hasValue() && plan.hasValue()) {
+    <form class="rc-card rc-stack" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <h2>{{ 'staff.book.visit' | t }}</h2>
+      @if (!offered().length) {<rc-alert kind="warning">{{ 'staff.book.nobody' | t }}</rc-alert>}
+      <div class="rc-fields">
+        <rc-field [label]="'staff.book.service' | t" [error]="state.error('serviceId')" [required]="true"><select rcInput formControlName="serviceId"><option value="">{{ 'staff.choose' | t }}</option>@for (s of offered(); track s.id) {<option [value]="s.id">{{ s.name }} ({{ 'staff.minutes' | t: { n: s.durationMin } }})</option>}</select></rc-field>
+        <rc-field [label]="'staff.slots.practitioner' | t"><select rcInput formControlName="practitionerId"><option value="">{{ 'staff.book.anyone' | t }}</option>@for (p of people(); track p.id) {<option [value]="p.id">{{ p.name }}</option>}</select></rc-field>
+      </div>
+      @if (values().serviceId && branch.id()) {
+        <h2>{{ 'staff.book.when' | t }}</h2>
+        <rc-slot-picker #picker [branchId]="branch.id()!" [serviceId]="values().serviceId!" [practitionerId]="values().practitionerId ?? ''" [today]="plan.value().today" [people]="people()" [start]="day() || ''" [(choice)]="choice" />
+        <!-- Always there: Safari reports a typed time when the button is pressed, and the button must not move away then. -->
+        <p role="status"><strong>{{ choice()?.time ? picker.text(choice()!) : ('staff.slots.none' | t) }}</strong></p>
+      }
+      <details>
+        <summary>{{ 'staff.book.more' | t }}</summary>
+        <div class="rc-stack">
+          <rc-field [label]="'staff.book.note' | t" [hint]="'staff.book.noteHint' | t" [error]="state.error('note')"><input rcInput formControlName="note" maxlength="300" autocomplete="off" /></rc-field>
+          <div class="rc-fields">
+            <rc-field [label]="'staff.book.times' | t" [hint]="'staff.book.timesHint' | t" [error]="state.error('times')"><input rcInput type="number" min="1" max="26" formControlName="times" /></rc-field>
+            <rc-field [label]="'staff.book.everyWeeks' | t" [error]="state.error('everyWeeks')"><input rcInput type="number" min="1" max="12" formControlName="everyWeeks" /></rc-field>
+            @if (plan.value().rooms.length) {<rc-field [label]="'staff.book.room' | t"><select rcInput formControlName="roomId"><option value="">{{ 'staff.book.usualRoom' | t }}</option>@for (r of plan.value().rooms; track r.id) {<option [value]="r.id">{{ r.name }}</option>}</select></rc-field>}
+          </div>
+        </div>
+      </details>
+      @if (state.summary()) {<rc-alert [requestId]="state.requestId()">{{ state.summary() }}</rc-alert>}
+      <div class="rc-row">
+        <button class="rc-btn rc-btn-primary" [disabled]="state.busy()" [attr.aria-busy]="state.busy()"><rc-icon name="check" />{{ 'staff.book.save' | t }}</button>
+        @if (clash()) {<button type="button" class="rc-btn" [disabled]="state.busy()" (click)="save(true)">{{ 'staff.book.anyway' | t }}</button>}
+        <a class="rc-btn" routerLink="/appointments">{{ 'staff.cancel' | t }}</a>
+      </div>
+      @if (missing()) {<rc-alert>{{ missing() }}</rc-alert>}
+    </form>
+  }
+</div>

@@ -25,6 +25,7 @@ export default class SettingsPage {
       { label: 'staff.people.title', link: '/settings/staff', show: staff },
       { label: 'staff.schedules.title', link: '/settings/schedules', show: settings },
       { label: 'staff.services.title', link: '/settings/services', show: clinic },
+      { label: 'staff.booking.title', link: '/settings/booking', show: clinic && this.store.has('appointments') },
       { label: 'staff.billing.title', link: '/settings/billing', show: clinic },
     ].filter((p) => p.show);
   });

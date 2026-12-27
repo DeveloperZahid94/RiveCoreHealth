@@ -181,7 +181,7 @@ Requirement IDs are used in the delivery plan and in test names.
 | AP-8 | Reminders by email at clinic-set times, with a confirm link. Patients without an email appear on a "call to remind" list for reception |
 | AP-9 | Status trail for every appointment (who changed what, when) |
 | AP-10 | Recalls: set a recall when a visit ends (for example a six-month dental check). A due list for reception and an optional recall email with a booking link |
-| AP-11 | Printable day sheet per branch, also emailed each morning, so the clinic can work if the connection fails |
+| AP-11 | Printable day sheet per branch, so the clinic can work if the connection fails. Optional morning email to each practitioner with their number of appointments and a link |
 
 ### Consultation (EM)
 

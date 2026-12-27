@@ -8,6 +8,7 @@ const PATHS = {
   calendar: 'M4 6h16v15H4zM4 11h16M8 3v5M16 3v5',
   check: 'm5 13 4 4L19 7',
   chart: 'M4 20h16M7 20v-7M12 20V5M17 20v-10',
+  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3 2',
   close: 'M6 6l12 12M18 6 6 18',
   file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
   info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 11v5M12 8v-.5',

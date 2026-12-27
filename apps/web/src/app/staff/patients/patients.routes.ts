@@ -18,6 +18,7 @@ const routes: Routes = [
         loadComponent: () => import('./patient.page'),
         children: [
           { path: '', pathMatch: 'full', loadComponent: () => import('./overview.page') },
+          { path: 'appointments', canActivate: [allowed((s) => s.schedules())], loadComponent: () => import('./appointments.page') },
           { path: 'documents', loadComponent: () => import('./documents.page') },
           { path: 'details', canDeactivate: [mayLeave], loadComponent: () => import('./details.page') },
         ],

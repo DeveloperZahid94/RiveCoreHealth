@@ -93,14 +93,15 @@ Bottom tab bar: Home · Book · Appointments · Records · Profile.
 
 - Day view with one column per practitioner (or per room/chair, switchable). Week view for one practitioner.
 - 15-minute grid; working hours shaded; leave and breaks hatched.
-- Click an empty slot to book; drag to move; drag the edge to change duration.
+- Click an empty slot to book. Drag to move, which asks before it saves; the same is reached without a mouse through "Move" in the side panel. The length is a field there.
+- On a phone the day is a list. The address holds day, view and open appointment, so Back and Reload work.
 - Colour shows status, with an icon as well: booked, confirmed, arrived, in visit, done, no-show, cancelled.
 - A side panel, not a modal, for appointment details, so the calendar stays visible.
 - Live updates when a colleague or the portal books.
 
 ### Queue board
 
-- Columns: Waiting, With nurse, With doctor, Done. Each card shows token, name, wait time and practitioner.
+- Columns: Waiting, Called, With the practitioner, Finished ("With nurse" comes with vitals in Phase 5). Each card shows token, name, wait time and practitioner.
 - "Call next" for the practitioner. An optional waiting-room display shows token numbers only, never names.
 
 ### Consultation workspace
@@ -236,8 +237,8 @@ Every component ships with keyboard support, focus styles, a loading state and a
 | Keys | Action |
 |---|---|
 | `Ctrl+K` | Global search |
-| `N` then `P` / `A` / `W` | New patient / appointment / walk-in |
-| `G` then `C` / `Q` / `P` | Go to calendar / queue / pharmacy |
+| `N` then `P` / `A` / `W` | New patient / appointment / walk-in (Phase 11, with a switch to turn them off: WCAG 2.1.4) |
+| `G` then `C` / `Q` / `P` | Go to calendar / queue / pharmacy (Phase 11, same switch) |
 | `Ctrl+S` | Save draft |
 | `Ctrl+Enter` | Primary action of the screen |
 | `Esc` | Close the panel |
@@ -258,6 +259,7 @@ Shortcuts are off while typing in a field, except those with `Ctrl`.
 
 - WCAG 2.2 AA.
 - Full keyboard use with visible focus and a logical order. Skip link on every page.
+- Nothing above a button appears or disappears because a field lost focus: the button would move away under the click (seen in Safari). Keep the line in place, or show the message below the button.
 - Proper landmarks, headings and labels. Live regions for toasts, autosave and queue changes.
 - The calendar and tooth chart have list alternatives that carry the same information.
 - Text resizes to 200% without loss. The portal respects the device's text size.

@@ -15,6 +15,8 @@ export class ClinicStore {
   readonly has = (feature: Feature) => !!this.clinic()?.features.includes(feature);
   /** Clinic-wide settings, not only those of some branches. */
   readonly managesClinic = computed(() => this.can('settings.manage') && this.can('branch.all'));
+  /** Works with appointments and the queue. */
+  readonly schedules = computed(() => this.has('appointments') && this.can('appointment.manage'));
   readonly isOwner = computed(() => !!this.clinic()?.user.roles.includes('owner'));
   private readonly http = inject(HttpClient);
   private readonly root = inject(DOCUMENT).documentElement;
