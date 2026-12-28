@@ -5,11 +5,12 @@ import { chromium } from '@playwright/test';
 import sharp from 'sharp';
 import { resolve } from 'node:path';
 
-const LOOKS = ['pearl', 'midnight', 'mint'];
+const LOOKS = ['pearl', 'midnight', 'mint', 'rose'];
 const page = process.argv[2] ?? 'http://localhost:4300/c/demo', slug = page.split('/').pop(), out = resolve(import.meta.dirname, '../../apps/web/public/c/site');
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=default', '--ignore-gpu-blocklist'] });
 for (const name of [...LOOKS, 'simple']) {
   const tab = await browser.newPage({ viewport: { width: 1200, height: 750 } });
+  await tab.addInitScript(() => sessionStorage.setItem('rc-3d', 'always'));
   await tab.route(`**/public/clinics/${slug}`, async (route) => {
     const answer = await route.fetch(), clinic = await answer.json();
     clinic.name = 'Your clinic';

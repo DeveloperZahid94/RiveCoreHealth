@@ -1,0 +1,28 @@
+@if (store.clinic(); as c) {
+  @let base = store.base();
+  <section class="find" id="contact" tabindex="-1" aria-labelledby="contact-title">
+    <div class="reach">
+      <p class="over">{{ 'portal.site.navContact' | t }}</p><h2 id="contact-title">{{ 'portal.findUs' | t }}</h2><p class="lead">{{ 'portal.site.findText' | t }}</p>
+      @if (c.phone) {<a class="way" [href]="'tel:' + c.phone"><rc-icon name="phone" /><span><small>{{ 'portal.site.callUs' | t }}</small><strong>{{ c.phone }}</strong></span></a>}
+      @if (c.email) {<a class="way" [href]="'mailto:' + c.email"><rc-icon name="mail" /><span><small>{{ 'portal.site.writeUs' | t }}</small><strong>{{ c.email }}</strong></span></a>}
+      @if (c.booking) {<div class="know"><h3>{{ 'portal.policy' | t }}</h3><p>{{ (c.approval ? 'portal.policyApproval' : 'portal.policyInstant') | t }} {{ 'portal.policyCancel' | t: { n: c.cancelHours } }}</p>@if (c.policy) {<p class="address">{{ c.policy }}</p>}</div>}
+    </div>
+    <div class="places">
+      @for (b of c.branches; track b.id) {
+        @let s = now(b);
+        <article>
+          <div class="place"><h3>{{ b.name }}</h3>
+            @if (b.hours.length) {<p class="state" [class.on]="s.open">{{ (s.open ? 'portal.site.openUntil' : s.day ? 'portal.site.opensOn' : s.time ? 'portal.site.opensAt' : 'portal.site.closedNow') | t: { time: s.time ?? '', day: (s.day ? (s.day | t) : '') } }}</p>}
+            @if (b.address) {<p class="address">{{ b.address }}</p>}
+            @if (b.address || b.phone) {<p class="ways">@if (b.address) {<a [href]="map(b.address)" target="_blank" rel="noopener noreferrer"><rc-icon name="pin" />{{ 'portal.directions' | t }}</a>}@if (b.phone) {<a [href]="'tel:' + b.phone"><rc-icon name="phone" />{{ b.phone }}</a>}</p>}</div>
+          @if (b.hours.length) {<div class="open"><h4>{{ 'portal.hours' | t }}</h4>
+            <dl>@for (d of hours(b); track d.from) {<dt>{{ d.from | t }}@if (d.to) { – {{ d.to | t }}}</dt><dd>@for (h of d.hours; track h) {<span>{{ h }}</span>} @empty {{{ 'portal.closed' | t }}}</dd>}</dl>
+            @if (b.holidays.length) {<p class="small">{{ 'portal.holidays' | t }}@for (h of b.holidays; track h.day) {<br />{{ h.day | day }}: {{ h.name }}}</p>}</div>}
+        </article>
+      }
+    </div>
+    <aside class="mine" aria-labelledby="mine-title"><img src="/c/site/tooth.webp" alt="" width="180" height="210" loading="lazy" />
+      <div><h3 id="mine-title">{{ 'portal.site.yours' | t }}</h3><p>{{ 'portal.site.yoursText' | t }}</p></div>
+      <a class="pill big gold" [routerLink]="base + (auth.session() ? '/overview' : '/login')"><rc-icon name="user" />{{ (auth.session() ? 'portal.site.toYours' : 'portal.site.signInHere') | t }}</a></aside>
+  </section>
+}

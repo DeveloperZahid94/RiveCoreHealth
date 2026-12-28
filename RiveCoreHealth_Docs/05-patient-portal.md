@@ -144,7 +144,7 @@ The public page of a clinic is a website. The platform offers templates, a clini
 | Word | Meaning |
 |---|---|
 | Design | How a page is built. In code: `smile` (3D, for dental clinics) and `simple` (one clear page, for every kind) |
-| Look | Its colours: `pearl`, `midnight`, `mint`. Booking and the patient's own pages wear the same ones |
+| Look | Its colours: `pearl` (ink blue), `midnight` (dark with gold), `mint` (emerald), `rose` (plum). Booking and the patient's own pages wear the same ones |
 | Template | A design, a look and words under a name, for one kind of clinic or for all. In the database, edited in the console |
 
 **Who decides what**
@@ -160,7 +160,7 @@ A change shows within a minute, because the public page is cached that long.
 **Rules**
 
 - Facts come only from the clinic's own data. No invented reviews, numbers or awards. "Before and after" is a drawing and says so.
-- Everything can be read and used without 3D. Each scene starts as a picture; the 3D code loads when the scene comes into view, and a slow device keeps the picture.
+- Everything can be read and used without 3D. Each scene starts as a picture; the 3D code loads when the scene comes into view, and a device that is slow or has no graphics chip keeps the picture.
 - Movement stops with one button, and does not start for people who ask their device for less motion.
 - The words are plain text, never HTML.
 - Our own models only: `tools/models/make-models.mjs` makes them, so there is no licence to follow.

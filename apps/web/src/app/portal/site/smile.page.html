@@ -51,7 +51,7 @@
       <p class="over">{{ 'portal.site.techOver' | t }}</p>
       <h2 id="technology-title">{{ site.techTitle || ('portal.site.technology' | t) }}</h2>
       @if (site.techText) {<p>{{ site.techText }}</p>}
-      @if (c.booking) {<p><a class="pill" [routerLink]="base + '/book'">{{ 'portal.book' | t }}</a></p>}
+      @if (c.booking) {<p><a class="pill gold" [routerLink]="base + '/book'">{{ 'portal.book' | t }}</a></p>}
     </div>
     <div class="scan">
       <svg class="ruler" viewBox="0 0 40 300" aria-hidden="true"><path d="M30 5V295M30 5h-14M30 78h-14M30 150h-14M30 222h-14M30 295h-14" />@for (n of marks; track n) {<path [attr.d]="'M30 ' + n + 'h-6'" />}<path class="hand" d="m2 145 9 5-9 5Z" /></svg>
@@ -94,26 +94,14 @@
     </section>
   }
 
-  <section class="find" id="contact" tabindex="-1" aria-labelledby="contact-title">
-    <h2 id="contact-title">{{ 'portal.findUs' | t }}</h2>
-    <div class="places">
-      @for (b of c.branches; track b.id) {
-        <article><h3>{{ b.name }}</h3>@if (b.address) {<p class="address">{{ b.address }}</p>}
-          <p class="rc-row">@if (b.address) {<a class="rc-btn" [href]="map(b.address)" target="_blank" rel="noopener noreferrer"><rc-icon name="pin" />{{ 'portal.directions' | t }}</a>}@if (b.phone) {<a class="rc-btn" [href]="'tel:' + b.phone"><rc-icon name="phone" />{{ b.phone }}</a>}</p>
-          @if (b.hours.length) {<h4>{{ 'portal.hours' | t }}</h4><dl>@for (d of week(b); track d.label) {<dt>{{ d.label | t }}</dt><dd>@for (h of d.hours; track h) {<span>{{ h }}</span>} @empty {{{ 'portal.closed' | t }}}</dd>}</dl>}
-          @if (b.holidays.length) {<p><strong>{{ 'portal.holidays' | t }}</strong>@for (h of b.holidays; track h.day) {<br />{{ h.day | day }}: {{ h.name }}}</p>}</article>
-      }
-      @if (c.booking) {<article><h3>{{ 'portal.policy' | t }}</h3><p>{{ (c.approval ? 'portal.policyApproval' : 'portal.policyInstant') | t }} {{ 'portal.policyCancel' | t: { n: c.cancelHours } }}</p>@if (c.policy) {<p class="address">{{ c.policy }}</p>}</article>}
-      <article><h3>{{ 'portal.site.yours' | t }}</h3><p>{{ 'portal.site.yoursText' | t }}</p><p><a class="rc-btn rc-btn-primary" [routerLink]="base + (auth.session() ? '/overview' : '/login')"><rc-icon name="user" />{{ (auth.session() ? 'portal.site.toYours' : 'portal.site.signInHere') | t }}</a></p></article>
-    </div>
-  </section>
+  <rc-find-us />
 
   <section class="closing" #closing [class.drawn]="drawn()" aria-labelledby="closing-title">
     <img src="/c/site/smile.webp" alt="" width="1200" height="680" loading="lazy" />
     <svg viewBox="0 0 800 330" aria-hidden="true"><path class="glow" pathLength="1" d="M92 62C170 230 270 296 400 296S630 230 708 62" /><path class="line" pathLength="1" d="M92 62C170 230 270 296 400 296S630 230 708 62" /><path class="end" pathLength="1" d="M66 78Q88 58 122 58" /><path class="end late" pathLength="1" d="M678 58q34 0 56 20" />
       @for (s of sparks; track $index) {<circle [attr.cx]="s[0]" [attr.cy]="s[1]" [attr.r]="s[2]" [style.animation-delay.ms]="900 + $index * 130" />}</svg>
     <div><p class="over">{{ c.name }}</p><h2 id="closing-title">{{ site.closing || c.name }}</h2>
-      @if (c.booking) {<p class="second">{{ 'portal.site.bookYours' | t }}</p><a class="pill big" [routerLink]="base + '/book'">{{ 'portal.book' | t }}<span aria-hidden="true" class="arrow">→</span></a>}</div>
+      @if (c.booking) {<p class="second">{{ 'portal.site.bookYours' | t }}</p><a class="pill big gold" [routerLink]="base + '/book'">{{ 'portal.book' | t }}<span aria-hidden="true" class="arrow">→</span></a>}</div>
   </section>
 
   <footer>

@@ -133,7 +133,7 @@ export class Stage {
 
   // ---- Parts
   private add<T extends Object3D>(o: T, to: Object3D = this.scene, own = true): T { o.userData['own'] = own; to.add(o); return o; }
-  private lights(key: number, warm = '#fff3e4', cool = '#d3e0ff', ambient = 0): void {
+  private lights(key: number, warm = '#fffaf4', cool = '#d9e6ff', ambient = 0): void {
     if (ambient) this.scene.add(new AmbientLight('#ffffff', ambient));
     for (const [color, strength, at] of [[warm, key, [3.5, 5, 5]], [cool, key * 0.35, [-5, 2, 2.5]], ['#ffffff', key * 0.8, [-1, 3, -5]]] as [string, number, Vec][]) {
       const l = new DirectionalLight(color, strength); l.position.set(...at); this.scene.add(l);
@@ -191,11 +191,11 @@ export class Stage {
     const tooth = this.add(new Mesh(geometry(parts.get('tooth')), enamel(cut)), this.turning, false);
     tooth.scale.set(...at.scale);
     await this.face(cut, this.turning);
-    const white = new MeshPhysicalMaterial({ color: '#e9e6e2', roughness: 0.55, clearcoat: 0.3, envMapIntensity: 0.95 });
+    const white = new MeshPhysicalMaterial({ color: '#e6e9ee', roughness: 0.5, clearcoat: 0.3, envMapIntensity: 0.95 });
     const stand = this.add(new Mesh(new CylinderGeometry(2.05, 2.1, 0.2, 96), white)), foot = this.add(new Mesh(new CylinderGeometry(2.3, 2.34, 0.08, 96), white));
     stand.position.y = -2.02; foot.position.y = -2.15;
     const line = this.ring(2.12, 0.008, '#ffffff', 0.9); line.position.y = -1.92;
-    const shade = this.glow(3.6, '#57534e', 0.42); shade.rotation.x = -Math.PI / 2; shade.position.y = -1.913; this.add(shade);
+    const shade = this.glow(3.6, '#4a5563', 0.36); shade.rotation.x = -Math.PI / 2; shade.position.y = -1.913; this.add(shade);
     // The glass: clear in the middle, bright at the rim.
     const curve = Array.from({ length: 40 }, (_, i) => { const a = (i / 39) * Math.PI * 0.5, r = 1.72; return i === 0 ? new Vector2(r, -1.9) : new Vector2(Math.cos(a) ** 0.55 * r, 0.75 + Math.sin(a) ** 0.8 * 1.15); });
     const glass = (side: typeof FrontSide | typeof BackSide, power: number) => this.add(new Mesh(new LatheGeometry(curve, 96), new ShaderMaterial({
@@ -299,8 +299,8 @@ export class Stage {
     };
     const white = reveal(new MeshPhysicalMaterial({ color: '#f5f1ea', roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.1, envMapIntensity: 0.9 }), true) as MeshPhysicalMaterial;
     const look: Record<string, Material> = {
-      lips: reveal(new MeshPhysicalMaterial({ color: '#8f443f', roughness: 0.52, clearcoat: 0.35, clearcoatRoughness: 0.34, envMapIntensity: 0.85, side: DoubleSide })),
-      gum: reveal(new MeshPhysicalMaterial({ color: '#a04a4b', roughness: 0.4, clearcoat: 0.7, envMapIntensity: 0.5, side: DoubleSide }), true), dark: reveal(new MeshBasicMaterial({ color: '#1d0a0b', side: DoubleSide })),
+      lips: reveal(new MeshPhysicalMaterial({ color: '#a5595c', roughness: 0.46, clearcoat: 0.35, clearcoatRoughness: 0.34, envMapIntensity: 0.85, side: DoubleSide })),
+      gum: reveal(new MeshPhysicalMaterial({ color: '#ad5d62', roughness: 0.4, clearcoat: 0.7, envMapIntensity: 0.5, side: DoubleSide }), true), dark: reveal(new MeshBasicMaterial({ color: '#1d0a0b', side: DoubleSide })),
     };
     for (const [name, o] of parts) {
       const m = this.add(new Mesh(geometry(o), look[name] ?? white), group, false), p = pose(o);
@@ -313,7 +313,7 @@ export class Stage {
   async smile(): Promise<void> {
     this.wide = 1.75; this.lights(0.9, '#fff1e6', '#e6eeff');
     const m = await this.mouth(this.turning);
-    this.shade = (v) => m.white.color.set('#f5f1ea').lerp(new Color('#dcc79c'), v);
+    this.shade = (v) => m.white.color.set('#f5f1ea').lerp(new Color('#e0cda6'), v);
     this.camera.position.set(0, 0.1, 4.9); this.camera.lookAt(0, -0.02, 0);
     this.step = (t) => { this.turning.rotation.y = Math.sin(t * 0.5) * 0.12 + this.eased.x * 0.25; this.turning.rotation.x = -this.eased.y * 0.1; };
   }

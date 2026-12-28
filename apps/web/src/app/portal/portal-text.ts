@@ -67,3 +67,22 @@ export const mapLink = (address: string) => `https://www.google.com/maps/search/
 const WEEK = ['app.day.monday', 'app.day.tuesday', 'app.day.wednesday', 'app.day.thursday', 'app.day.friday', 'app.day.saturday', 'app.day.sunday'];
 /** The opening hours of each day. */
 export const weekOf = (b: PublicBranch) => WEEK.map((label, i) => ({ label, hours: b.hours.filter((h) => h.weekday === i + 1).map((h) => `${h.from} – ${h.to}`) }));
+/** The same, with neighbouring days that have the same hours in one line. */
+export const hoursOf = (b: PublicBranch) => weekOf(b).reduce<{ from: string; to: string | null; hours: string[] }[]>((lines, d) => {
+  const last = lines.at(-1);
+  if (last && last.hours.join() === d.hours.join()) last.to = d.label;
+  else lines.push({ from: d.label, to: null, hours: d.hours });
+  return lines;
+}, []);
+/** Open now, by the clock of the branch: until when, or when it opens again (`day` is null for today). */
+export function openNow(b: PublicBranch, now = new Date()): { open: boolean; time: string | null; day: string | null } {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: b.timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now).map((p) => [p.type, p.value]));
+  const today = `${parts['year']}-${parts['month']}-${parts['day']}`, time = `${parts['hour']}:${parts['minute']}`;
+  for (let i = 0; i < 8; i++) {
+    const day = addDays(today, i), weekday = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
+    if (b.holidays.some((h) => h.day === day)) continue;
+    const hours = b.hours.filter((h) => h.weekday === weekday + 1 && (i || h.to > time)).sort((x, y) => x.from.localeCompare(y.from))[0];
+    if (hours) return !i && hours.from <= time ? { open: true, time: hours.to, day: null } : { open: false, time: hours.from, day: i ? WEEK[weekday] : null };
+  }
+  return { open: false, time: null, day: null };
+}

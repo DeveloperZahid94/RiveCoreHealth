@@ -6,7 +6,7 @@ import { Field, InputDirective } from './field';
 
 type Words = Partial<Record<SiteText, string>>;
 
-export const LOOK_LABEL: Record<SiteLook, string> = { pearl: 'app.site.pearl', midnight: 'app.site.midnight', mint: 'app.site.mint' };
+export const LOOK_LABEL: Record<SiteLook, string> = { pearl: 'app.site.pearl', midnight: 'app.site.midnight', mint: 'app.site.mint', rose: 'app.site.rose' };
 export const DESIGN_LABEL: Record<SiteDesign, string> = { smile: 'app.site.smile', simple: 'app.site.simple' };
 /** A small picture of a website; made by tools/models/make-previews.mjs. The simple design has the clinic's own colours. */
 export const sitePicture = (design: SiteDesign, look: SiteLook) => `/c/site/preview-${design === 'simple' ? 'simple' : look}.webp`;

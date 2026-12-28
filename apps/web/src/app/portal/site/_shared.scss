@@ -1,0 +1,13 @@
+// What every part of the website shares.
+:host { display: block; font-size: var(--rc-text-md); }
+h1, h2, h3, h4, p, ul, dl { margin: 0; } ul { padding: 0; list-style: none; }
+h1, h2 { font-weight: 300; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: break-word; }
+h2 { font-size: clamp(1.75rem, 1.2rem + 2.2vw, 2.75rem); line-height: 1.15; } .lead { color: var(--rc-text-muted); font-size: clamp(1rem, 0.95rem + 0.3vw, 1.2rem); line-height: 1.6; text-wrap: pretty; }
+section { scroll-margin-block-start: 72px; outline: none; padding: clamp(3.5rem, 8vw, 7rem) max(1.25rem, calc((100vw - 1200px) / 2)); }
+.pill { display: inline-flex; align-items: center; justify-content: center; gap: var(--rc-space-3); min-block-size: var(--rc-target); padding: 0 1.4rem; border-radius: var(--rc-radius-pill); background: var(--rc-brand); color: var(--rc-text-on-brand); font-weight: 600; text-decoration: none; transition: background var(--rc-duration), transform var(--rc-duration), box-shadow var(--rc-duration); }
+.pill:hover { background: var(--rc-brand-strong); transform: translateY(-2px); box-shadow: var(--rc-shadow-2); } .pill.big { min-block-size: 54px; padding-inline: 1.9rem; } .more { margin-inline-start: 0.4em; } .arrow { transition: transform var(--rc-duration); } .pill:hover .arrow { transform: translateX(4px); }
+.pill.gold { background: linear-gradient(120deg, #f6dfb4, #ddb87c); color: #1d1406; } .pill.gold:hover { background: #f6dfb4; }
+svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.over { display: flex; align-items: center; gap: var(--rc-space-3); font-size: var(--rc-text-xs); font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; } .over::before { inline-size: 28px; block-size: 2px; background: var(--site-gold); content: ''; }
+.small { color: var(--rc-text-muted); font-size: var(--rc-text-sm); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

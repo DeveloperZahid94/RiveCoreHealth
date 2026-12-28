@@ -35,6 +35,22 @@ test('visitors find their way on the website', async ({ page, browser }) => {
   expect(errors).toEqual([]);
 });
 
+test('the 3D scenes start, and leaving them leaves nothing behind', async ({ page, browser }, info) => {
+  test.skip(info.project.name !== 'chromium', 'Drawn by the processor here, which is slow; once is enough.');
+  test.slow();
+  const run = await newClinic(page);
+  await openClinicFor(run);
+  const { slug } = await openPortal(run);
+  const visitor = await (await browser.newContext({ ...test.info().project.use, storageState: undefined })).newPage(), errors: string[] = [];
+  visitor.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await visitor.addInitScript(() => sessionStorage.setItem('rc-3d', 'always'));
+  await visitor.goto(`/c/${slug}`);
+  await expect(visitor.locator('rc-scene.live').first()).toBeVisible({ timeout: 40_000 });
+  await visitor.getByRole('navigation').getByRole('link', { name: 'Sign in' }).first().click();
+  await expect(visitor.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible({ timeout: 20_000 });
+  expect(errors).toEqual([]);
+});
+
 test('the clinic chooses a template and writes its own words', async ({ page, browser }) => {
   test.slow();
   const run = await newClinic(page);

@@ -9,6 +9,18 @@ const START: Partial<Record<SceneName, number>> = { hero: 6, scan: 3 };
  * A 3D scene. First a still picture, which is all that a phone saving data or without WebGL gets.
  * The 3D code (three.js) is loaded when the scene comes near, and rests while it is out of sight.
  */
+/** Is there a graphics chip? Without one the processor draws the 3D and the page stands still meanwhile: then the still pictures stay. Asked once. */
+let answer: boolean | undefined;
+function fast(): boolean {
+  if (answer !== undefined) return answer;
+  if (sessionStorage.getItem('rc-3d') === 'always') return (answer = true); // for tests and pictures, which have none
+  const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+  // Some browsers give a context all the same: then the name of what draws tells.
+  const info = gl?.getExtension('WEBGL_debug_renderer_info'), drawer = info ? String(gl?.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return (answer = !!gl && !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(drawer));
+}
+
 @Component({
   selector: 'rc-scene',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,6 +56,7 @@ export class SceneView {
     afterNextRender(() => {
       const el = this.canvas().nativeElement, saver = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
       if (saver.connection?.saveData || (saver.deviceMemory ?? 8) <= 1 || typeof IntersectionObserver === 'undefined') return;
+      if (!fast()) return;
       const near = new IntersectionObserver(([e]) => { if (e.isIntersecting) { near.disconnect(); this.whenIdle(() => void this.begin(el)); } }, { rootMargin: '400px' });
       const visible = new IntersectionObserver(([e]) => { this.seen = e.isIntersecting; this.run(); });
       const size = new ResizeObserver(() => this.stage?.resize());

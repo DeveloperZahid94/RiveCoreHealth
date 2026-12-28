@@ -271,5 +271,12 @@
   "portal.site.toYours": "Open my page",
   "portal.site.signInHere": "Sign in to my page",
   "portal.site.bookYours": "Book your consultation",
-  "portal.site.footer": "At the bottom of the page"
+  "portal.site.footer": "At the bottom of the page",
+  "portal.site.findText": "Come by, call or write. We are glad to help.",
+  "portal.site.callUs": "Call us",
+  "portal.site.writeUs": "Write to us",
+  "portal.site.openUntil": "Open now, until {time}",
+  "portal.site.opensAt": "Closed now, opens at {time}",
+  "portal.site.opensOn": "Closed now, opens {day} at {time}",
+  "portal.site.closedNow": "Closed now"
 }

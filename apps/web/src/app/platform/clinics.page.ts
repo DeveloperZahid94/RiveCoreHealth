@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, resource, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { type ClinicList, TENANT_STATUSES } from '@rivecore/contracts';
 import { EmptyState, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
@@ -69,6 +69,7 @@ export default class ClinicsPage {
   private timer?: ReturnType<typeof setTimeout>;
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
     effect(() => {
       this.q();
       this.status();
@@ -77,7 +78,8 @@ export default class ClinicsPage {
   }
   protected search(q: string): void {
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.filter({ q: q.trim() || null }), 250);
+    // Somebody who has already clicked a clinic is on the way there: changing the address now would call them back.
+    this.timer = setTimeout(() => this.router.currentNavigation() || this.filter({ q: q.trim() || null }), 250);
   }
   protected filter(queryParams: Record<string, string | null>): void {
     void this.router.navigate([], { queryParams, queryParamsHandling: 'merge', replaceUrl: true });

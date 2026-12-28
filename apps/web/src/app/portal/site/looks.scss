@@ -1,22 +1,34 @@
 // The colours of the clinics' websites (docs 5.11): the design tokens of docs 7.6 again, and a few more for the scenes.
 // They count inside the portal's frame, so booking and "my" pages look like the website. A new look: add it here and to SITE_LOOKS.
-// White on --site-dark, --site-stage and --site-closing, and every pair of docs 7.6, is at least 4.5 : 1.
+// One look is one family: a light ground, one deep ink for text, buttons and dark sections, and one metal as a highlight, never as text on light.
 :host([data-look]) {
-  --rc-radius: 12px; --rc-radius-card: 20px; --rc-shadow-1: 0 1px 2px rgb(40 34 28 / 0.05), 0 8px 28px rgb(40 34 28 / 0.06);
-  --rc-text: #23211f; --rc-text-muted: #5f5952; --rc-surface: #f8f6f3; --rc-surface-raised: #ffffff; --rc-surface-sunken: #efebe6; --rc-border: #e7e1d9; --rc-border-strong: #857b70;
-  --rc-brand: #84664a; --rc-brand-strong: #6a5039; --rc-brand-soft: #f3ebe2;
-  --site-top: #f8f6f3; --site-far: #d8d5d2; --site-near: #ffffff; --site-dark: #12151d; --site-dark-2: #1b2130; --site-beam: #6fd0f5; --site-stage: #566370; --site-stage-2: #6b7884; --site-closing: #6f6052; --site-closing-2: #857464; --site-glow: #ffd58a;
+  --rc-radius: 12px; --rc-radius-card: 22px; --rc-shadow-1: 0 1px 2px rgb(15 31 48 / 0.04), 0 14px 40px rgb(15 31 48 / 0.07); --rc-shadow-2: 0 2px 6px rgb(15 31 48 / 0.08), 0 22px 56px rgb(15 31 48 / 0.16);
+  --rc-text: #0f1f30; --rc-text-muted: #51606f; --rc-surface: #f6f8fb; --rc-surface-raised: #ffffff; --rc-surface-sunken: #eaeff5; --rc-border: #dfe6ee; --rc-border-strong: #7a8a9b;
+  --rc-brand: #16385c; --rc-brand-strong: #0d2743; --rc-brand-soft: #e6eef7; --rc-text-on-brand: #ffffff;
+  --site-gold: #b78f56; --site-glow: #ffd58a; --site-beam: #8fd6ff;
+  --site-top: #f8fafd; --site-far: #d3e0ee; --site-near: #ffffff; --site-tint: #d3e4f6; --site-warm: #faf3e9;
+  --site-dark: #081422; --site-dark-2: #14304e; --site-closing: #0b1d32; --site-closing-2: #21486f;
   background: var(--rc-surface); color: var(--rc-text);
 }
 :host([data-look='mint']) {
-  --rc-text: #12262a; --rc-text-muted: #48605f; --rc-surface: #f5fbf9; --rc-surface-sunken: #e4f1ed; --rc-border: #d5e6e1; --rc-border-strong: #6d8580;
-  --rc-brand: #0e7566; --rc-brand-strong: #0a5a4f; --rc-brand-soft: #dcf3ed;
-  --site-top: #f5fbf9; --site-far: #c4ddd6; --site-dark: #0b2027; --site-dark-2: #12323b; --site-beam: #5fe3c8; --site-stage: #3f6b68; --site-stage-2: #4c7a76; --site-closing: #1f5a52; --site-closing-2: #33766c; --site-glow: #ffe3a3;
+  --rc-text: #10241f; --rc-text-muted: #4a615b; --rc-surface: #f5faf8; --rc-surface-sunken: #e6f1ed; --rc-border: #d9e7e2; --rc-border-strong: #6f877f;
+  --rc-brand: #0c5c4d; --rc-brand-strong: #08453a; --rc-brand-soft: #e0f2ec;
+  --site-top: #f7fcfa; --site-far: #cbe3da; --site-tint: #c9e9de; --site-warm: #f9f5e8;
+  --site-dark: #061a16; --site-dark-2: #0f3f36; --site-closing: #07231e; --site-closing-2: #17594b;
+}
+:host([data-look='rose']) {
+  --rc-text: #2b1520; --rc-text-muted: #6d5560; --rc-surface: #fdf8f8; --rc-surface-sunken: #f6ebed; --rc-border: #f0e1e5; --rc-border-strong: #977d88;
+  --rc-brand: #7a2f4b; --rc-brand-strong: #5c2138; --rc-brand-soft: #faeaef;
+  --site-gold: #c08a6a; --site-glow: #ffd9b0;
+  --site-top: #fffafa; --site-far: #f1d7dc; --site-tint: #f8d9df; --site-warm: #fdf2e6;
+  --site-dark: #1a0a13; --site-dark-2: #451c31; --site-closing: #260f1c; --site-closing-2: #65294a;
 }
 :host([data-look='midnight']) {
   color-scheme: dark;
-  --rc-text: #ebf1f7; --rc-text-muted: #a9b6c4; --rc-surface: #0e1219; --rc-surface-raised: #171d28; --rc-surface-sunken: #0a0d13; --rc-border: #2a3443; --rc-border-strong: #75869b; --rc-shadow-1: 0 8px 28px rgb(0 0 0 / 0.35);
-  --rc-brand: #7fd3f2; --rc-brand-strong: #a8e2f7; --rc-brand-soft: #12303f; --rc-text-on-brand: #06212d;
+  --rc-text: #eef2f7; --rc-text-muted: #a5b1bf; --rc-surface: #090e17; --rc-surface-raised: #111927; --rc-surface-sunken: #060a11; --rc-border: #223044; --rc-border-strong: #6f8096; --rc-shadow-1: 0 14px 40px rgb(0 0 0 / 0.4);
+  --rc-brand: #e3c08a; --rc-brand-strong: #f0d6a9; --rc-brand-soft: #29241a; --rc-text-on-brand: #1d1406;
   --rc-success: #7bd99a; --rc-success-soft: #14361f; --rc-warning: #f2c55c; --rc-warning-soft: #3b2c0a; --rc-danger: #ff9d94; --rc-danger-soft: #481c18; --rc-info: #9cc2ff; --rc-info-soft: #1a2f52; --rc-alert-clinical: #ffb3c4; --rc-text-on-alert: #4a0519;
-  --site-top: #0e1219; --site-far: #2b3648; --site-near: #46566e; --site-dark: #080b11; --site-dark-2: #141c2a; --site-stage: #2b3849; --site-stage-2: #3a4a5f; --site-closing: #1b2432; --site-closing-2: #2a3a50; --site-glow: #bfeaff;
+  --site-gold: #e3c08a;
+  --site-top: #090e17; --site-far: #17263b; --site-near: #34496a; --site-tint: #1b3352; --site-warm: #2e2618;
+  --site-dark: #05080e; --site-dark-2: #12233a; --site-closing: #080e18; --site-closing-2: #1a3150;
 }

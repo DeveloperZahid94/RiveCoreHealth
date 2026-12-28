@@ -2,8 +2,9 @@ import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyR
 import { RouterLink } from '@angular/router';
 import { Icon } from '@rivecore/ui';
 import { PatientAuth, TranslatePipe } from '@rivecore/web-core';
-import { DayPipe, mapLink, MoneyPipe, weekOf } from '../portal-text';
+import { MoneyPipe } from '../portal-text';
 import { PortalStore } from '../portal.store';
+import { FindUs } from './find-us';
 import { Motion } from './motion';
 import { SceneView } from './scene';
 
@@ -17,7 +18,7 @@ const TURNS = ['tooth', 'open', 'pair', 'implant'];
 /** The website "Smile" (docs 5.11): a dental clinic's public page with 3D scenes. Everything it says about the clinic comes from the clinic's own data. */
 @Component({
   selector: 'rc-smile-page',
-  imports: [DayPipe, Icon, MoneyPipe, RouterLink, SceneView, TranslatePipe],
+  imports: [FindUs, Icon, MoneyPipe, RouterLink, SceneView, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.quiet]': '!motion.on()' },
   templateUrl: './smile.page.html',
@@ -28,8 +29,6 @@ export class SmilePage {
   protected readonly auth = inject(PatientAuth);
   protected readonly motion = inject(Motion);
   private readonly injector = inject(Injector);
-  protected readonly map = mapLink;
-  protected readonly week = weekOf;
   protected readonly year = new Date().getFullYear();
   protected readonly marks = Array.from({ length: 19 }, (_, i) => 5 + (i + 1) * 14.5);
   protected readonly sparks = [[128, 170, 2], [176, 262, 3], [214, 236, 1.6], [262, 312, 2.4], [330, 322, 1.8], [402, 318, 2.6], [470, 308, 1.6], [540, 300, 2.8], [600, 250, 1.8], [652, 216, 2.6], [700, 140, 2], [744, 40, 2.4], [60, 40, 1.8]];
@@ -45,8 +44,8 @@ export class SmilePage {
       { to: 'about', label: 'portal.site.navAbout', show: !!c?.site.team && !!c.practitioners.length }, { to: 'contact', label: 'portal.site.navContact', show: true },
     ].filter((l) => l.show);
   });
-  /** The dot on the ring around the tooth has the clinic's colour. */
-  protected readonly accent = computed(() => ({ pearl: '#a5835a', midnight: '#7fd3f2', mint: '#0e7c6b' })[this.store.clinic()?.site.look ?? 'pearl']);
+  /** The dot on the ring around the tooth: the metal of the look. */
+  protected readonly accent = computed(() => (this.store.clinic()?.site.look === 'rose' ? '#c08a6a' : '#c29a5f'));
   protected readonly offers = computed(() => new Set(this.store.clinic()?.services.flatMap((s) => s.practitionerIds)));
   protected readonly menu = signal(false);
   protected readonly shade = signal(50);
