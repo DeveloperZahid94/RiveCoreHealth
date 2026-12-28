@@ -133,6 +133,7 @@ Requirement IDs are used in the delivery plan and in test names.
 | SA-13 | Set a tenant's theme and logo at onboarding |
 | SA-14 | Subscription lifecycle with stepped access: past due, read-only, suspended. A clinic is never cut off from reading its records without warning. See [10](10-workflows-and-operations.md) section 10.3 |
 | SA-15 | Create demo clinics filled with synthetic data for sales and training |
+| SA-16 | Manage website templates (design, colours, words, kind of clinic) and give one to a clinic. See [05](05-patient-portal.md) section 5.11 |
 
 ### Clinic setup (CS)
 

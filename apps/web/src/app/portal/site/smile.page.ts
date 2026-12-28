@@ -1,0 +1,106 @@
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, type ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Icon } from '@rivecore/ui';
+import { PatientAuth, TranslatePipe } from '@rivecore/web-core';
+import { DayPipe, mapLink, MoneyPipe, weekOf } from '../portal-text';
+import { PortalStore } from '../portal.store';
+import { Motion } from './motion';
+import { SceneView } from './scene';
+
+/** A picture that fits the name of a treatment; the others take turns. */
+const PICTURES: [RegExp, string][] = [
+  [/implant|bridge|prosth/i, 'implant'], [/whiten|cosmetic|veneer|aesthetic|bleach|smile/i, 'smile'], [/root|canal|endo|filling|decay|x-?ray|restor|composite/i, 'open'],
+  [/clean|scal|polish|hygien|prevent|gum|seal/i, 'pair'], [/crown|extract|wisdom|remov|dent|tooth|teeth|ortho|brace|align/i, 'tooth'],
+];
+const TURNS = ['tooth', 'open', 'pair', 'implant'];
+
+/** The website "Smile" (docs 5.11): a dental clinic's public page with 3D scenes. Everything it says about the clinic comes from the clinic's own data. */
+@Component({
+  selector: 'rc-smile-page',
+  imports: [DayPipe, Icon, MoneyPipe, RouterLink, SceneView, TranslatePipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.quiet]': '!motion.on()' },
+  templateUrl: './smile.page.html',
+  styleUrl: './smile.page.scss',
+})
+export class SmilePage {
+  protected readonly store = inject(PortalStore);
+  protected readonly auth = inject(PatientAuth);
+  protected readonly motion = inject(Motion);
+  private readonly injector = inject(Injector);
+  protected readonly map = mapLink;
+  protected readonly week = weekOf;
+  protected readonly year = new Date().getFullYear();
+  protected readonly marks = Array.from({ length: 19 }, (_, i) => 5 + (i + 1) * 14.5);
+  protected readonly sparks = [[128, 170, 2], [176, 262, 3], [214, 236, 1.6], [262, 312, 2.4], [330, 322, 1.8], [402, 318, 2.6], [470, 308, 1.6], [540, 300, 2.8], [600, 250, 1.8], [652, 216, 2.6], [700, 140, 2], [744, 40, 2.4], [60, 40, 1.8]];
+  protected readonly moments = [{ at: 0.4, label: 'portal.site.momentTooth' }, { at: 2.4, label: 'portal.site.momentScan' }, { at: 5, label: 'portal.site.momentModel' }, { at: 10, label: 'portal.site.momentSmile' }];
+  protected readonly promises = [
+    { title: 'portal.site.comfort', text: 'portal.site.comfortText', picture: 'smile', wide: true, lens: false }, { title: 'portal.site.precision', text: 'portal.site.precisionText', picture: 'open', wide: false, lens: true },
+    { title: 'portal.site.personal', text: 'portal.site.personalText', picture: 'tooth', wide: false, lens: false },
+  ];
+  protected readonly links = computed(() => {
+    const c = this.store.clinic();
+    return [
+      { to: 'treatments', label: 'portal.site.navTreatments', show: !!c?.services.length }, { to: 'technology', label: 'portal.site.navTechnology', show: true },
+      { to: 'about', label: 'portal.site.navAbout', show: !!c?.site.team && !!c.practitioners.length }, { to: 'contact', label: 'portal.site.navContact', show: true },
+    ].filter((l) => l.show);
+  });
+  /** The dot on the ring around the tooth has the clinic's colour. */
+  protected readonly accent = computed(() => ({ pearl: '#a5835a', midnight: '#7fd3f2', mint: '#0e7c6b' })[this.store.clinic()?.site.look ?? 'pearl']);
+  protected readonly offers = computed(() => new Set(this.store.clinic()?.services.flatMap((s) => s.practitionerIds)));
+  protected readonly menu = signal(false);
+  protected readonly shade = signal(50);
+
+  // ---- Treatments
+  protected readonly searching = signal(false);
+  protected readonly query = signal('');
+  protected readonly found = computed(() => {
+    const words = this.query().toLowerCase().split(/\s+/).filter(Boolean);
+    const fits = this.store.clinic()?.services.filter((s) => words.every((w) => `${s.name} ${s.category}`.toLowerCase().includes(w))) ?? [];
+    // Treatments of the teeth come first, and neighbours do not show the same picture when their names leave a choice.
+    const shown = fits.map((s) => ({ ...s, own: PICTURES.find(([p]) => p.test(`${s.name} ${s.category}`))?.[1] }));
+    return [...shown.filter((s) => s.own), ...shown.filter((s) => !s.own)].map((s, i) => ({ ...s, picture: s.own ?? TURNS[i % TURNS.length] }));
+  });
+  private readonly shelf = viewChild<ElementRef<HTMLElement>>('shelf');
+  private readonly finder = viewChild<ElementRef<HTMLInputElement>>('finder');
+  protected slide(way: number): void {
+    const list = this.shelf()?.nativeElement;
+    if (!list) return;
+    // At the end it starts again.
+    const last = list.scrollWidth - list.clientWidth, at = list.scrollLeft, to = way > 0 && at >= last - 4 ? 0 : way < 0 && at <= 4 ? last : at + way * list.clientWidth * 0.8;
+    list.scrollTo({ left: to, behavior: this.smooth });
+  }
+  protected find(): void {
+    this.searching.set(true);
+    this.show('treatments', false);
+    afterNextRender(() => this.finder()?.nativeElement.focus({ preventScroll: true }), { injector: this.injector });
+  }
+
+  // ---- Moving around
+  private readonly smooth: ScrollBehavior = this.motion.calm ? 'auto' : 'smooth';
+  protected go(event: Event, to: string): void {
+    event.preventDefault();
+    this.show(to, true);
+  }
+  private show(id: string, focus: boolean): void {
+    this.menu.set(false);
+    const place = document.getElementById(id);
+    place?.scrollIntoView({ behavior: this.smooth, block: 'start' });
+    if (focus) place?.focus({ preventScroll: true });
+  }
+
+  // ---- The golden smile is drawn when it comes into view.
+  private readonly closing = viewChild<ElementRef<HTMLElement>>('closing');
+  protected readonly drawn = signal(false);
+  constructor() {
+    const destroyed = inject(DestroyRef);
+    afterNextRender(() => {
+      if (location.hash.length > 1) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+      const el = this.closing()?.nativeElement;
+      if (!el || this.motion.calm || typeof IntersectionObserver === 'undefined') return this.drawn.set(true);
+      const seen = new IntersectionObserver(([e]) => this.drawn.set(e.isIntersecting), { threshold: 0.45 });
+      seen.observe(el);
+      destroyed.onDestroy(() => seen.disconnect());
+    });
+  }
+}

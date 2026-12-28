@@ -130,6 +130,7 @@ export const ACTION_LABEL: Record<string, string> = {
   'auth.recovery_code_used': 'staff.log.authRecoveryCodeUsed',
   'clinic.created': 'staff.log.clinicCreated',
   'clinic.updated': 'staff.log.clinicUpdated',
+  'clinic.website_given': 'staff.log.websiteGiven',
   'clinic.subscription_changed': 'staff.log.clinicSubscriptionChanged',
   'clinic.status_changed': 'staff.log.clinicStatusChanged',
   'clinic.payment_recorded': 'staff.log.clinicPaymentRecorded',

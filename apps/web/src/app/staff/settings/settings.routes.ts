@@ -29,6 +29,7 @@ const routes: Routes = [
       { path: 'dental', canActivate: [allowed((s) => s.managesClinic() && s.has('dental'))], canDeactivate: [mayLeave], loadComponent: () => import('./dental.page') },
       { path: 'booking', canActivate: [allowed((s) => s.managesClinic() && s.has('appointments'))], canDeactivate: [mayLeave], loadComponent: () => import('./booking.page') },
       { path: 'portal', canActivate: [allowed((s) => s.managesClinic() && s.has('portal'))], canDeactivate: [mayLeave], loadComponent: () => import('./portal.page') },
+      { path: 'website', canActivate: [allowed((s) => s.managesClinic() && s.has('portal'))], canDeactivate: [mayLeave], loadComponent: () => import('./website.page') },
       { path: 'stock', canActivate: [allowed((s) => s.managesClinic() && s.has('inventory'))], canDeactivate: [mayLeave], loadComponent: () => import('./stock.page') },
       { path: 'activity', canActivate: [allowed((s) => s.can('audit.view'))], loadComponent: () => import('../activity/activity.page') },
       { path: 'support', canActivate: [clinic], loadComponent: () => import('./support.page') },

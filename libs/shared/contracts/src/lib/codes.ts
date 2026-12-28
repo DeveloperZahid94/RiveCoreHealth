@@ -120,6 +120,15 @@ export type PortalLinkAction = (typeof PORTAL_LINK_ACTIONS)[number];
 export const THEMES = ['teal', 'indigo', 'forest'] as const;
 export type Theme = (typeof THEMES)[number];
 
+/** Pages a clinic's website can be made with, and their colours (docs 5.11): apps/web/src/app/portal/site. */
+export const SITE_DESIGNS = ['smile', 'simple'] as const;
+export type SiteDesign = (typeof SITE_DESIGNS)[number];
+export const SITE_LOOKS = ['pearl', 'midnight', 'mint'] as const;
+export type SiteLook = (typeof SITE_LOOKS)[number];
+/** The words of a website and how long each may be. */
+export const SITE_TEXTS = { headline: 70, intro: 200, techTitle: 50, techText: 300, smileTitle: 50, smileText: 200, closing: 70 } as const;
+export type SiteText = keyof typeof SITE_TEXTS;
+
 /** People who sign in with a password. Patients use a code by email (Phase 9). */
 export type AuthRealm = 'staff' | 'platform';
 export const PASSWORD_MIN = 12;

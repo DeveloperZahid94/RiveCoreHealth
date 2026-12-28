@@ -1,7 +1,7 @@
 import { type Request, Router } from 'express';
 import {
   announcementInputSchema, announcementSchema, announcementUpdateSchema, backupSchema, categoryCreateSchema, categorySchema, categoryUpdateSchema, clinicDeleteSchema, medicineCreateSchema, medicinePageSchema,
-  medicineQuerySchema, medicineUpdateSchema, operationsSchema, proofSchema, subscriptionPaymentInputSchema, subscriptionPaymentSchema, supportAskSchema, supportGrantSchema, usageSchema,
+  medicineQuerySchema, medicineUpdateSchema, operationsSchema, proofSchema, subscriptionPaymentInputSchema, subscriptionPaymentSchema, siteGiveSchema, siteTemplateCreateSchema, siteTemplateSchema, siteTemplateUpdateSchema, supportAskSchema, supportGrantSchema, usageSchema,
 } from '@rivecore/contracts';
 import { z } from 'zod';
 import { AppError } from '../../common/errors';
@@ -100,6 +100,24 @@ export function operationsRoutes(db: Database, guard: SessionGuard, platform: Si
   router.put('/medicines/:code', async (req, res) => {
     const code = codeParam(req, /^[a-z0-9-]{2,120}$/), { version, ...input } = medicineUpdateSchema.parse(req.body);
     await run(req, (call) => call('plat.medicine_save', code, version, input));
+    res.status(204).end();
+  });
+
+  // ---- Websites of the clinics
+  router.get('/site-templates', async (req, res) => void res.json(siteTemplateSchema.array().parse(await run(req, (call) => call('plat.site_template_list')))));
+  router.post('/site-templates', async (req, res) => {
+    const { code, ...input } = siteTemplateCreateSchema.parse(req.body);
+    await run(req, (call) => call('plat.site_template_save', code, null, input));
+    res.status(201).end();
+  });
+  router.put('/site-templates/:code', async (req, res) => {
+    const code = codeParam(req, /^[a-z_]{2,40}$/), { version, ...input } = siteTemplateUpdateSchema.parse(req.body);
+    await run(req, (call) => call('plat.site_template_save', code, version, input));
+    res.status(204).end();
+  });
+  router.put('/clinics/:id/site', async (req, res) => {
+    const id = idParam(req), { version, template } = siteGiveSchema.parse(req.body);
+    await run(req, (call) => call('plat.tenant_site_set', id, version, template));
     res.status(204).end();
   });
 

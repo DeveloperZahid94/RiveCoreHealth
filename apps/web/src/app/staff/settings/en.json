@@ -302,5 +302,16 @@
   "staff.pack.open": "New on the list ({n})",
   "staff.pack.title": "Services for your kind of clinic",
   "staff.pack.text": "These are on the list for your kind of clinic, and you do not have them. Choose what you offer; you set the price afterwards.",
-  "staff.pack.add": "Add ({n})"
+  "staff.pack.add": "Add ({n})",
+  "staff.website.title": "Website",
+  "staff.website.text": "Your clinic's page on the internet. Patients book there and sign in to their own page.",
+  "staff.website.see": "See your website",
+  "staff.website.closed": "The page opens when you open the patient portal:",
+  "staff.website.template": "Choose a design",
+  "staff.website.look": "Colours",
+  "staff.website.asTemplate": "{look} (as in the design)",
+  "staff.website.team": "Show our team",
+  "staff.website.from": "Services, team, opening hours and logo come from your settings:",
+  "staff.website.words": "Your own words",
+  "staff.website.wordsText": "Leave a field empty to keep the words shown in grey. Promise only what your clinic does."
 }

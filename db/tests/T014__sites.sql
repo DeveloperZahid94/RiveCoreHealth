@@ -1,0 +1,95 @@
+-- =============================================================================
+-- Websites of the clinics (docs 5.11): isolation (T-6) first, then templates, choices and words. Rolls back.
+-- =============================================================================
+BEGIN;
+INSERT INTO core.platform_admins (id, email, full_name, role, status) VALUES
+    ('00000000-0000-7000-8000-00000000014a', 'root@t014.test', 'Rita Root', 'super_admin', 'active'), ('00000000-0000-7000-8000-00000000014b', 'help@t014.test', 'Hugo Help', 'support', 'active');
+INSERT INTO auth.accounts (admin_id) VALUES ('00000000-0000-7000-8000-00000000014a'), ('00000000-0000-7000-8000-00000000014b');
+CREATE FUNCTION sys.t_fails(p_sql text, VARIADIC p_hints text[]) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE h text;
+BEGIN
+    BEGIN EXECUTE p_sql;
+    EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS h = PG_EXCEPTION_HINT;
+        IF h IS NULL OR h <> ALL (p_hints) THEN RAISE EXCEPTION 'FAIL: % gave % (%), expected %', p_sql, h, SQLERRM, p_hints; END IF;
+        RETURN;
+    END;
+    RAISE EXCEPTION 'FAIL: % was accepted, expected %', p_sql, p_hints;
+END $$;
+CREATE FUNCTION sys.t_ok(p boolean, p_what text) RETURNS void LANGUAGE plpgsql AS $$ BEGIN IF p IS NOT TRUE THEN RAISE EXCEPTION 'FAIL: %', p_what; END IF; END $$;
+CREATE FUNCTION sys.t_is(p_got text, p_want text, p_what text) RETURNS void LANGUAGE plpgsql AS $$ BEGIN IF p_got IS DISTINCT FROM p_want THEN RAISE EXCEPTION 'FAIL: %: got %, expected %', p_what, p_got, p_want; END IF; END $$;
+CREATE FUNCTION sys.t_as(p_tenant uuid, p_user uuid) RETURNS void LANGUAGE sql AS $$
+    SELECT set_config('app.tenant_id', coalesce(p_tenant::text, ''), true), set_config('app.user_id', coalesce(p_user::text, ''), true), set_config('app.platform_admin_id', '', true) $$;
+CREATE FUNCTION sys.t_admin(p_end text) RETURNS void LANGUAGE sql AS $$ SELECT sys.t_as(NULL, NULL); SELECT set_config('app.platform_admin_id', '00000000-0000-7000-8000-00000000014' || p_end, true) $$;
+CREATE FUNCTION sys.t_owner(p_tenant uuid) RETURNS uuid LANGUAGE sql SECURITY DEFINER AS $$ UPDATE core.users SET status = 'active' WHERE tenant_id = p_tenant AND email LIKE 'owner%' RETURNING id $$;
+CREATE FUNCTION sys.t_choose(p jsonb) RETURNS void LANGUAGE sql AS $$ SELECT app.settings_update((app.settings_get() ->> 'version')::int, 'site', '{"template":null,"look":null,"team":true,"texts":{}}' || p) $$;
+CREATE FUNCTION sys.t_open() RETURNS void LANGUAGE sql AS $$ SELECT app.settings_update((app.settings_get() ->> 'version')::int, 'portal', (app.settings_get() -> 'portal') || '{"open":true}') $$;
+
+SET LOCAL ROLE rivecore_app;
+DO $$
+DECLARE
+    base jsonb := '{"planCode":"multi_branch","currency":"USD","theme":"teal","trialDays":14,"branchName":"Main","timezone":"UTC","ownerName":"Olive Owner"}';
+    own jsonb := '{"name":"Only by hand","description":"","design":"smile","look":"mint","category":"dental","content":{"headline":"By hand"},"position":1,"isActive":false}';
+    a uuid; b uuid; ao uuid; bo uuid; s jsonb; t jsonb; f text;
+BEGIN
+    PERFORM sys.t_admin('a');
+    a := plat.tenant_create(base || '{"name":"Alpha","slug":"t014-alpha","ownerEmail":"owner@t014a.test","categories":["dental"]}', sha256('a')) ->> 'id';
+    b := plat.tenant_create(base || '{"name":"Beta","slug":"t014-beta","ownerEmail":"owner@t014b.test","categories":["general_practice"]}', sha256('b')) ->> 'id';
+    ao := sys.t_owner(a); bo := sys.t_owner(b);
+
+    -- ---- Isolation: a person of one clinic in the context of another; nobody signed in ------------------------------------------------
+    PERFORM sys.t_as(a, bo); PERFORM sys.t_fails('SELECT app.site_template_list()', 'session_ended', 'permission_denied');
+    PERFORM sys.t_as(a, ao);
+    PERFORM sys.t_fails('SELECT plat.site_template_list()', 'session_ended', 'permission_denied', 'unauthenticated');
+    PERFORM sys.t_open(); PERFORM sys.t_choose('{"texts":{"headline":"Only at Alpha"}}');
+    PERFORM sys.t_as(b, bo); PERFORM sys.t_open();
+    PERFORM sys.t_ok(app.settings_get()::text NOT LIKE '%Only at Alpha%' AND sys.public_clinic_get('t014-beta')::text NOT LIKE '%Only at Alpha%', 'words stay in their clinic');
+
+    -- ---- What each kind of clinic starts with, and may choose ---------------------------------------------------------------------------
+    s := app.site_template_list();
+    PERFORM sys.t_is(s ->> 'current', 'simple', 'general practice starts with the simple page');
+    PERFORM sys.t_ok(s::text NOT LIKE '%dental_%', 'and is not offered dental ones');
+    PERFORM sys.t_fails('SELECT sys.t_choose(''{"template":"dental_midnight"}'')', 'invalid_input');
+    PERFORM sys.t_as(a, ao); s := app.site_template_list();
+    PERFORM sys.t_ok(s ->> 'current' = 'dental_signature' AND jsonb_array_length(s -> 'templates') >= 4, 'dental starts with 3D and may choose');
+    s := sys.public_clinic_get('t014-alpha') -> 'site';
+    PERFORM sys.t_ok(s ->> 'design' = 'smile' AND s ->> 'look' = 'pearl' AND s #>> '{texts,headline}' = 'Only at Alpha' AND s #>> '{texts,closing}' = 'Your smile. Our precision.', 'own words over those of the template');
+    PERFORM sys.t_choose('{"template":"dental_midnight","team":false}'); s := sys.public_clinic_get('t014-alpha') -> 'site';
+    PERFORM sys.t_ok(s ->> 'look' = 'midnight' AND s ->> 'team' = 'false' AND s #>> '{texts,headline}' = 'A better smile begins here.', 'another template');
+    PERFORM sys.t_choose('{"template":"dental_midnight","look":"mint"}'); PERFORM sys.t_is(sys.public_clinic_get('t014-alpha') #>> '{site,look}', 'mint', 'own colours');
+    PERFORM sys.t_fails('SELECT sys.t_choose(''{"template":"no_such"}'')', 'invalid_input');
+
+    -- ---- The platform's templates --------------------------------------------------------------------------------------------------------
+    PERFORM sys.t_admin('b');
+    PERFORM sys.t_ok(jsonb_array_length(plat.site_template_list()) >= 4, 'support may look');
+    PERFORM sys.t_fails(format('SELECT plat.site_template_save(''t_own'', NULL, %L)', own), 'permission_denied');
+    PERFORM sys.t_fails(format('SELECT plat.tenant_site_set(%L, 1, NULL)', a), 'permission_denied');
+    PERFORM sys.t_admin('a');
+    PERFORM plat.site_template_save('t_own', NULL, own);
+    PERFORM sys.t_fails(format('SELECT plat.site_template_save(''t_own'', NULL, %L)', own), 'duplicate');
+    PERFORM sys.t_fails(format('SELECT plat.site_template_save(''t_two'', NULL, %L)', own || '{"category":"no_such"}'), 'invalid_input');
+    PERFORM sys.t_as(a, ao); PERFORM sys.t_ok(app.site_template_list()::text NOT LIKE '%By hand%', 'not offered');
+    PERFORM sys.t_fails('SELECT sys.t_choose(''{"template":"t_own"}'')', 'invalid_input');
+
+    PERFORM sys.t_admin('a');
+    f := format('SELECT plat.tenant_site_set(%L, %s, ''t_own'')', a, plat.tenant_get(a) ->> 'version');
+    PERFORM sys.t_fails(format('SELECT plat.tenant_site_set(%L, %s, ''no_such'')', a, plat.tenant_get(a) ->> 'version'), 'invalid_input');
+    EXECUTE f; PERFORM sys.t_fails(f, 'version_conflict');
+    PERFORM sys.t_is(plat.tenant_get(a) ->> 'siteTemplate', 't_own', 'given by the platform');
+    PERFORM sys.t_is((SELECT x ->> 'clinics' FROM jsonb_array_elements(plat.site_template_list()) x WHERE x ->> 'code' = 't_own'), '1', 'and counted');
+    PERFORM sys.t_as(a, ao); s := app.site_template_list();
+    PERFORM sys.t_ok(s ->> 'current' = 't_own' AND s::text LIKE '%By hand%' AND sys.public_clinic_get('t014-alpha') #>> '{site,texts,headline}' = 'By hand', 'the clinic sees and keeps it');
+    PERFORM sys.t_choose('{"template":"t_own","look":"pearl"}');
+    PERFORM sys.t_ok(sys.public_clinic_get('t014-alpha') #>> '{site,look}' = 'pearl', 'and may save its page with it');
+
+    PERFORM sys.t_admin('a');
+    SELECT x INTO t FROM jsonb_array_elements(plat.site_template_list()) x WHERE x ->> 'code' = 't_own';
+    f := format('SELECT plat.site_template_save(''t_own'', %s, %L)', t ->> 'version', own || '{"content":{"headline":"Written again"}}');
+    EXECUTE f; PERFORM sys.t_fails(f, 'version_conflict');
+    PERFORM sys.t_is(sys.public_clinic_get('t014-alpha') #>> '{site,texts,headline}', 'Written again', 'a change shows at once');
+    PERFORM plat.tenant_site_set(a, (plat.tenant_get(a) ->> 'version')::int, NULL);
+    PERFORM sys.t_is(sys.public_clinic_get('t014-alpha') #>> '{site,look}', 'pearl', 'back to the first that fits');
+    SELECT x INTO t FROM jsonb_array_elements(plat.site_template_list()) x WHERE x ->> 'code' = 'simple';
+    PERFORM sys.t_fails(format('SELECT plat.site_template_save(''simple'', %s, %L)', t ->> 'version', t || '{"isActive":false}'), 'last_template');
+    RAISE NOTICE 'ALL CHECKS PASSED';
+END $$;
+ROLLBACK;

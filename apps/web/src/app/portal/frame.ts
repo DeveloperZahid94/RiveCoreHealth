@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, type ElementRef, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, type ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Icon, type IconName } from '@rivecore/ui';
@@ -7,7 +7,7 @@ import { filter, skip } from 'rxjs';
 import { PortalStore } from './portal.store';
 
 const PAGES: { path: string; label: string; icon: IconName }[] = [
-  { path: '', label: 'portal.nav.clinic', icon: 'building' }, { path: '/visits', label: 'portal.nav.visits', icon: 'calendar' },
+  { path: '', label: 'portal.nav.clinic', icon: 'building' }, { path: '/overview', label: 'portal.nav.overview', icon: 'layers' }, { path: '/visits', label: 'portal.nav.visits', icon: 'calendar' },
   { path: '/records', label: 'portal.nav.records', icon: 'file' }, { path: '/me', label: 'portal.nav.me', icon: 'user' },
 ];
 
@@ -16,10 +16,10 @@ const PAGES: { path: string; label: string; icon: IconName }[] = [
   selector: 'rc-portal-frame',
   imports: [Icon, RouterLink, RouterLinkActive, RouterOutlet, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.rc-dock]': '!!auth.session()' },
+  host: { '[class.rc-dock]': '!!auth.session()', '[class.site]': 'website()', '[attr.data-look]': "store.clinic()?.site?.design === 'simple' ? null : store.clinic()?.site?.look" },
   template: `
     <a class="skip" href="#main" (click)="skip($event)">{{ 'app.skip' | t }}</a>
-    @if (store.clinic(); as c) {
+    @if (!website() && store.clinic(); as c) {
       <header>
         <a class="clinic" [routerLink]="store.base()">@if (c.hasLogo) {<img [src]="store.url('/logo')" alt="" />}<strong>{{ c.name }}</strong></a>
         @if (!auth.session()) {<a class="rc-btn rc-btn-quiet" [routerLink]="store.base() + '/login'"><rc-icon name="user" />{{ 'portal.signIn' | t }}</a>}
@@ -32,10 +32,11 @@ const PAGES: { path: string; label: string; icon: IconName }[] = [
         }
       </nav>
     }
-    <main #main id="main" tabindex="-1" class="rc-portal"><router-outlet /></main>
+    <main #main id="main" tabindex="-1" [class.rc-portal]="!website()"><router-outlet /></main>
   `,
+  styleUrl: './site/looks.scss',
   styles: `
-    :host { display: block; min-block-size: 100dvh; }
+    :host { display: block; min-block-size: 100dvh; } :host(.site) nav { display: none; }
     header { display: flex; align-items: center; justify-content: space-between; gap: var(--rc-space-3); min-block-size: 56px; padding-inline: var(--rc-space-4); border-block-end: 1px solid var(--rc-border); background: var(--rc-surface-raised); }
     .clinic { display: flex; align-items: center; gap: var(--rc-space-3); min-inline-size: 0; min-block-size: var(--rc-target); color: var(--rc-text); font-size: var(--rc-text-md); text-decoration: none; }
     .clinic strong { overflow: hidden; text-overflow: ellipsis; } .clinic img { flex: none; max-inline-size: 5rem; block-size: 36px; object-fit: contain; }
@@ -47,9 +48,10 @@ const PAGES: { path: string; label: string; icon: IconName }[] = [
     nav a:focus-visible { outline-offset: -3px; }
     .skip { position: absolute; inset-inline-start: var(--rc-space-4); inset-block-start: -100px; z-index: 50; padding: var(--rc-space-3); background: var(--rc-surface-raised); } .skip:focus { inset-block-start: var(--rc-space-2); }
     @media (max-width: 600px) {
+      :host(.site) nav { display: flex; } :host(.site.rc-dock) { --dock: 56px; } :host(.site.rc-dock) main { padding-block-end: calc(56px + env(safe-area-inset-bottom)); }
       nav { position: fixed; z-index: 20; inset-inline: 0; inset-block-end: 0; padding-block-end: env(safe-area-inset-bottom); border-block: 1px solid var(--rc-border) 0; }
       nav a { flex: 1; flex-direction: column; gap: 0; min-block-size: 56px; padding-inline: 0; border-block: 3px solid transparent; border-block-end: 0; font-size: var(--rc-text-xs); }
-      :host(.rc-dock) main { padding-block-end: calc(56px + var(--rc-space-8) + env(safe-area-inset-bottom)); }
+      :host(.rc-dock:not(.site)) main { padding-block-end: calc(56px + var(--rc-space-8) + env(safe-area-inset-bottom)); }
     }
     @media print { header, nav, .skip { display: none; } main { max-inline-size: none; padding: 0; } }
   `,
@@ -58,11 +60,17 @@ export default class PortalFrame {
   protected readonly store = inject(PortalStore);
   protected readonly auth = inject(PatientAuth);
   protected readonly pages = PAGES;
+  private readonly router = inject(Router);
+  private readonly path = signal(location.pathname);
+  /** The website brings its own bar and the full width; every other page has the portal's. */
+  protected readonly website = computed(() => this.store.clinic()?.site.design === 'smile' && this.path().replace(/\/$/, '') === this.store.base());
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
 
   constructor() {
     // A new page is announced to people who do not see it. Not the first one: the browser does that.
-    inject(Router).events.pipe(filter((e) => e instanceof NavigationEnd), skip(1), takeUntilDestroyed()).subscribe(() => this.main().nativeElement.focus({ preventScroll: true }));
+    const pages = this.router.events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed());
+    pages.subscribe((e) => this.path.set(e.urlAfterRedirects.split(/[?#]/)[0]));
+    pages.pipe(skip(1)).subscribe(() => this.main().nativeElement.focus({ preventScroll: true }));
     void this.auth.ready().catch(() => false); // a patient who comes back sees their own pages at once
   }
   protected skip(event: Event): void {

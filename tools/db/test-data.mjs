@@ -170,6 +170,7 @@ export async function removeTestData(connectionString) {
     // The same deletion as in the console, so every test run also tries it.
     for (const id of tenants) await db.query(`SELECT auth.delete_clinic($1, 'Test clinic', NULL)`, [id]);
     await db.query('DELETE FROM core.announcements WHERE starts_with(title, $1)', [TEST_SLUG]);
+    await db.query("DELETE FROM core.site_templates WHERE starts_with(code, 'test_')");
     await db.query('DELETE FROM core.clinic_deletions WHERE starts_with(slug, $1)', [TEST_SLUG]);
     await db.query('ALTER TABLE core.platform_audit DISABLE TRIGGER platform_audit_append_only');
     await db.query('DELETE FROM core.platform_audit WHERE about_tenant = ANY ($1) OR admin_id = ANY ($2) OR entity_id = ANY ($2)', [tenants, admins]);

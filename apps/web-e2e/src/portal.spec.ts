@@ -56,7 +56,7 @@ test('a new patient books, moves and cancels online', async ({ page, browser }) 
   await sound(p);
 
   // What and when
-  await p.getByRole('link', { name: 'Book an appointment' }).click();
+  await p.getByRole('link', { name: 'Book an appointment' }).first().click();
   await expect(p.getByText('Step 1 of 4:')).toBeVisible();
   await p.getByRole('radio', { name: new RegExp(services[0]) }).check();
   await sound(p);
@@ -185,6 +185,9 @@ test('the clinic answers a request and opens the record', async ({ page, browser
   await heading(p, 'Sign in');
   await accessible(p);
   await enterCode(p, email, 1);
+  await heading(p, 'Hello Nora');
+  await sound(p);
+  await p.getByRole('link', { name: 'My visits' }).first().click();
   await heading(p, 'My visits');
   await expect(p.getByText('Rita Request')).toBeVisible();
 });

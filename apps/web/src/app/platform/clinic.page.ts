@@ -8,6 +8,7 @@ import { FormState, I18n, ToastService, TranslatePipe } from '@rivecore/web-core
 import { AuditTable } from './audit-table';
 import { ClinicEnd } from './clinic-end';
 import { ClinicPayments } from './clinic-payments';
+import { ClinicSite } from './clinic-site';
 import { PERSON_LABEL, STATUS_LABEL, StatusBadge, THEME_LABEL } from './labels';
 import { PlatformApi } from './platform-api';
 import { SupportList } from './support-list';
@@ -23,7 +24,7 @@ const limit = [Validators.min(1), Validators.max(10_000_000)];
 /** One clinic: profile, plan with this clinic's exceptions, owners, status and history. */
 @Component({
   selector: 'rc-clinic-page',
-  imports: [Alert, AuditTable, ClinicEnd, ClinicPayments, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, StatusBadge, SupportList, TranslatePipe],
+  imports: [Alert, AuditTable, ClinicEnd, ClinicPayments, ClinicSite, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, StatusBadge, SupportList, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './clinic.page.html',
   styles: `:host { display: block; } h1 { overflow-wrap: anywhere; } .back { margin-block-end: var(--rc-space-3); }`,

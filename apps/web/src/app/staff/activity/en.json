@@ -178,5 +178,6 @@
   "staff.log.exportDownloaded": "Copy of the data downloaded",
   "staff.log.reportExported": "Report saved as a file",
   "staff.log.logExported": "Activity saved as a file",
-  "staff.log.clinicBackupDownloaded": "Backup downloaded by RiveCoreHealth"
+  "staff.log.clinicBackupDownloaded": "Backup downloaded by RiveCoreHealth",
+  "staff.log.websiteGiven": "Website template given by the platform"
 }

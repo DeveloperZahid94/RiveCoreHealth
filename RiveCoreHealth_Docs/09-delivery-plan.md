@@ -251,7 +251,11 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 | Small team, wide product | Quality slips | Milestones are usable on their own; Definition of Done is enforced in CI |
 | Staff resist a new system | Pilot fails | Speed targets, keyboard-first front desk, usability checks each phase |
 
-## 9.5 First ten working days
+## 9.5 After Phase 11
+
+**Websites for clinics** (PP-11, SA-16), built 28 December 2026: templates in the console, the choice in the clinic's settings, a 3D design for dental clinics in three looks, "My page" for patients. Next: designs for other kinds of clinic; photos of the clinic; the clinic's own domain.
+
+## 9.6 First ten working days
 
 1. Create the Nx workspace with the API and the one web app.
 2. Docker Compose, database roles, migration runner.

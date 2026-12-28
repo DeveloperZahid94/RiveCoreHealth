@@ -109,6 +109,7 @@ Failed sign-ins and locks are written to the audit log of the clinic or the plat
 | `support_grants` | Requests to look into a clinic: who, why, how long, whether with patients, who answered |
 | `subscription_payments`, `owner_mails` | What the clinic paid for the product, entered by hand; warnings to owners, sent once |
 | `announcements` | News for the clinics, with start and end |
+| `site_templates` | Platform only. Templates of the clinics' websites: design, colours, words, kind of clinic. What a clinic chose and wrote is in its settings, section `site` |
 | `clinic_deletions` | Platform only. What was deleted, when, by whom, why, and which backup |
 | `job_runs` | Platform only. Last success and failure of each background job |
 | `import_batches`, `import_rows` | A file that was brought in: kind, name, place, number of rows, how many were undone; and which record each row became, so that undo touches only those |

@@ -33,6 +33,7 @@ Each decision has its reason, so it can be challenged on purpose instead of drif
 |---|---|
 | Monorepo | Nx |
 | Web app | Angular (standalone components, signals, lazy routes), SCSS design tokens |
+| 3D on clinic websites | three.js, in a lazy bundle of its own. Models are made by our own scripts (`tools/models`) |
 | API | Node.js (current LTS), Express 5, TypeScript strict |
 | Contracts | Zod schemas in a shared library |
 | Database | PostgreSQL 18 (`pg_trgm`, `btree_gist`) |

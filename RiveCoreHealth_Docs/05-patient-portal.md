@@ -15,12 +15,13 @@ The portal is the `/c/:slug` area of the one Angular app. It is a separate lazy 
 | PP-7 | See invoices and outstanding balance |
 | PP-8 | Update contact details and notification preferences |
 | PP-9 | Receive confirmations and reminders by email |
+| PP-11 | Find the clinic through a modern website that works on every screen size, and sign in there to "My page": next visit, balance, estimates to answer |
 | PP-10 | Online payment *(later)* |
 
 ## 5.2 Addresses and branding
 
 - Each clinic has a public page at `/c/<clinic-slug>`.
-- The page uses the clinic's logo and theme from the curated theme list.
+- The page is a website from a template (section 5.11). It uses the clinic's logo, services, team and hours; the design "Simple" also uses its theme.
 - Custom domains per clinic come later.
 - Public pages show only what the clinic marks as public. A practitioner appears only if "show in portal" is on. No staff contact details, no patient data.
 
@@ -135,3 +136,39 @@ At the clinic (`/api/v1/staff`): `/branches/:id/online` (what waits for an answe
 ## 5.10 Waiting-room screen
 
 `/screen#<token>` shows called numbers and rooms, never a name. Reception creates the address on the Queue page; it is shown once, only its hash is stored, and a new one ends the old one.
+
+## 5.11 Websites
+
+The public page of a clinic is a website. The platform offers templates, a clinic chooses one.
+
+| Word | Meaning |
+|---|---|
+| Design | How a page is built. In code: `smile` (3D, for dental clinics) and `simple` (one clear page, for every kind) |
+| Look | Its colours: `pearl`, `midnight`, `mint`. Booking and the patient's own pages wear the same ones |
+| Template | A design, a look and words under a name, for one kind of clinic or for all. In the database, edited in the console |
+
+**Who decides what**
+
+1. The platform team adds, copies, edits and withdraws templates under Website templates. At least one must stay for every kind of clinic. It can also give one clinic a template that is not offered to others.
+2. The clinic chooses under Settings, Website: template, colours, whether the team is shown, and its own words. An empty field keeps the template's words.
+3. A clinic that chooses nothing has the first template that fits its kind. A withdrawn template stays with the clinics that have it.
+
+A change shows within a minute, because the public page is cached that long.
+
+**The design `smile`**: tooth under glass that opens; treatments with search; scan of a tooth that becomes a smile; before and after with a handle; three promises; team; places and hours; a golden smile that asks to book.
+
+**Rules**
+
+- Facts come only from the clinic's own data. No invented reviews, numbers or awards. "Before and after" is a drawing and says so.
+- Everything can be read and used without 3D. Each scene starts as a picture; the 3D code loads when the scene comes into view, and a slow device keeps the picture.
+- Movement stops with one button, and does not start for people who ask their device for less motion.
+- The words are plain text, never HTML.
+- Our own models only: `tools/models/make-models.mjs` makes them, so there is no licence to follow.
+
+**Adding something**
+
+| To add | Do this |
+|---|---|
+| A template | In the console. No release |
+| A look | `SITE_LOOKS` in the contracts, `looks.scss`, a name in `site-words.ts`, then `node tools/models/make-previews.mjs` |
+| A design | `SITE_DESIGNS`, the check in `core.site_templates` (new migration), a page beside `smile.page.ts`, a case in `start.page.ts`, a name and a preview |

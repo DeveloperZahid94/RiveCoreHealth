@@ -19,8 +19,9 @@ This folder is the final reference for building it. Revised 27 December 2026.
 | 9 | [Delivery Plan](09-delivery-plan.md) | Phases, exit criteria, risks, first ten days |
 | 10 | [Workflows & Operational Design](10-workflows-and-operations.md) | State machines, subscription lifecycle, connection loss, import and export, email, devices |
 | 11 | [Runbooks](11-runbooks.md) | Install, deploy, go back, backup and restore, stop a clinic, change keys, a data breach |
+| 12 | [How It Works](12-how-it-works.md) | The whole product in simple examples, for anyone new |
 
-Start with 1, 8 and 9.
+New here? Read 12 first. To build, start with 1, 8 and 9.
 
 ## The product in one picture
 

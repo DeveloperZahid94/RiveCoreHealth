@@ -40,6 +40,10 @@ BEGIN
     IF p_section = 'security' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(p_data -> 'twoStepRoles') r WHERE NOT EXISTS (SELECT 1 FROM core.roles x WHERE x.code = r)) THEN
         RAISE EXCEPTION 'Choose roles that exist' USING ERRCODE = 'RC400', HINT = 'invalid_input';
     END IF;
+    IF p_section = 'site' AND p_data ->> 'template' IS DISTINCT FROM v_old ->> 'template' AND p_data ->> 'template' IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM core.site_templates t WHERE t.code = p_data ->> 'template' AND core.site_offered(core.current_tenant(), t)) THEN
+        RAISE EXCEPTION 'Choose a template from the list' USING ERRCODE = 'RC400', HINT = 'invalid_input';
+    END IF;
     -- Who lets the platform team in, and how well the owner's own sign-in is protected, is the owner's to decide.
     IF p_section = 'security' AND NOT core.is_owner() AND (p_data ->> 'supportBy' IS DISTINCT FROM v_old ->> 'supportBy' OR (v_old -> 'twoStepRoles' ? 'owner' AND NOT p_data -> 'twoStepRoles' ? 'owner')) THEN
         RAISE EXCEPTION 'Only an owner can change this' USING ERRCODE = 'RC403', HINT = 'forbidden';

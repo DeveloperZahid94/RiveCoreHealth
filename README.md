@@ -28,7 +28,7 @@ npm run admin:create -- --email you@example.com --name "Your Name"
 | Address | What |
 |---|---|
 | http://localhost:4300 | Staff area |
-| http://localhost:4300/c/demo | Patient portal |
+| http://localhost:4300/c/demo | Website and patient portal of the demo clinic |
 | http://localhost:4300/platform | Super Admin console |
 | http://localhost:4300/gallery | Component gallery (development only) |
 | http://localhost:3100/health | API |

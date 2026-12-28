@@ -13,3 +13,4 @@ export * from './lib/platform';
 export * from './lib/inventory';
 export * from './lib/portal';
 export * from './lib/imports';
+export * from './lib/sites';

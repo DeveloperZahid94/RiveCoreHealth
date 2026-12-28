@@ -93,7 +93,7 @@ export const clinicStatusSchema = z.object({ status: z.enum(TENANT_STATUSES), re
 
 export const clinicDetailSchema = z.object({
   id: z.uuid(), name: z.string(), slug: z.string(), status: z.enum(TENANT_STATUSES), statusReason: z.string().nullable(),
-  statusChangedAt: z.string(), planCode: z.string(), trialEndsAt: z.string().nullable(), paidUntil: z.string().nullable(), currency: z.string(), theme: z.string(),
+  statusChangedAt: z.string(), planCode: z.string(), trialEndsAt: z.string().nullable(), paidUntil: z.string().nullable(), currency: z.string(), theme: z.string(), /** null: the first that fits. */ siteTemplate: z.string().nullable(),
   isDemo: z.boolean(), demoEndsAt: z.string().nullable(), supportBy: z.enum(['owner', 'platform']), nextStep: z.object({ status: z.enum(TENANT_STATUSES), at: z.string() }).nullable(),
   createdAt: z.string(), version: z.number().int(), overrides, categories: z.array(z.string()),
   featureOverrides: z.partialRecord(z.enum(FEATURES), z.boolean()),

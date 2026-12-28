@@ -50,6 +50,8 @@ export const ACTION_LABEL: Record<string, string> = {
   'announcement.saved': 'platform.action.announcementSaved',
   'category.saved': 'platform.action.categorySaved',
   'medicine.saved': 'platform.action.medicineSaved',
+  'site_template.saved': 'platform.action.siteTemplateSaved',
+  'clinic.website_given': 'platform.action.websiteGiven',
   'auth.signed_out_everywhere': 'platform.action.signedOutEverywhere',
   'auth.two_step_off': 'platform.action.twoStepOff',
 };

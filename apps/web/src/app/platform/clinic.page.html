@@ -95,6 +95,7 @@
       </form>
     </section>
 
+    @if (c.status !== 'closed') {<rc-clinic-site [clinic]="c" (given)="refresh()" />}
     @if (api.managesPlans() && !c.isDemo && c.status !== 'closed') {<rc-clinic-payments [clinic]="c" (recorded)="refresh()" />}
     @if (c.status !== 'closed') {<section class="rc-card rc-stack" aria-labelledby="c-support"><h2 id="c-support">{{ 'platform.support.title' | t }}</h2>
       <p>{{ (c.supportBy === 'owner' ? 'platform.support.ownerDecides' : 'platform.support.weDecide') | t }}</p><rc-support-list [clinic]="c.id" /></section>}

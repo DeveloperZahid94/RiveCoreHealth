@@ -1,7 +1,7 @@
 import { type Request, Router } from 'express';
 import {
   archiveSchema, branchDetailSchema, branchHoursSchema, NUMBER_KINDS, numberFormatInputSchema, paymentMethodInputSchema, paymentMethodUpdateSchema,
-  roomInputSchema, roomUpdateSchema, savedSchema, serviceInputSchema, serviceSchema, serviceUpdateSchema, settingsInputs, settingsSchema, type SettingsSection,
+  roomInputSchema, roomUpdateSchema, savedSchema, serviceInputSchema, serviceSchema, serviceUpdateSchema, settingsInputs, settingsSchema, siteChoiceSchema, type SettingsSection,
   setupSchema, taxRateInputSchema, taxRateUpdateSchema, versionSchema,
 } from '@rivecore/contracts';
 import { AppError } from '../../common/errors';
@@ -21,6 +21,7 @@ export function setupRoutes(db: Database) {
 
   router.get('/setup', async (req, res) => void res.json(setupSchema.parse(await run(req, (call) => call('app.setup_get')))));
   router.get('/settings', async (req, res) => void res.json(settingsSchema.parse(await run(req, (call) => call('app.settings_get')))));
+  router.get('/site-templates', async (req, res) => void res.json(siteChoiceSchema.parse(await run(req, (call) => call('app.site_template_list')))));
   router.put('/settings/:section', async (req, res) => {
     const section = oneOf(req, 'section', Object.keys(settingsInputs) as SettingsSection[]);
     const { version, ...data } = settingsInputs[section].parse(req.body);

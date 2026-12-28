@@ -27,6 +27,6 @@ export default class LoginPage {
   protected go(): void {
     const back = this.returnUrl(), base = this.store.base();
     // Only to pages of this clinic: the address comes from the link.
-    void this.router.navigateByUrl(back?.startsWith(`${base}/`) ? back : `${base}/visits`);
+    void this.router.navigateByUrl(back?.startsWith(`${base}/`) ? back : `${base}/overview`);
   }
 }

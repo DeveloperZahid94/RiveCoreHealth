@@ -18,6 +18,7 @@
 \i db/migrations/V011__portal.sql
 \i db/migrations/V012__platform.sql
 \i db/migrations/V013__import.sql
+\i db/migrations/V014__websites.sql
 \i db/functions/R__10_core_helpers.sql
 \i db/functions/R__20_sys_auth.sql
 \i db/functions/R__25_accounts_for_clinics.sql
@@ -39,6 +40,7 @@
 \i db/functions/R__44_app_administration.sql
 \i db/functions/R__45_portal.sql
 \i db/functions/R__46_app_import.sql
+\i db/functions/R__47_sites.sql
 \i db/functions/R__50_sys_jobs.sql
 \i db/functions/R__55_sys_clinics.sql
 \i db/functions/R__56_demo_clinic.sql
@@ -47,3 +49,4 @@
 \i db/seed/R__10_reference_data.sql
 \i db/seed/R__15_clinical_reference.sql
 \i db/seed/R__20_category_packs.sql
+\i db/seed/R__30_site_templates.sql

@@ -79,6 +79,7 @@ Clinics         list · usage · onboard (also a demo) · clinic detail (profile
 Support access  who asked, who can look in now
 Plans           plans and limits
 Catalogue       kinds of clinic with their services · medicines
+Templates       websites the clinics can choose
 News            messages above every page of the clinics
 Platform team
 Activity
@@ -87,7 +88,7 @@ Operations      jobs · what waits · storage · deleted clinics · database ver
 
 ### Patient portal (`/c/<clinic>`)
 
-For signed-in patients a bar at the bottom on a phone, on top on a wide screen: Clinic · My visits · Records · My details. Without signing in only the clinic's page, booking and "Sign in". Booking is the main button of the first two pages, not a tab.
+For signed-in patients a bar at the bottom on a phone, on top on a wide screen: Clinic · My page · My visits · Records · My details. Without signing in only the clinic's page, booking and "Sign in". Booking is the main button of the first two pages, not a tab.
 
 The staff app answers the portal under Appointments, Online: requests to accept or decline, and new people to check. The Today page says when something waits.
 
@@ -203,6 +204,8 @@ All styling reads tokens from `libs/web/ui/src/styles/_tokens.scss`. No hard-cod
 ### Clinic themes
 
 A curated list of themes (seed colours in `_palettes.scss`), each checked for contrast in light and dark. The platform sets a clinic's theme at onboarding; the owner can switch among the curated themes and upload a logo. Free colour pickers are not offered, because arbitrary colours break contrast.
+
+The clinics' websites have looks of their own ([05](05-patient-portal.md) section 5.11). A look sets the same tokens again, plus a few for the scenes, in `apps/web/src/app/portal/site/looks.scss`. Every pair is checked for contrast by the browser tests.
 
 ### Type, space, shape
 

@@ -111,6 +111,34 @@ afterAll(async () => {
   await rm(temp, { recursive: true, force: true });
 });
 
+it('gives clinics a website, and lets them choose and write their own', async () => {
+  const words = { headline: null, intro: null, techTitle: null, techText: null, smileTitle: null, smileText: null, closing: null };
+  const code = `test_${run.replace(/\d/g, (d) => 'ghijklmnop'[+d])}`, template = { name: 'Test look', description: '', design: 'smile', look: 'mint', category: 'dental', content: { ...words, headline: 'Made by the platform' }, position: 900, isActive: false };
+  expect(await refused(owner, 'GET', 'platform/site-templates')).toEqual([401, 'unauthorized']);
+  expect(await refused(helper, 'POST', 'platform/site-templates', { ...template, code })).toEqual([403, 'permission_denied']);
+  await ok(root1, 'POST', 'platform/site-templates', { ...template, code });
+  expect(await refused(root1, 'POST', 'platform/site-templates', { ...template, code })).toEqual([409, 'duplicate']);
+
+  const choice = await ok(owner, 'GET', 'staff/site-templates');
+  expect(choice.current).toBe('dental_signature');
+  expect(choice.templates.map((x: { code: string }) => x.code)).not.toContain(code);
+  const save = async (site: object) => ok(owner, 'PUT', 'staff/settings/site', { version: (await ok(owner, 'GET', 'staff/settings')).version, template: null, look: null, team: true, texts: words, ...site });
+  await expect(save({ template: code })).rejects.toThrow('invalid_input');
+  await expect(save({ look: 'pink' })).rejects.toThrow('400');
+  await expect(save({ texts: { ...words, headline: 'x'.repeat(71) } })).rejects.toThrow('400');
+  await save({ template: 'dental_midnight', texts: { ...words, closing: ' See you soon ' } });
+  expect((await ok(owner, 'GET', 'staff/settings')).site).toEqual({ template: 'dental_midnight', look: null, team: true, texts: { closing: 'See you soon' } });
+
+  const give = async (body: object) => call(root1, 'PUT', `platform/clinics/${tenant}/site`, { version: (await ok(root1, 'GET', `platform/clinics/${tenant}`)).version, ...body });
+  expect((await give({ template: code })).status).toBe(204);
+  expect(await ok(owner, 'GET', 'staff/site-templates')).toMatchObject({ current: code });
+  expect((await give({ template: code, version: 1 })).body.error.code).toBe('version_conflict');
+  const mine = (await ok(root1, 'GET', 'platform/site-templates')).find((x: { code: string }) => x.code === code);
+  expect(mine).toMatchObject({ clinics: 1, content: { headline: 'Made by the platform' } });
+  await ok(root1, 'PUT', `platform/site-templates/${code}`, { ...template, name: 'Test look two', version: mine.version });
+  expect((await give({ template: null })).status).toBe(204);
+});
+
 it('gives the owner a copy of everything, after the password, and only of this clinic', async () => {
   expect(await refused(owner, 'POST', 'staff/copies', { patientId: null, password: 'wrong password here' })).toEqual([400, 'wrong_password']);
   const { id } = await ok(owner, 'POST', 'staff/copies', { patientId: null, password: PASSWORD });

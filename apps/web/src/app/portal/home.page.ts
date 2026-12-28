@@ -1,14 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { PublicBranch } from '@rivecore/contracts';
 import { Icon } from '@rivecore/ui';
 import { TranslatePipe } from '@rivecore/web-core';
-import { DayPipe, mapLink, MoneyPipe } from './portal-text';
+import { DayPipe, mapLink, MoneyPipe, weekOf } from './portal-text';
 import { PortalStore } from './portal.store';
 
-const WEEK = ['app.day.monday', 'app.day.tuesday', 'app.day.wednesday', 'app.day.thursday', 'app.day.friday', 'app.day.saturday', 'app.day.sunday'];
-
-/** A clinic's public page (PP-1). */
+/** A clinic's public page (PP-1): the design "simple", for every kind of clinic. */
 @Component({
   selector: 'rc-portal-home-page',
   imports: [DayPipe, Icon, MoneyPipe, RouterLink, TranslatePipe],
@@ -17,7 +14,8 @@ const WEEK = ['app.day.monday', 'app.day.tuesday', 'app.day.wednesday', 'app.day
     @if (store.clinic(); as c) {
       <div class="rc-stack page">
         <section class="hero rc-stack">
-          <h1>{{ c.name }}</h1>
+          <h1>{{ c.site.texts.headline || c.name }}</h1>
+          @if (c.site.texts.intro) {<p>{{ c.site.texts.intro }}</p>}
           @if (c.booking) {
             <a class="rc-btn rc-btn-primary book" [routerLink]="store.base() + '/book'"><rc-icon name="calendar" />{{ 'portal.book' | t }}</a>
           } @else {<p>{{ 'portal.callToBook' | t }}</p>}
@@ -33,7 +31,7 @@ const WEEK = ['app.day.monday', 'app.day.tuesday', 'app.day.wednesday', 'app.day
             @if (listed().length < c.services.length) {<div><button type="button" class="rc-btn" (click)="all.set(true)">{{ 'portal.allServices' | t: { n: c.services.length } }}</button></div>}
           </section>
         }
-        @if (c.practitioners.length) {
+        @if (c.site.team && c.practitioners.length) {
           <section class="rc-card rc-stack" aria-labelledby="people">
             <h2 id="people">{{ 'portal.people' | t }}</h2>
             <ul class="plain">@for (p of c.practitioners; track p.id) {
@@ -86,5 +84,5 @@ export default class HomePage {
   /** A place with nothing to say about it is left out. */
   protected readonly places = computed(() => this.store.clinic()?.branches.filter((b, _, all) => all.length > 1 || b.address || b.phone || b.hours.length || b.holidays.length) ?? []);
   protected readonly map = mapLink;
-  protected week = (b: PublicBranch) => WEEK.map((label, i) => ({ label, hours: b.hours.filter((h) => h.weekday === i + 1).map((h) => `${h.from} – ${h.to}`) }));
+  protected readonly week = weekOf;
 }

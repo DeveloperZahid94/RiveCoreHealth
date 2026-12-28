@@ -3,7 +3,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import type { CanActivateFn } from '@angular/router';
 import {
   type Admin, type Announcement, type AnnouncementInput, API_BASE, type AuditList, type Backup, type CatalogueMedicineInput, type Category, type CategoryInput, type ClinicDelete, type ClinicDetail, type ClinicList, type ClinicOnboard, type Download, type Invited, type MedicinePage, type Operations, type Overview, type Plan,
-  type PlanInput, type PlatformMe, type PlatformRole, type Proof, type Reference, type SubscriptionPayment, type SubscriptionPaymentInput, type SupportAsk, type SupportGrant, type TenantStatus, type Usage,
+  type PlanInput, type PlatformMe, type PlatformRole, type Proof, type Reference, type SiteTemplate, type SiteTemplateInput, type SubscriptionPayment, type SubscriptionPaymentInput, type SupportAsk, type SupportGrant, type TenantStatus, type Usage,
 } from '@rivecore/contracts';
 import { idempotencyHeaders } from '@rivecore/web-core';
 import { firstValueFrom } from 'rxjs';
@@ -63,6 +63,9 @@ export class PlatformApi {
   saveCategory = (now: Category | null, code: string, input: CategoryInput) => (now ? this.put(`categories/${now.code}`, { ...input, version: now.version }) : this.post('categories', { ...input, code }));
   medicines = (q: string, cursor?: string) => this.get<MedicinePage>('medicines', { q, cursor });
   saveMedicine = (now: MedicinePage['items'][number] | null, code: string, input: CatalogueMedicineInput) => (now ? this.put(`medicines/${now.code}`, { ...input, version: now.version }) : this.post('medicines', { ...input, code }));
+  siteTemplates = () => this.get<SiteTemplate[]>('site-templates');
+  saveSiteTemplate = (now: SiteTemplate | null, code: string, input: SiteTemplateInput) => (now ? this.put(`site-templates/${now.code}`, { ...input, version: now.version }) : this.post('site-templates', { ...input, code }));
+  giveSite = (clinic: string, version: number, template: string | null) => this.put(`clinics/${clinic}/site`, { version, template });
   operations = () => this.get<Operations>('operations');
 
   backup = (clinic: string) => this.get<Backup>(`clinics/${clinic}/backup`);

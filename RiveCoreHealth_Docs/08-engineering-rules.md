@@ -122,7 +122,7 @@ These are the non-negotiable rules of the project. Each has an ID so reviews and
 
 | ID | Rule |
 |---|---|
-| U-1 | Use design tokens. No hard-coded colours, sizes or shadows |
+| U-1 | Use design tokens. No hard-coded colours, sizes or shadows. The scenes of the clinics' websites (`portal/site`) may set their own light and glass; text and controls there use tokens too |
 | U-2 | Build shared components in `libs/web/ui`. Do not restyle them inside features |
 | U-3 | WCAG 2.2 AA. Every feature is usable by keyboard and screen reader |
 | U-4 | Touch targets are at least 44 px (32 px allowed in compact desktop tables) |

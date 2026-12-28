@@ -49,5 +49,18 @@
   "error.email": "Enter an email address like name@example.com.",
   "error.minLength": "Use at least {n} characters.",
   "error.range": "Enter a number from {min} to {max}.",
-  "error.format": "Please check the format."
+  "error.format": "Please check the format.",
+  "app.site.pearl": "Pearl: warm white and champagne",
+  "app.site.midnight": "Midnight: dark with ice blue",
+  "app.site.mint": "Mint: clean white and sea green",
+  "app.site.smile": "Smile: 3D scenes for dental clinics",
+  "app.site.simple": "Simple: one clear page",
+  "app.site.headline": "Headline",
+  "app.site.intro": "First sentence",
+  "app.site.techTitle": "Heading over the 3D scan",
+  "app.site.techText": "Text beside the 3D scan",
+  "app.site.smileTitle": "Heading over before and after",
+  "app.site.smileText": "Text over before and after",
+  "app.site.closing": "Last line, over the golden smile",
+  "app.site.length": "Up to {n} characters."
 }

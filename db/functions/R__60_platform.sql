@@ -167,7 +167,7 @@ BEGIN
     SELECT jsonb_build_object(
         'id', t.id, 'name', t.name, 'slug', t.slug, 'status', t.status, 'statusReason', t.status_reason, 'statusChangedAt', t.status_changed_at,
         'planCode', t.plan_code, 'trialEndsAt', t.trial_ends_at, 'paidUntil', t.paid_until, 'isDemo', t.is_demo, 'demoEndsAt', t.demo_ends_at, 'supportBy', core.tenant_settings(t.id) #>> '{security,supportBy}',
-        'nextStep', (SELECT jsonb_build_object('status', n.status, 'at', n.at) FROM core.next_step(t.id) n WHERE n.status IS NOT NULL), 'currency', t.currency, 'theme', t.theme,
+        'nextStep', (SELECT jsonb_build_object('status', n.status, 'at', n.at) FROM core.next_step(t.id) n WHERE n.status IS NOT NULL), 'currency', t.currency, 'theme', t.theme, 'siteTemplate', core.tenant_settings(t.id) #>> '{site,template}',
         'createdAt', t.created_at, 'version', t.version,
         'overrides', jsonb_build_object('maxBranches', t.max_branches, 'maxStaff', t.max_staff, 'maxStorageMb', t.max_storage_mb),
         'categories', (SELECT coalesce(jsonb_agg(category_code), '[]') FROM core.tenant_categories WHERE tenant_id = t.id),

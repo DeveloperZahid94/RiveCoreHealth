@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { branchSchema, optionalEmail, optionalText } from './clinic';
 import { CHART_TREATMENTS, NUMBERINGS, NUMBER_KINDS, PAYMENT_KINDS, ROLES, ROOM_KINDS, THEMES } from './codes';
+import { siteSettingsInput, siteSettingsSchema } from './sites';
 
 /** Clinic setup: settings, hours, rooms, services, staff and schedules (docs 1.4, CS-1 to CS-9). */
 
@@ -93,6 +94,7 @@ export const settingsInputs = {
   inventory: inventory.extend({ version }),
   dental: dental.extend({ version }),
   portal: portal.extend({ version, policy: optionalText(1000) }),
+  site: siteSettingsInput.extend({ version }),
   setup: z.object({ version, done: z.boolean() }),
 };
 export type SettingsSection = keyof typeof settingsInputs;
@@ -109,7 +111,7 @@ export const paymentMethodUpdateSchema = paymentMethodInputSchema.extend({ versi
 
 export const settingsSchema = z.object({
   version: z.number().int(), name: z.string(), theme: z.enum(THEMES),
-  profile, security, booking, clinical, billing, inventory, dental, portal,
+  profile, security, booking, clinical, billing, inventory, dental, portal, site: siteSettingsSchema,
   numbers: z.array(z.object({ kind: z.enum(NUMBER_KINDS), prefix: z.string(), digits: z.number().int(), nextValue: z.number().int() })),
   taxes: z.array(z.object({ id: z.uuid(), name: z.string(), rate: z.string(), version: z.number().int() })),
   paymentMethods: z.array(z.object({ id: z.uuid(), name: z.string(), kind: z.enum(PAYMENT_KINDS), version: z.number().int() })),

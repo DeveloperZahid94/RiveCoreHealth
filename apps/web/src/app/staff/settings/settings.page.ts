@@ -31,6 +31,7 @@ export default class SettingsPage {
       { label: 'staff.teeth.title', link: '/settings/dental', show: clinic && this.store.has('dental') },
       { label: 'staff.booking.title', link: '/settings/booking', show: clinic && this.store.has('appointments') },
       { label: 'staff.portal.title', link: '/settings/portal', show: clinic && this.store.has('portal') },
+      { label: 'staff.website.title', link: '/settings/website', show: clinic && this.store.has('portal') },
       { label: 'staff.stockRules.title', link: '/settings/stock', show: clinic && this.store.has('inventory') },
       { label: 'staff.billing.title', link: '/settings/billing', show: clinic },
       { label: 'staff.activity.title', link: '/settings/activity', show: this.store.can('audit.view') },

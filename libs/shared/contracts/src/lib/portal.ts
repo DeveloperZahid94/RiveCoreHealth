@@ -3,6 +3,7 @@ import { optionalText } from './clinic';
 import { APPOINTMENT_STATUSES, DOCUMENT_CATEGORIES, FREQUENCIES, INVOICE_STATUSES, PORTAL_LINK_ACTIONS, PORTAL_RELATIONS, PRESCRIPTION_STATUSES, ROUTES, SEXES, THEMES } from './codes';
 import { patientLineSchema } from './patient';
 import { appointmentLineSchema } from './scheduling';
+import { publicSiteSchema } from './sites';
 
 /** Patient portal and online booking (docs 5). Days and times are on the branch's clock. */
 
@@ -17,6 +18,7 @@ export const publicClinicSchema = z.object({
   slug: z.string(), name: z.string(), theme: z.enum(THEMES), currency: z.string(), hasLogo: z.boolean(), phone: z.string().nullable(), email: z.string().nullable(), website: z.string().nullable(),
   /** False: nothing can be booked online, but patients can still sign in. */
   booking: z.boolean(), /** The clinic answers each request first. */ approval: z.boolean(), cancelHours: z.number().int(), policy: z.string().nullable(),
+  site: publicSiteSchema,
   branches: z.array(z.object({
     id: z.uuid(), name: z.string(), address: z.string().nullable(), phone: z.string().nullable(), timezone: z.string(), bookable: z.boolean(),
     hours: z.array(z.object({ weekday: z.number().int(), from: z.string(), to: z.string() })), holidays: z.array(z.object({ day: z.string(), name: z.string() })),

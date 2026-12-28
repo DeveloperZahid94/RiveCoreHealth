@@ -1,0 +1,104 @@
+import { expect, test } from '@playwright/test';
+import { heading, newAdmin, newClinic, openClinicFor, openPortal, saved, sound } from './helpers';
+
+/** The website of a dental clinic (docs 5.11): what visitors see, what the clinic chooses, what the platform offers. */
+test('visitors find their way on the website', async ({ page, browser }) => {
+  test.slow();
+  const run = await newClinic(page);
+  await openClinicFor(run);
+  const { slug, services } = await openPortal(run, { prices: true });
+  const errors: string[] = [];
+  const visitor = await (await browser.newContext({ ...test.info().project.use, storageState: undefined })).newPage();
+  visitor.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await visitor.goto(`/c/${slug}`);
+  await heading(visitor, 'A better smile begins here.');
+  for (const name of ['Dental services', 'Precision technology', 'Smile transformation', 'Find us']) await expect(visitor.getByRole('heading', { name })).toBeAttached();
+  await sound(visitor);
+
+  // Search, before and after, and the picture's own controls
+  await visitor.getByRole('button', { name: 'Find a treatment' }).click();
+  await visitor.getByRole('searchbox', { name: 'Find a treatment' }).fill(services[0]);
+  await expect(visitor.getByRole('heading', { name: services[0], exact: true })).toBeVisible();
+  await visitor.getByRole('slider').fill('20');
+  await expect(visitor.locator('.compare')).toHaveAttribute('style', /20%/);
+  await sound(visitor);
+  await visitor.setViewportSize({ width: 320, height: 640 }); // 400% zoom
+  await visitor.getByRole('button', { name: 'Menu' }).click();
+  await sound(visitor);
+  await visitor.getByRole('navigation').getByRole('link', { name: 'Sign in' }).first().click();
+  await heading(visitor, 'Sign in');
+  await sound(visitor);
+  await visitor.goto(`/c/${slug}`);
+  await visitor.getByRole('link', { name: `Book: ${services[0]}` }).click();
+  await expect(visitor.getByText('Step 1 of 4:')).toBeVisible();
+  await expect(visitor.getByRole('radio', { name: new RegExp(services[0]) })).toBeChecked();
+  expect(errors).toEqual([]);
+});
+
+test('the clinic chooses a template and writes its own words', async ({ page, browser }) => {
+  test.slow();
+  const run = await newClinic(page);
+  await openClinicFor(run);
+  const { slug } = await openPortal(run);
+  await page.goto('/settings/website');
+  await heading(page, 'Website');
+  await expect(page.getByRole('radio', { name: /Signature Dental/ })).toBeChecked();
+  await sound(page);
+  await page.getByRole('radio', { name: /Midnight Dental/ }).check();
+  await page.getByLabel('Headline').fill('Smile, Springfield');
+  await page.getByLabel('Show our team').uncheck();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await saved(page);
+
+  const visitor = await (await browser.newContext({ ...test.info().project.use, storageState: undefined })).newPage();
+  await visitor.goto(`/c/${slug}`);
+  await heading(visitor, 'Smile, Springfield');
+  await expect(visitor.locator('rc-portal-frame')).toHaveAttribute('data-look', 'midnight');
+  await expect(visitor.getByRole('heading', { name: 'Our team' })).toHaveCount(0);
+  await sound(visitor);
+  await visitor.goto(`/c/${slug}/book`);
+  await expect(visitor.getByText('Step 1 of 4:')).toBeVisible();
+  await sound(visitor); // booking wears the same colours
+
+  await page.getByRole('radio', { name: /Simple/ }).check();
+  await sound(page);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await saved(page);
+  const other = await (await browser.newContext({ ...test.info().project.use, storageState: undefined })).newPage();
+  await other.goto(`/c/${slug}`);
+  await heading(other, 'Smile, Springfield');
+  await expect(other.locator('rc-scene')).toHaveCount(0);
+  await sound(other);
+});
+
+test('the platform makes a template and gives it to a clinic', async ({ page, browser }) => {
+  test.slow();
+  const run = await newClinic(page);
+  await openClinicFor(run);
+  const { slug } = await openPortal(run);
+  const { admin } = await newAdmin(browser, page, run);
+  await admin.goto('/platform/templates');
+  await heading(admin, 'Website templates');
+  await expect(admin.getByRole('heading', { name: 'Fresh Dental' })).toBeVisible();
+  await sound(admin);
+  await admin.getByRole('button', { name: 'Copy Fresh Dental' }).click();
+  const code = `test_${run.replace(/\d/g, (d) => 'ghijklmnop'[+d])}`;
+  await admin.getByLabel('Code').fill(code);
+  await admin.getByLabel('Template name').fill(`Test ${run}`);
+  await admin.getByLabel('Headline').fill('Only for you');
+  await admin.getByLabel('Clinics can choose this template').uncheck();
+  await sound(admin);
+  await admin.getByRole('button', { name: 'Save' }).click();
+  await saved(admin);
+
+  await admin.goto('/platform/clinics');
+  await admin.getByLabel('Search by name').fill(run);
+  await admin.getByRole('link', { name: `Test ${run}` }).click();
+  await admin.getByLabel('Template', { exact: true }).selectOption(code);
+  await admin.getByRole('button', { name: 'Give this template' }).click();
+  await saved(admin);
+  await expect(admin.getByLabel('Template', { exact: true })).toHaveValue(code);
+  await sound(admin);
+  await page.goto(`/c/${slug}`);
+  await heading(page, 'Only for you');
+});

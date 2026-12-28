@@ -239,7 +239,7 @@ BEGIN
              WHERE s.tenant_id = v_t AND s.archived_at IS NULL AND s.portal_bookable)
         SELECT jsonb_build_object('slug', t.slug, 'name', t.name, 'theme', t.theme, 'currency', t.currency, 'hasLogo', t.logo_file_id IS NOT NULL, 'phone', v #>> '{profile,phone}', 'email', v #>> '{profile,email}', 'website', v #>> '{profile,website}',
             'booking', core.has_feature('appointments') AND t.status <> 'read_only' AND EXISTS (SELECT 1 FROM offers),
-            'approval', v #> '{portal,approval}', 'cancelHours', v #> '{portal,cancelHours}', 'policy', v #>> '{portal,policy}',
+            'approval', v #> '{portal,approval}', 'cancelHours', v #> '{portal,cancelHours}', 'policy', v #>> '{portal,policy}', 'site', core.site_of(v_t),
             'branches', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'name', b.name, 'address', b.address, 'phone', b.phone, 'timezone', b.timezone, 'bookable', b.portal_open,
                                 'hours', (SELECT coalesce(jsonb_agg(jsonb_build_object('weekday', h.weekday, 'from', to_char(h.opens, 'HH24:MI'), 'to', to_char(h.closes, 'HH24:MI')) ORDER BY h.weekday, h.opens), '[]')
                                             FROM core.branch_hours h WHERE h.tenant_id = v_t AND h.branch_id = b.id),

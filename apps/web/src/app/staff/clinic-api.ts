@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
   API_BASE, type Branch, type BranchDetail, type BranchInput, type ExceptionInput, type Invited, type NumberKind, type PaymentKind, type Person, type PractitionerInput,
-  type PractitionerItem, type Role, type RoomKind, type Saved, type Schedule, type Service, type Settings, type SettingsSection, type Setup, type StaffReference,
+  type PractitionerItem, type Role, type RoomKind, type Saved, type Schedule, type Service, type Settings, type SettingsSection, type Setup, type SiteChoice, type StaffReference,
 } from '@rivecore/contracts';
 import type { Period } from '@rivecore/ui';
 import { firstValueFrom } from 'rxjs';
@@ -27,6 +27,7 @@ export class ClinicApi {
   setup = () => this.get<Setup>('setup');
   settings = () => this.get<Settings>('settings');
   saveSettings = (section: SettingsSection, version: number, data: object) => this.put<{ version: number }>(`settings/${section}`, { version, ...data });
+  siteTemplates = () => this.get<SiteChoice>('site-templates');
   saveNumbers = (kind: NumberKind, data: { prefix: string; digits: number; nextValue: number }) => this.put(`numbers/${kind}`, data);
   saveTax = (id: string | null, data: { version?: number; name: string; rate?: string; archived?: boolean }) => this.save('tax-rates', id, data);
   savePaymentMethod = (id: string | null, data: { version?: number; name: string; kind: PaymentKind; archived?: boolean }) => this.save('payment-methods', id, data);

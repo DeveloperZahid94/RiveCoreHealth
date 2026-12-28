@@ -1,5 +1,5 @@
 import { inject, Pipe, type PipeTransform } from '@angular/core';
-import type { AppointmentStatus, Frequency, InvoiceStatus, PortalAppointment, PortalRelation, PrescriptionStatus, Route } from '@rivecore/contracts';
+import type { AppointmentStatus, Frequency, InvoiceStatus, PortalAppointment, PortalRelation, PrescriptionStatus, PublicBranch, Route } from '@rivecore/contracts';
 import { formatMoney } from '@rivecore/domain';
 import type { IconName } from '@rivecore/ui';
 import { PortalStore } from './portal.store';
@@ -63,3 +63,7 @@ export function otherZone(timezone: string): string {
 }
 /** Only the address of the clinic leaves the page. */
 export const mapLink = (address: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address.replace(/\s+/g, ' '))}`;
+
+const WEEK = ['app.day.monday', 'app.day.tuesday', 'app.day.wednesday', 'app.day.thursday', 'app.day.friday', 'app.day.saturday', 'app.day.sunday'];
+/** The opening hours of each day. */
+export const weekOf = (b: PublicBranch) => WEEK.map((label, i) => ({ label, hours: b.hours.filter((h) => h.weekday === i + 1).map((h) => `${h.from} – ${h.to}`) }));
