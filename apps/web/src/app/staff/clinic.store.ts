@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { computed, DOCUMENT, inject, Injectable, signal } from '@angular/core';
 import { type CanActivateFn, Router } from '@angular/router';
 import { API_BASE, type Clinic, type Feature, type Permission } from '@rivecore/contracts';
+import { KnownClinic } from '@rivecore/web-auth';
 import { ApiError, IdleService, StaffAuth } from '@rivecore/web-core';
 import { firstValueFrom } from 'rxjs';
 
@@ -47,6 +48,7 @@ export class ClinicStore {
   private readonly root = inject(DOCUMENT).documentElement;
   private readonly idle = inject(IdleService);
   private readonly auth = inject(StaffAuth);
+  private readonly known = inject(KnownClinic);
 
   /** False when the person was away for too long and is being signed out. */
   watchIdle = () => this.idle.start(this.auth, this.clinic()?.idleMinutes ?? 30);
@@ -58,6 +60,8 @@ export class ClinicStore {
     const clinic = await firstValueFrom(this.http.get<Clinic>(`${API_BASE}/staff/clinic`));
     this.clinic.set(clinic);
     this.root.dataset['theme'] = clinic.theme;
+    // For the sign-in page of this device. A guest from RiveCoreHealth leaves no trace.
+    if (!clinic.supportUntil) this.known.keep({ name: clinic.name, theme: clinic.theme, teeth: clinic.features.includes('dental') });
   }
 }
 

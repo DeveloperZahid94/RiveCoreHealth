@@ -33,7 +33,8 @@ const RESEND = 30;
       </form>
     }
   `,
-  styles: `.code { max-inline-size: 12rem; font-size: var(--rc-text-xl); letter-spacing: 0.2em; font-variant-numeric: tabular-nums; }`,
+  // A page that wants the button and the code as wide as itself sets --code-width.
+  styles: `.rc-btn-primary { inline-size: var(--code-width, auto); } .code { max-inline-size: var(--code-width, 12rem); font-size: var(--rc-text-xl); letter-spacing: 0.2em; font-variant-numeric: tabular-nums; }`,
 })
 export class CodeForm {
   /** Signed in already: only this address can open the records again. */

@@ -20,3 +20,5 @@ export * from './lib/section';
 export * from './lib/stat';
 export * from './lib/tab-pages';
 export * from './lib/table-cards';
+export * from './lib/welcome';
+export * from './lib/reveal';

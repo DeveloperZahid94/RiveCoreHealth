@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DOCUMENT, effect, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { Alert, Avatar, Combobox, Dialog, EmptyState, Field, Icon, InputDirective, type Period, SiteWords, siteWordsForm, Stat, TableCards, TabPage, TabPages, ToothChart, type ToothMark, WeekHours } from '@rivecore/ui';
+import { Alert, Avatar, Combobox, Dialog, EmptyState, Field, Icon, InputDirective, type Period, Reveal, SiteWords, siteWordsForm, Stat, TableCards, TabPage, TabPages, ToothChart, type ToothMark, WeekHours, Welcome } from '@rivecore/ui';
 import { ToastService } from '@rivecore/web-core';
 
 /**
@@ -9,7 +9,7 @@ import { ToastService } from '@rivecore/web-core';
  */
 @Component({
   selector: 'rc-gallery-page',
-  imports: [Alert, Avatar, Combobox, Dialog, EmptyState, Field, Icon, InputDirective, ReactiveFormsModule, SiteWords, Stat, TableCards, TabPage, TabPages, ToothChart, WeekHours],
+  imports: [Alert, Avatar, Combobox, Dialog, EmptyState, Field, Icon, InputDirective, ReactiveFormsModule, Reveal, SiteWords, Stat, TableCards, TabPage, TabPages, ToothChart, WeekHours, Welcome],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './gallery.page.html',
   styles: `
@@ -27,6 +27,7 @@ export default class GalleryPage {
   protected readonly theme = signal('teal');
   protected readonly dark = signal(false);
   protected readonly rooms = [{ id: '1', name: 'Room 1' }, { id: '2', name: 'Chair 2' }];
+  protected readonly points = [{ icon: 'calendar', text: 'Appointments' }, { icon: 'file', text: 'Records' }] as const;
   protected readonly words = siteWordsForm();
   protected readonly week = new FormControl<Period[]>([
     { weekday: 1, from: '09:00', to: '13:00', roomId: '1' }, { weekday: 1, from: '14:00', to: '18:00' }, { weekday: 3, from: '09:00', to: '13:00' }, { weekday: 3, from: '12:00', to: '15:00' },

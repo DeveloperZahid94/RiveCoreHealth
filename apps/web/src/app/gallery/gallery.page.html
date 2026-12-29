@@ -114,6 +114,14 @@
     </rc-empty-state>
   </section>
   <section>
+    <h2>Before signing in</h2>
+    <rc-welcome heading="Good to have you back." [points]="points">
+      <strong welcomeBrand>Sample Clinic</strong>
+      <h3>Sign in</h3>
+      <rc-field label="Password"><rc-reveal show="Show password" hide="Hide password"><input rcInput type="password" autocomplete="off" /></rc-reveal></rc-field>
+    </rc-welcome>
+  </section>
+  <section>
     <h2>Type-ahead</h2>
     <rc-combobox label="Fruit" placeholder="Type two letters" [search]="findFruit" [typed]="asTyped" (picked)="lastResult.set('Picked ' + $event)" (entered)="lastResult.set('Typed ' + $event)" />
   </section>

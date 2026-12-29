@@ -38,6 +38,37 @@ test('a demo account fills in the sign-in form', async ({ page }) => {
   }
 });
 
+test('the sign-in page remembers the look of the clinic, until somebody says it is another one', async ({ page }) => {
+  await page.goto('/login');
+  await expect(page.getByText('Your whole clinic, in one place.')).toBeVisible();
+  // What the staff area keeps after a sign-in: nothing about a person.
+  await page.evaluate(() => localStorage.setItem('rc-known-clinic', JSON.stringify({ name: 'Bright Teeth', theme: 'indigo', teeth: true })));
+  await page.reload();
+  await expect(page.getByText('Bright Teeth')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'indigo');
+  await expect(page.locator('img[src$="scan.webp"]')).toBeVisible();
+  await accessible(page);
+  await noSideScroll(page);
+  await page.goto('/platform/login'); // not a clinic's page
+  await expect(page.getByText('Super Admin').first()).toBeVisible();
+  await expect(page.getByText('Bright Teeth')).toHaveCount(0);
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Not your clinic?' }).click();
+  await expect(page.getByText('Bright Teeth')).toHaveCount(0);
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'indigo');
+});
+
+test('a password can be looked at while typing', async ({ page }) => {
+  await page.goto('/login');
+  const password = page.getByLabel('Password');
+  await password.fill('four words');
+  await expect(password).toHaveAttribute('type', 'password');
+  await page.getByRole('button', { name: 'Show password' }).click();
+  await expect(password).toHaveAttribute('type', 'text');
+  await page.getByRole('button', { name: 'Hide password' }).click();
+  await expect(password).toHaveAttribute('type', 'password');
+});
+
 test('an unknown address says so', async ({ page }) => {
   await page.goto('/no/such/page');
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();

@@ -1,25 +1,51 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
-import { AREA_AUTH, TranslatePipe } from '@rivecore/web-core';
+import { ChangeDetectionStrategy, Component, computed, DOCUMENT, effect, inject, input } from '@angular/core';
+import { Avatar, type IconName, Welcome } from '@rivecore/ui';
+import { AREA_AUTH, I18n, TranslatePipe } from '@rivecore/web-core';
+import { KnownClinic } from './known-clinic';
 
-/** One card in the middle of the page. */
+const POINTS: Record<'staff' | 'platform', { icon: IconName; text: string }[]> = {
+  staff: [{ icon: 'calendar', text: 'auth.stage.day' }, { icon: 'file', text: 'auth.stage.records' }, { icon: 'money', text: 'auth.stage.business' }],
+  platform: [{ icon: 'building', text: 'auth.stage.clinics' }, { icon: 'layers', text: 'auth.stage.plans' }, { icon: 'chart', text: 'auth.stage.running' }],
+};
+
+/** Around the pages with a password: the clinic this device knows on the stage, or RiveCoreHealth. */
 @Component({
   selector: 'rc-auth-frame',
-  imports: [TranslatePipe],
+  imports: [Avatar, TranslatePipe, Welcome],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main>
-      <p class="brand"><strong>{{ 'app.name' | t }}</strong>&ngsp;<span class="rc-muted">{{ (auth.realm === 'platform' ? 'auth.area.platform' : 'auth.area.staff') | t }}</span></p>
-      <section class="rc-card rc-stack"><h1>{{ heading() }}</h1><ng-content /></section>
+      <rc-welcome [heading]="(platform ? 'auth.stage.platform' : clinic() ? 'auth.stage.known' : 'auth.stage.staff') | t" [points]="points()" [drawing]="!clinic()?.teeth">
+        <p welcomeBrand class="brand">
+          @if (clinic(); as c) {<rc-avatar [name]="c.name" /><span><strong>{{ c.name }}</strong><small>{{ 'app.name' | t }}</small></span>}
+          @else {<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg><span><strong>{{ 'app.name' | t }}</strong><small>{{ (platform ? 'auth.area.platform' : 'auth.area.staff') | t }}</small></span>}
+        </p>
+        @if (clinic()?.teeth) {<img welcomeArt src="/c/site/scan.webp" alt="" width="1100" height="840" />}
+        <h1>{{ heading() }}</h1><ng-content />
+      </rc-welcome>
     </main>
   `,
   styles: `
-    :host { display: grid; min-block-size: 100dvh; padding: var(--rc-space-6) var(--rc-space-4); place-items: center; }
-    main { display: grid; gap: var(--rc-space-4); inline-size: min(26rem, 100%); }
-    .brand { display: flex; flex-wrap: wrap; justify-content: center; column-gap: var(--rc-space-2); font-size: var(--rc-text-md); }
-    h1 { font-size: var(--rc-text-xl); }
+    .brand { display: flex; align-items: center; gap: var(--rc-space-3); margin: 0; } .brand span { display: grid; min-inline-size: 0; } .brand strong { font-size: var(--rc-text-md); line-height: 1.3; overflow-wrap: anywhere; } small { color: var(--rc-side-text); font-size: var(--rc-text-xs); }
+    svg, rc-avatar { flex: none; inline-size: 2.5rem; block-size: 2.5rem; border-radius: 12px; background: var(--rc-side-accent); color: var(--rc-side); } svg { padding: 0.5rem; fill: none; stroke: currentColor; stroke-width: 3.5; stroke-linecap: round; }
+    img { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: contain; }
+    h1 { font-size: var(--rc-text-2xl); letter-spacing: -0.02em; }
+    @media (max-width: 900px) { h1 { font-size: var(--rc-text-xl); } }
   `,
 })
 export class AuthFrame {
   readonly heading = input.required<string>();
-  protected readonly auth = inject(AREA_AUTH);
+  protected readonly platform = inject(AREA_AUTH).realm === 'platform';
+  private readonly known = inject(KnownClinic);
+  private readonly i18n = inject(I18n);
+  protected readonly clinic = computed(() => (this.platform ? null : this.known.clinic()));
+  protected readonly points = computed(() => POINTS[this.platform ? 'platform' : 'staff'].map((p) => ({ ...p, text: this.i18n.t(p.text) })));
+
+  constructor() {
+    const root = inject(DOCUMENT).documentElement;
+    effect(() => {
+      const theme = this.clinic()?.theme;
+      if (theme) root.dataset['theme'] = theme; else delete root.dataset['theme'];
+    });
+  }
 }

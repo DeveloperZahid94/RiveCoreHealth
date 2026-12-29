@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, resource, signal } from '@a
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PASSWORD_MIN, type SignInResult } from '@rivecore/contracts';
-import { Alert, Field, InputDirective, LoadState } from '@rivecore/ui';
+import { Alert, Field, InputDirective, LoadState, Reveal } from '@rivecore/ui';
 import { ApiError, FormState, I18n, injectPasswordAuth, TranslatePipe } from '@rivecore/web-core';
 import { AuthFrame } from './auth-frame';
 import { SecondStep } from './second-step';
@@ -10,7 +10,7 @@ import { SecondStep } from './second-step';
 /** Behind the link in an invitation or reset email. The token is after the #. */
 @Component({
   selector: 'rc-set-password-page',
-  imports: [Alert, AuthFrame, Field, InputDirective, LoadState, ReactiveFormsModule, RouterLink, SecondStep, TranslatePipe],
+  imports: [Alert, AuthFrame, Field, InputDirective, LoadState, ReactiveFormsModule, Reveal, RouterLink, SecondStep, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (next(); as step) {
@@ -29,7 +29,7 @@ import { SecondStep } from './second-step';
               <!-- Tells password managers whose password this is. -->
               <input type="email" [value]="info.email" autocomplete="username" readonly hidden />
               <rc-field [label]="'auth.newPassword' | t" [hint]="'auth.passwordHint' | t: { n: min }" [error]="state.error('password')" [required]="true">
-                <input rcInput type="password" formControlName="password" autocomplete="new-password" />
+                <rc-reveal [show]="'auth.showPassword' | t" [hide]="'auth.hidePassword' | t"><input rcInput type="password" formControlName="password" autocomplete="new-password" /></rc-reveal>
               </rc-field>
               <button class="rc-btn rc-btn-primary" [disabled]="state.busy()" [attr.aria-busy]="state.busy()">{{ 'auth.set.submit' | t }}</button>
             </form>

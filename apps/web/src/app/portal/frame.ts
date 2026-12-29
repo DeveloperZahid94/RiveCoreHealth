@@ -16,11 +16,11 @@ const PAGES: { path: string; label: string; icon: IconName }[] = [
   selector: 'rc-portal-frame',
   imports: [Icon, RouterLink, RouterLinkActive, RouterOutlet, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.rc-dock]': '!!auth.session()', '[class.site]': 'website()', '[attr.data-look]': "store.clinic()?.site?.design === 'simple' ? null : store.clinic()?.site?.look" },
+  host: { '[class.rc-dock]': '!!auth.session()', '[class.site]': 'full()', '[attr.data-look]': "store.clinic()?.site?.design === 'simple' ? null : store.clinic()?.site?.look" },
   template: `
     <a class="skip" href="#main" (click)="skip($event)">{{ 'app.skip' | t }}</a>
     <div class="bar" [class.in]="auth.session()">
-    @if (!website() && store.clinic(); as c) {
+    @if (!full() && store.clinic(); as c) {
       <header>
         <a class="clinic" [routerLink]="store.base()">@if (c.hasLogo) {<img [src]="store.url('/logo')" alt="" />}<strong>{{ c.name }}</strong></a>
         @if (!auth.session()) {<a class="rc-btn rc-btn-quiet" [routerLink]="store.base() + '/login'"><rc-icon name="user" />{{ 'portal.signIn' | t }}</a>}
@@ -34,7 +34,7 @@ const PAGES: { path: string; label: string; icon: IconName }[] = [
       </nav>
     }
     </div>
-    <main #main id="main" tabindex="-1" [class.rc-portal]="!website()" [class.wide]="wide()"><router-outlet /></main>
+    <main #main id="main" tabindex="-1" [class.rc-portal]="!full()" [class.wide]="wide()"><router-outlet /></main>
   `,
   styleUrl: './site/looks.scss',
   styles: `
@@ -69,7 +69,9 @@ export default class PortalFrame {
   private readonly router = inject(Router);
   private readonly path = signal(location.pathname);
   /** The website brings its own bar and the full width; every other page has the portal's. */
-  protected readonly website = computed(() => this.store.clinic()?.site.design === 'smile' && this.path().replace(/\/$/, '') === this.store.base());
+  private readonly website = computed(() => this.store.clinic()?.site.design === 'smile' && this.path().replace(/\/$/, '') === this.store.base());
+  /** So does signing in, in the look of the website. */
+  protected readonly full = computed(() => this.website() || /\/login\/?$/.test(this.path()));
   /** Pages with more to show than a form. */
   protected readonly wide = computed(() => /\/(overview|visits(\/[^/]+)?|records)\/?$/.test(this.path()));
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');

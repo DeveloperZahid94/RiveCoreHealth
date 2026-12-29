@@ -96,6 +96,15 @@ The staff app answers the portal under Appointments, Online: requests to accept 
 
 ## 7.5 Key screens
 
+### Before signing in
+
+One frame for all three areas (`rc-welcome`): a stage with the name, a picture and what is inside; beside it the form. On a phone the stage is a band on top and the form a sheet over it.
+
+- **Patients** see their clinic: its logo, the colours of its website and, with the design "Smile", the 3D tooth. Other clinics get their theme and a neutral drawing. Below the form: book without signing in, and call.
+- **Staff** see the clinic this device was last signed in to: name, theme and, where the clinic has the `dental` feature, the scanned tooth. The device keeps only these three things. "Not your clinic?" clears them; a new device and a support guest get the look of RiveCoreHealth.
+- The console always looks like RiveCoreHealth.
+- A password can be shown while typing (`rc-reveal`). Nothing in the picture moves without a button to stop it.
+
 ### Appointment calendar
 
 - Day view with one column per practitioner (or per room/chair, switchable). Week view for one practitioner.

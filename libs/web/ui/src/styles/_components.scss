@@ -337,6 +337,7 @@
   inline-size: 100%;
   min-block-size: var(--rc-target);
   padding: var(--rc-space-2) var(--rc-space-3);
+  padding-inline-end: var(--rc-input-end, var(--rc-space-3)); // room for a button inside, as in rc-reveal
   background: var(--rc-surface-raised);
   border: 1px solid var(--rc-border-strong);
   border-radius: var(--rc-radius);
@@ -350,6 +351,9 @@
   }
   &:disabled {
     background: var(--rc-surface-sunken);
+  }
+  &::-ms-reveal {
+    display: none; // Edge's own, beside ours
   }
 }
 

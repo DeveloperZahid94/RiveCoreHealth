@@ -3,9 +3,10 @@ import { ChangeDetectionStrategy, Component, inject, input, signal, type Type } 
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import type { SignInResult } from '@rivecore/contracts';
-import { Alert, Field, InputDirective } from '@rivecore/ui';
+import { Alert, Field, InputDirective, Reveal } from '@rivecore/ui';
 import { FormState, injectPasswordAuth, TranslatePipe } from '@rivecore/web-core';
 import { AuthFrame } from './auth-frame';
+import { KnownClinic } from './known-clinic';
 import { SecondStep } from './second-step';
 
 /** The build sets it to false for production and then drops the code behind it. */
@@ -13,7 +14,7 @@ declare const ngDevMode: unknown;
 
 @Component({
   selector: 'rc-sign-in-page',
-  imports: [Alert, AuthFrame, Field, InputDirective, NgComponentOutlet, ReactiveFormsModule, RouterLink, SecondStep, TranslatePipe],
+  imports: [Alert, AuthFrame, Field, InputDirective, NgComponentOutlet, ReactiveFormsModule, Reveal, RouterLink, SecondStep, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (next(); as step) {
@@ -30,20 +31,25 @@ declare const ngDevMode: unknown;
             <input rcInput type="email" formControlName="email" autocomplete="username" />
           </rc-field>
           <rc-field [label]="'auth.password' | t" [error]="state.error('password')" [required]="true">
-            <input rcInput type="password" formControlName="password" autocomplete="current-password" />
+            <rc-reveal [show]="'auth.showPassword' | t" [hide]="'auth.hidePassword' | t"><input rcInput type="password" formControlName="password" autocomplete="current-password" /></rc-reveal>
           </rc-field>
           <button class="rc-btn rc-btn-primary" [disabled]="state.busy()" [attr.aria-busy]="state.busy()">{{ 'auth.signIn.submit' | t }}</button>
         </form>
-        <a class="rc-btn rc-btn-quiet" [routerLink]="auth.base + '/forgot-password'">{{ 'auth.signIn.forgot' | t }}</a>
+        <div class="rc-row links">
+          <a class="rc-btn rc-btn-quiet" [routerLink]="auth.base + '/forgot-password'">{{ 'auth.signIn.forgot' | t }}</a>
+          @if (auth.realm === 'staff' && known.clinic()) {<button type="button" class="rc-btn rc-btn-quiet" (click)="known.forget()">{{ 'auth.signIn.otherClinic' | t }}</button>}
+        </div>
         @if (demo(); as accounts) {<ng-container *ngComponentOutlet="accounts; inputs: demoInputs" />}
       </rc-auth-frame>
     }
   `,
+  styles: `.links { justify-content: space-around; gap: 0 var(--rc-space-2); }`,
 })
 export default class SignInPage {
   readonly returnUrl = input<string>();
   readonly ended = input<string>();
   protected readonly auth = injectPasswordAuth();
+  protected readonly known = inject(KnownClinic);
   protected readonly next = signal<Exclude<SignInResult, { step: 'signed_in' }> | undefined>(undefined);
   protected readonly form = inject(NonNullableFormBuilder).group({ email: ['', [Validators.required, Validators.email]], password: ['', Validators.required] });
   protected readonly state = new FormState(this.form);
