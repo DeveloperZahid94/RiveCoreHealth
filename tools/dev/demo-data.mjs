@@ -129,7 +129,9 @@ async function addStock() {
   await as('app.user_id', await one(`SELECT id FROM core.users WHERE tenant_id = $1 AND email = 'owner@demo.test'`, [tenant]));
   const branchId = (await call('app.branch_list')).find((b) => b.name === 'Main')?.id, place = (await call('app.inventory_options_get')).locations.find((l) => l.branchId === branchId);
   if (!place) return 0;
-  const inDays = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10), known = await call('app.item_list');
+  const inDays = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10), known = [];
+  const page = () => call('app.item_list', '', known.length);
+  for (let p = await page(); p.rows.length; p = await page()) known.push(...p.rows);
   // kind, name, strength, form, medicine, on prescription, unit, pack, price, order again at, barcode, [quantity, cost, days until it expires]
   const shelf = [
     ['medicine', 'Azithromycin', '500 mg', 'tablet', 'azithromycin-500-mg-tablet', true, 'tablets', 3, '1.80', '12', '4006381333924', [[30, '27', 400]]],

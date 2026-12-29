@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { branchInputSchema, FEATURES, PERMISSIONS, ROLES, scheduleInputSchema, serviceInputSchema, SITE_SECTIONS, siteSections } from '../index';
+import { branchInputSchema, FEATURES, MODULES, PERMISSIONS, ROLES, scheduleInputSchema, serviceInputSchema, SITE_SECTIONS, siteSections } from '../index';
 
 const seed = readFileSync(resolve(import.meta.dirname, '../../../../../db/seed/R__10_reference_data.sql'), 'utf8');
 const seeded = (table: string) => {
@@ -11,6 +11,7 @@ const seeded = (table: string) => {
 it('has the same permission, role and module codes as the database', () => {
   expect(seeded('core.permissions')).toEqual([...PERMISSIONS].sort());
   expect(seeded('core.roles')).toEqual([...ROLES].sort());
+  expect(seeded('core.modules')).toEqual([...MODULES].sort());
   expect(seeded('core.features')).toEqual([...FEATURES].sort());
 });
 

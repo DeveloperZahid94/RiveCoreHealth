@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { optionalText } from './clinic';
+import { offset, optionalText } from './clinic';
 
 /** What the clinic spends apart from its stock (docs 1.7: EX-1 to EX-8). Amounts are decimal text (F-1). */
 
@@ -19,7 +19,7 @@ export type ExpenseInput = z.input<typeof expenseInputSchema>;
 export const expensePaymentInputSchema = z.object({ day, amount, methodId: z.uuid(), note: optionalText(300) });
 export type ExpensePaymentInput = z.input<typeof expensePaymentInputSchema>;
 export const expenseReverseSchema = z.object({ reason: optionalText(300) });
-export const expenseSearchSchema = z.object({ from: day, to: day, status: z.enum(['all', 'open']).default('all'), category: category.optional(), payeeId: z.uuid().optional(), text: z.string().trim().max(100).optional() });
+export const expenseSearchSchema = z.object({ from: day, to: day, status: z.enum(['all', 'open']).default('all'), category: category.optional(), payeeId: z.uuid().optional(), text: z.string().trim().max(100).optional(), offset });
 export type ExpenseSearch = z.input<typeof expenseSearchSchema>;
 
 export const expenseLineSchema = z.object({

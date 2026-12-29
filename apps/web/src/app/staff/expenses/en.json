@@ -49,7 +49,6 @@
   "staff.expense.search": "Note, name or bill number",
   "staff.expense.until": "until {day}",
   "staff.expense.left": "{amount} to pay",
-  "staff.expense.many": "The first {n} of {all}. Choose a shorter time or a category.",
   "staff.expense.none": "No expenses here",
   "staff.expense.noneText": "Nothing was entered for this time and these choices.",
   "staff.expense.repeats": "Repeating",

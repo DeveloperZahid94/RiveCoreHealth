@@ -44,7 +44,7 @@ There is one Angular app. Its three areas live on different routes and share the
 
 ### Staff area (`/`)
 
-Left navigation in groups: patients and visits, business, staff, manage. Items appear only if the role and plan allow them.
+Left navigation in groups: patients and visits, business, staff, manage. Items appear only if the role and plan allow them. The button beside the logo closes it to a narrow strip of icons and opens it again; the computer remembers the choice.
 
 ```text
 Today            dashboard for the role
@@ -248,7 +248,7 @@ The clinics' websites have looks of their own ([05](05-patient-portal.md) sectio
 |---|---|
 | Layout | App shell with side navigation, tablet rail, phone drawer and thumb bar; section menu (`rc-section`); tabs of one page (`rc-tabs`, `rc-tab-page`); page header, two columns (`rc-split`), side panel |
 | Inputs | Text, number, money, quantity with unit, date, time, date-of-birth with age, phone, select, combobox with type-ahead, segmented control, checkbox, radio, switch, file upload |
-| Data | Table (sort, sticky header, row actions, density), pager, list, description list, timeline, stat tile (`rc-stat` in `ul.rc-stats`), avatar with initials (`rc-avatar`), chart wrappers |
+| Data | Table (sort, sticky header, row actions, density), pager (`rc-pager`), list, description list, timeline, stat tile (`rc-stat` in `ul.rc-stats`), avatar with initials (`rc-avatar`), chart wrappers |
 | Feedback | Toast, inline alert, banner, confirm dialog, typed-confirmation dialog for destructive actions, skeleton, empty state, autosave indicator |
 | Clinical | Patient banner, allergy chip, vitals strip, prescription line editor, tooth chart, treatment plan table, visit summary |
 | Operations | Calendar, queue board, barcode input, batch picker, stock badge, invoice lines editor, payment panel |
@@ -296,8 +296,8 @@ Shortcuts are off while typing in a field, except those with `Ctrl`.
 | Width | Staff app | Portal |
 |---|---|---|
 | Up to 600 px | Bar under the thumb with the five most used pages, the rest in a drawer; single column; tables as cards; calendar shows an agenda list. A page with a bar of its own (a visit) hides the thumb bar | Primary design target |
-| 601–1024 px | Narrow navigation, icon above its name; two columns; dental chart full width | Centred column |
-| Over 1024 px | Full navigation; section menus beside the page from 1180 px; three-column consultation workspace | Centred column, maximum 720 px |
+| 601–1024 px | Narrow navigation, icon above its name; the menu button opens the whole menu over the page; two columns; dental chart full width | Centred column |
+| Over 1024 px | Full navigation, or closed to its icons; section menus beside the page from 1180 px; three-column consultation workspace. A page uses the whole width: tables and cards grow, a single field stops at 44 rem and a line of text at 100 characters. Papers (bill, prescription, payslip) keep the width of paper | Overview, visits and records up to 104 rem; forms in a centred column of 720 px |
 
 ## 7.11 Accessibility
 

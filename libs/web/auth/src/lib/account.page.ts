@@ -16,7 +16,7 @@ import { TotpSetup } from './totp-setup';
   imports: [Alert, DatePipe, Field, InputDirective, LoadState, ReactiveFormsModule, RecoveryCodes, TotpSetup, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './account.page.html',
-  styles: `:host { display: grid; gap: var(--rc-space-6); max-inline-size: 48rem; } form { max-inline-size: 26rem; } .rc-page-title { margin: 0; }`,
+  styles: `:host { display: grid; gap: var(--rc-space-6); } form { max-inline-size: 26rem; } .rc-page-title { margin: 0; }`,
 })
 export default class AccountPage {
   protected readonly auth = inject(AREA_AUTH);

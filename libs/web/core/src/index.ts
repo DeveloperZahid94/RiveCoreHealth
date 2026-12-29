@@ -7,3 +7,4 @@ export * from './lib/idle.service';
 export * from './lib/realm-auth';
 export * from './lib/form-state';
 export * from './lib/draft';
+export * from './lib/pages';

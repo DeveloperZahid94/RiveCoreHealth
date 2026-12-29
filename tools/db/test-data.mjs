@@ -103,6 +103,20 @@ export async function addVisitToBill(connectionString, run, fullName) {
     await db.end();
   }
 }
+/** So many patients that their list has pages. The names count up: Listed 001, Listed 002. */
+export async function addPatients(connectionString, run, count) {
+  assertLocal(connectionString);
+  const db = new pg.Client({ connectionString });
+  await db.connect();
+  try {
+    await db.query(`SELECT set_config('app.tenant_id', t.id::text, false), set_config('app.user_id', u.id::text, false)
+      FROM core.tenants t JOIN core.users u ON u.tenant_id = t.id WHERE t.slug = $1 AND split_part(u.email, '-', 1) = 'owner'`, [`${TEST_SLUG}${run}`]);
+    const branchId = (await db.query('SELECT app.branch_list() AS list')).rows[0].list[0].id;
+    for (let n = 1; n <= count; n++) await db.query('SELECT app.patient_save(null, null, $1)', [{ branchId, fullName: `Listed ${String(n).padStart(3, '0')}`, sex: 'female', birthDate: '1990-05-01', phone: `+1 555 011 ${String(n).padStart(4, '0')}`, email: null }]);
+  } finally {
+    await db.end();
+  }
+}
 /** Two medicines in stock and a prescription that waits, in a clinic of openTestClinic: 21 capsules of Amoxil, of which 10 expire soon. Paracet needs no prescription. */
 export async function addPrescription(connectionString, run, fullName) {
   assertLocal(connectionString);

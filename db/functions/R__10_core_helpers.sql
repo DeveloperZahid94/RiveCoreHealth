@@ -118,7 +118,25 @@ BEGIN
     END IF;
 END $$;
 
--- Live data, not the token: a disabled user or a removed role stops at once.
+-- What the roles of a person bring, less the modules taken away, plus the modules added. A permission of two
+-- modules (prescriptions: visits and pharmacy) stays while one of them is open.
+CREATE OR REPLACE FUNCTION core.user_permissions(p_user uuid) RETURNS SETOF text
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+    WITH mine AS (SELECT DISTINCT rp.permission_code AS code FROM core.user_roles ur JOIN core.role_permissions rp ON rp.role_code = ur.role_code
+                   WHERE ur.tenant_id = core.current_tenant() AND ur.user_id = p_user),
+         modules AS (SELECT m.code, coalesce(um.allowed, false) AS added,
+                            coalesce(um.allowed, EXISTS (SELECT 1 FROM core.module_permissions x JOIN mine ON mine.code = x.permission_code WHERE x.module_code = m.code AND x.opens)) AS open
+                       FROM core.modules m LEFT JOIN core.user_modules um ON um.tenant_id = core.current_tenant() AND um.user_id = p_user AND um.module_code = m.code)
+    SELECT mine.code FROM mine
+     WHERE NOT EXISTS (SELECT 1 FROM core.module_permissions x WHERE x.permission_code = mine.code)
+        OR EXISTS (SELECT 1 FROM core.module_permissions x JOIN modules m ON m.code = x.module_code WHERE x.permission_code = mine.code AND m.open)
+    UNION
+    SELECT x.permission_code FROM modules m JOIN core.module_permissions x ON x.module_code = m.code WHERE m.added AND x.given
+$$;
+
+-- Live data, not the token: a disabled user, a removed role or a module taken away stops at once.
 CREATE OR REPLACE FUNCTION core.has_permission(p_code text) RETURNS boolean
 LANGUAGE sql STABLE
 SET search_path = pg_catalog, pg_temp
@@ -126,11 +144,13 @@ AS $$
     SELECT EXISTS (
         SELECT 1
         FROM core.users u
-        JOIN core.user_roles ur       ON ur.tenant_id = u.tenant_id AND ur.user_id = u.id
-        JOIN core.role_permissions rp ON rp.role_code = ur.role_code
         WHERE u.id = core.current_user_id() AND u.tenant_id = core.current_tenant()
           AND u.status = 'active' AND u.archived_at IS NULL AND (u.support_until IS NULL OR u.support_until > now())
-          AND rp.permission_code = p_code)
+          -- Most people have just what their roles bring: the short way.
+          AND CASE WHEN EXISTS (SELECT 1 FROM core.user_modules um WHERE um.tenant_id = u.tenant_id AND um.user_id = u.id)
+                   THEN p_code IN (SELECT core.user_permissions(u.id))
+                   ELSE EXISTS (SELECT 1 FROM core.user_roles ur JOIN core.role_permissions rp ON rp.role_code = ur.role_code
+                                 WHERE ur.tenant_id = u.tenant_id AND ur.user_id = u.id AND rp.permission_code = p_code) END)
 $$;
 
 CREATE OR REPLACE FUNCTION core.assert_permission(p_code text) RETURNS void

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { branchSchema, optionalEmail, optionalText } from './clinic';
-import { CHART_TREATMENTS, NUMBERINGS, NUMBER_KINDS, PAYMENT_KINDS, ROLES, ROOM_KINDS, THEMES } from './codes';
+import { CHART_TREATMENTS, MODULES, NUMBERINGS, NUMBER_KINDS, PAYMENT_KINDS, ROLES, ROOM_KINDS, THEMES } from './codes';
 import { rxPaperSchema } from './rx';
 import { siteSettingsInput, siteSettingsSchema } from './sites';
 import { attendanceSettingsSchema } from './team';
@@ -161,13 +161,20 @@ export type Service = z.infer<typeof serviceSchema>;
 // ---- People
 export const staffReferenceSchema = z.object({
   roles: z.array(z.object({ code: z.enum(ROLES), name: z.string(), everyBranch: z.boolean() })),
+  /** `roles`: those that bring the module. `mayAdd`: this person may give it to somebody whose role does not. */
+  modules: z.array(z.object({ code: z.enum(MODULES), inPlan: z.boolean(), needsPatients: z.boolean(), roles: z.array(z.enum(ROLES)), mayAdd: z.boolean() })),
   specialties: z.array(z.object({ code: z.string(), name: z.string() })),
   /** How many people the plan includes. null: this person may not add anybody. */
   places: z.object({ used: z.number().int(), max: z.number().int() }).nullable(),
 });
 export type StaffReference = z.infer<typeof staffReferenceSchema>;
 
-const access = z.object({ fullName: label(120), roles: z.array(z.enum(ROLES)).min(1, 'Choose at least one role'), branchIds: z.array(z.uuid()).max(500) });
+/** How the modules of a person differ from what the roles bring. */
+const personModules = z.array(z.object({ code: z.enum(MODULES), on: z.boolean() })).max(MODULES.length);
+export type PersonModule = z.infer<typeof personModules>[number];
+const access = z.object({
+  fullName: label(120), roles: z.array(z.enum(ROLES)).min(1, 'Choose at least one role'), branchIds: z.array(z.uuid()).max(500), /** Missing: as they were. */ modules: personModules.optional(),
+});
 export const personInviteSchema = access.extend({
   email: z.email().max(254),
   /** How the person gets in the first time: a link by email, or a password the clinic hands over. */
@@ -198,7 +205,7 @@ export type PractitionerInput = z.infer<typeof practitionerInputSchema>;
 
 export const personSchema = z.object({
   id: z.uuid(), fullName: z.string(), email: z.string(), status: z.enum(['invited', 'active', 'disabled']), version: z.number().int(),
-  roles: z.array(z.enum(ROLES)), branchIds: z.array(z.uuid()), twoStep: z.boolean(), lastSignInAt: z.string().nullable(), /** Has not chosen an own password yet. */ temporaryUntil: z.string().nullable(),
+  roles: z.array(z.enum(ROLES)), branchIds: z.array(z.uuid()), modules: personModules, twoStep: z.boolean(), lastSignInAt: z.string().nullable(), /** Has not chosen an own password yet. */ temporaryUntil: z.string().nullable(),
   practitioner: z.object({
     id: z.uuid(), title: z.string().nullable(), registrationNo: z.string().nullable(), portalVisible: z.boolean(), about: z.string().nullable(), hasPhoto: z.boolean(), active: z.boolean(), version: z.number().int(),
     specialties: z.array(z.string()), services: z.array(z.object({ id: z.uuid(), price: z.string().nullable() })),

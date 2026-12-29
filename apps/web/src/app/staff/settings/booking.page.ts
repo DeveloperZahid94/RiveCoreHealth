@@ -36,7 +36,7 @@ import { injectNotices, refill, toggle } from './shared';
       </form>
     }
   `,
-  styles: `:host { display: block; max-inline-size: 48rem; }`,
+  styles: `:host { display: block; }`,
 })
 export default class BookingSettingsPage {
   private readonly api = inject(ClinicApi);

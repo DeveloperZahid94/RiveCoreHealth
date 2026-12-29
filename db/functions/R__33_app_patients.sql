@@ -165,8 +165,9 @@ END $$;
 -- ---- Finding and registering ----------------------------------------------------------------
 
 -- Every word must be in the name; or a phone, MRN or identity number. Nothing typed: the newest.
--- An old number of a merged record leads to the record that is in use.
-CREATE OR REPLACE FUNCTION app.patient_search(p_text text) RETURNS jsonb
+-- An old number of a merged record leads to the record that is in use. One page of 25, and how many there are.
+DROP FUNCTION IF EXISTS app.patient_search(text); -- it had no pages before
+CREATE OR REPLACE FUNCTION app.patient_search(p_text text, p_offset int) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
@@ -179,8 +180,8 @@ BEGIN
     PERFORM core.assert_tenant_readable();
     PERFORM core.assert_permission('patient.view');
     IF v_text = '' THEN
-        RETURN (SELECT coalesce(jsonb_agg(core.patient_line(p) ORDER BY p.id DESC), '[]')
-                  FROM (SELECT * FROM patient.patients WHERE tenant_id = v_t AND merged_into IS NULL ORDER BY id DESC LIMIT 25) p);
+        RETURN (SELECT jsonb_build_object('rows', coalesce(jsonb_agg(core.patient_line(p) ORDER BY p.id DESC), '[]'), 'total', (SELECT count(*) FROM patient.patients WHERE tenant_id = v_t AND merged_into IS NULL))
+                  FROM (SELECT * FROM patient.patients WHERE tenant_id = v_t AND merged_into IS NULL ORDER BY id DESC LIMIT 25 OFFSET p_offset) p);
     END IF;
     RETURN (
         WITH hit AS (
@@ -197,8 +198,8 @@ BEGIN
             SELECT coalesce(p.merged_into, p.id), 0 FROM patient.identifiers i JOIN patient.patients p ON p.tenant_id = i.tenant_id AND p.id = i.patient_id
              WHERE i.tenant_id = v_t AND lower(i.value) = v_text AND NOT p.restricted),
         best AS (SELECT id, min(rank) AS rank FROM hit GROUP BY id),
-        page AS (SELECT p, b.rank, lower(p.full_name) AS name FROM best b JOIN patient.patients p ON p.tenant_id = v_t AND p.id = b.id ORDER BY b.rank, lower(p.full_name), p.id LIMIT 25)
-        SELECT coalesce(jsonb_agg(core.patient_line(page.p) ORDER BY rank, name, (page.p).id), '[]') FROM page);
+        page AS (SELECT p, b.rank, lower(p.full_name) AS name FROM best b JOIN patient.patients p ON p.tenant_id = v_t AND p.id = b.id ORDER BY b.rank, lower(p.full_name), p.id LIMIT 25 OFFSET p_offset)
+        SELECT jsonb_build_object('rows', coalesce(jsonb_agg(core.patient_line(page.p) ORDER BY rank, name, (page.p).id), '[]'), 'total', (SELECT count(*) FROM best)) FROM page);
 END $$;
 
 CREATE OR REPLACE FUNCTION app.patient_duplicates_find(p_data jsonb) RETURNS jsonb

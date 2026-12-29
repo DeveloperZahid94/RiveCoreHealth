@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
 import type { VisitToBill } from '@rivecore/contracts';
-import { Alert } from '@rivecore/ui';
-import { FormState, TranslatePipe } from '@rivecore/web-core';
+import { Alert, Pager } from '@rivecore/ui';
+import { FormState, listPages, TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BillingApi } from '../billing-api';
 import { ClinicStore } from '../clinic.store';
@@ -10,17 +10,17 @@ import { ClinicStore } from '../clinic.store';
 /** Signed visits without an invoice. One click makes the draft and opens it (BL-1). */
 @Component({
   selector: 'rc-visits-to-bill',
-  imports: [Alert, DayPipe, TranslatePipe],
+  imports: [Alert, DayPipe, Pager, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
     @if (state.summary()) {<rc-alert [requestId]="state.requestId()">{{ state.summary() }}</rc-alert>}
     <ul>
-      @for (v of visits(); track v.encounterId) {
+      @for (v of pages.rows(); track v.encounterId) {
         <li><span>@if (withPatient()) {<strong>{{ v.patient.fullName }}</strong>&ngsp;<span class="rc-muted">{{ v.patient.mrn }}</span><br />}{{ v.day | day }}, {{ v.time }}&ngsp;<span class="rc-muted">{{ v.practitioner }}, {{ v.branch }}</span></span>
           @if (clinic.can('billing.create')) {<button type="button" class="rc-btn" [disabled]="busy() === v.encounterId" [attr.aria-label]="'staff.bill.makeFor' | t: { name: v.patient.fullName + ', ' + (v.day | day) }" (click)="make(v)">{{ 'staff.bill.make' | t }}</button>}</li>
       }
-    </ul>
+    </ul><rc-pager [of]="pages" />
   `,
   styles: `
     ul { margin: 0; padding: 0; list-style: none; }
@@ -31,6 +31,7 @@ import { ClinicStore } from '../clinic.store';
 export class VisitsToBill {
   readonly visits = input.required<VisitToBill[]>();
   readonly withPatient = input(true);
+  protected readonly pages = listPages(() => this.visits());
   private readonly api = inject(BillingApi);
   protected readonly clinic = inject(ClinicStore);
   protected readonly state = new FormState(inject(FormBuilder).group({}));

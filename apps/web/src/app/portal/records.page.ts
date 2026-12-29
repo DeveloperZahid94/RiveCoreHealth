@@ -1,8 +1,8 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, inject, Injector, resource, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import type { PortalPerson, PortalPlan } from '@rivecore/contracts';
-import { Alert, Dialog, EmptyState, Icon, LoadState } from '@rivecore/ui';
-import { I18n, ToastService, TranslatePipe } from '@rivecore/web-core';
+import { Alert, Dialog, EmptyState, Icon, LoadState, Pager } from '@rivecore/ui';
+import { I18n, listPages, ToastService, TranslatePipe } from '@rivecore/web-core';
 import { PortalFiles } from './files';
 import { PersonForm } from './person-form';
 import { PortalApi } from './portal-api';
@@ -13,7 +13,7 @@ import { Unlock } from './unlock';
 /** Prescriptions, documents, estimates and bills of one person (PP-6 to PP-8). */
 @Component({
   selector: 'rc-portal-records-page',
-  imports: [Alert, DayPipe, Dialog, EmptyState, Icon, LoadState, MoneyPipe, PersonForm, PortalFiles, RouterLink, TranslatePipe, Unlock],
+  imports: [Alert, DayPipe, Dialog, EmptyState, Icon, LoadState, MoneyPipe, Pager, PersonForm, PortalFiles, RouterLink, TranslatePipe, Unlock],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './records.page.html',
   styles: `
@@ -37,6 +37,7 @@ export default class RecordsPage {
   private readonly visible = computed(() => (this.person()?.verified && !this.person()?.closed ? this.person()?.patientId : undefined));
   protected readonly records = resource({ params: () => this.visible(), loader: ({ params }) => this.api.records(params) });
   protected readonly bills = resource({ params: () => this.visible(), loader: ({ params }) => this.api.bills(params) });
+  protected readonly invoices = listPages(() => (this.bills.hasValue() ? this.bills.value().invoices : []));
   constructor() {
     // "Bills" on "My page" leads here: they load late, so the browser cannot find them itself.
     const wanted = inject(ActivatedRoute).snapshot.fragment === 'bills', injector = inject(Injector);

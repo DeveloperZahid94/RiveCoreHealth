@@ -1,4 +1,4 @@
-:host { display: block; max-inline-size: 64rem; margin-block-start: var(--rc-space-4); }
+:host { display: block; margin-block-start: var(--rc-space-4); }
 fieldset { min-inline-size: 0; margin: 0; } .all { padding: 0; border: 0; } fieldset.rc-card { border: 1px solid var(--rc-border); } legend { float: inline-start; inline-size: 100%; margin-block-end: var(--rc-space-3); padding: 0; font-weight: 600; }
 ul, ol { margin: 0; padding: 0; list-style: none; } small { color: var(--rc-text-muted); font-size: var(--rc-text-sm); }
 .choices { clear: both; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: var(--rc-space-4); }

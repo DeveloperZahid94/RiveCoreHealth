@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, resource, signal, viewChild } from '@angular/core';
 import { localDay } from '@rivecore/domain';
-import { EmptyState, Field, Icon, InputDirective, LoadState, Stat, TableCards } from '@rivecore/ui';
-import { TranslatePipe } from '@rivecore/web-core';
+import { EmptyState, Field, Icon, InputDirective, LoadState, Pager, Stat, TableCards } from '@rivecore/ui';
+import { serverPages, TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BranchPicker } from '../branch-picker';
 import { BranchStore } from '../branch.store';
@@ -17,15 +17,15 @@ import { EXPENSE_STATUS } from './expense-text';
 /** What the clinic spends, and what is still to pay (EX-1 to EX-5). */
 @Component({
   selector: 'rc-expense-list',
-  imports: [BranchPicker, DayPipe, EmptyState, ExpenseDetail, ExpenseForm, Field, Icon, InputDirective, LoadState, MoneyPipe, Stat, TableCards, TranslatePipe],
+  imports: [BranchPicker, DayPipe, EmptyState, ExpenseDetail, ExpenseForm, Field, Icon, InputDirective, LoadState, MoneyPipe, Pager, Stat, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
     <div class="rc-page-head"><h1 class="rc-page-title">{{ 'staff.nav.expenses' | t }}</h1>
       <div class="rc-row"><rc-branch-picker />@if (!clinic.readOnly()) {<button type="button" class="rc-btn rc-btn-primary" [disabled]="!branch.id() || !options.hasValue()" (click)="form().open()"><rc-icon name="plus" />{{ 'staff.expense.add' | t }}</button>}</div></div>
     <p class="rc-muted">{{ 'staff.expense.text' | t }}</p>
-    @if (data.hasValue()) {
-      @let d = data.value();
+    @if (list.data.hasValue()) {
+      @let d = list.data.value();
       <ul class="rc-stats">
         <li><rc-stat icon="wallet" tone="brand" [value]="d.total | money" [label]="(view() === 'open' ? 'staff.expense.sumShown' : 'staff.expense.sumTime') | t" /></li>
         <li><rc-stat icon="clock" [tone]="d.openCount ? 'warning' : 'success'" [value]="d.open | money" [label]="'staff.expense.toPay' | t: { n: d.openCount }" /></li>
@@ -45,20 +45,19 @@ import { EXPENSE_STATUS } from './expense-text';
       <rc-field [label]="'staff.expense.payee' | t"><select #p rcInput (change)="payee.set(p.value)"><option value="">{{ 'staff.frame.all' | t }}</option>@for (x of options.value()?.payees; track x.id) {<option [value]="x.id">{{ x.name }}</option>}</select></rc-field>
       <rc-field [label]="'staff.expense.search' | t"><input #s rcInput type="search" maxlength="100" autocomplete="off" (change)="text.set(s.value)" /></rc-field>
     </div>
-    <rc-load-state [of]="data" />
-    @if (data.hasValue()) {
-      @let d = data.value();
-      @if (d.rows.length) {
+    <rc-load-state [of]="list.data" />
+    @if (list.data.hasValue()) {
+      @if (list.rows().length) {
         <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'staff.nav.expenses' | t"><table class="rc-table">
           <thead><tr><th scope="col">{{ 'staff.expense.category' | t }}</th><th scope="col">{{ 'staff.expense.day' | t }}</th><th scope="col">{{ 'staff.expense.payee' | t }}</th><th scope="col">{{ 'staff.field.status' | t }}</th><th scope="col" class="rc-num">{{ 'staff.expense.amount' | t }}</th><th scope="col">{{ 'staff.action' | t }}</th></tr></thead>
-          <tbody>@for (e of d.rows; track e.id) {
+          <tbody>@for (e of list.rows(); track e.id) {
             <tr [class.gone]="e.status === 'reversed'"><th scope="row">{{ e.category }}@if (e.files) {<rc-icon name="image" /><span class="rc-spoken">, {{ 'staff.expense.receiptCount' | t: { n: e.files } }}</span>}@if (e.note) {<br /><span class="rc-muted note">{{ e.note }}</span>}</th>
               <td class="rc-date">{{ e.day | day }}</td><td>{{ e.payee }}</td>
               <td><span class="rc-badge" [class]="status[e.status].badge"><rc-icon [name]="status[e.status].icon" />{{ status[e.status].label | t }}</span>@if (e.dueOn && e.status !== 'paid' && e.status !== 'reversed') {<br /><span class="rc-muted">{{ 'staff.expense.until' | t: { day: (e.dueOn | day) } }}</span>}</td>
               <td class="rc-num amount">{{ e.amount | money }}@if (e.status === 'partly_paid' || (e.status === 'overdue' && e.due !== e.amount)) {<br /><span class="rc-muted">{{ 'staff.expense.left' | t: { amount: (e.due | money) } }}</span>}</td>
               <td><button type="button" class="rc-btn" [attr.aria-label]="'staff.openLabel' | t: { name: e.category + ', ' + (e.amount | money) }" (click)="detail().show(e.id)">{{ 'staff.open' | t }}</button></td></tr>
           }</tbody></table></div>
-        @if (d.count > d.rows.length) {<p class="rc-muted">{{ 'staff.expense.many' | t: { n: d.rows.length, all: d.count } }}</p>}
+        <rc-pager [of]="list" />
       } @else {<rc-empty-state icon="wallet" [heading]="'staff.expense.none' | t" [text]="'staff.expense.noneText' | t" />}
     }
     <rc-expense-form [branch]="branch.id()" [today]="today()" [options]="options.value()" (saved)="reload()" />
@@ -81,17 +80,18 @@ export default class ExpenseListPage {
   protected readonly payee = signal('');
   protected readonly text = signal('');
   protected readonly options = resource({ loader: () => this.api.options() });
-  protected readonly data = resource({
+  protected readonly list = serverPages({
     params: () => { const branch = this.branch.id(); return branch ? { branch, search: { from: this.from(), to: this.to(), status: this.view(), category: this.category() || undefined, payeeId: this.payee() || undefined, text: this.text() || undefined } } : undefined; },
-    loader: ({ params: p }) => this.api.find(p.branch, p.search),
+    load: (p, { offset }) => this.api.find(p.branch, { ...p.search, offset }),
+    total: (d) => d.count,
   });
-  protected readonly late = computed(() => this.data.hasValue() && Number(this.data.value().overdue) > 0);
+  protected readonly late = computed(() => this.list.data.hasValue() && Number(this.list.data.value().overdue) > 0);
 
   constructor() {
-    onLiveChange(this.branch.id, ['expense.changed'], () => this.data.reload());
+    onLiveChange(this.branch.id, ['expense.changed'], () => this.list.data.reload());
   }
   protected reload(): void {
-    this.data.reload();
+    this.list.data.reload();
     this.options.reload();
   }
 }

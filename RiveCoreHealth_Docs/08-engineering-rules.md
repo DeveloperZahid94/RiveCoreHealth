@@ -136,6 +136,7 @@ These are the non-negotiable rules of the project. Each has an ID so reviews and
 | U-12 | Dates and times are shown in the branch's time zone |
 | U-13 | What a person chose exists once. Parts of a page share one object or report the tap; they never change a copy of their own, which can be a moment old. (A tooth that was cleared came back this way) |
 | U-14 | A page that grows past two screens gets tabs (`rc-tabs`) or dialogs, not more cards below. A section with more than seven pages uses `rc-section`. A component with a `.rc-table` imports `TableCards` |
+| U-15 | Every list that can pass 25 rows has pages: `serverPages()` when it grows with the clinic (the server sends one page only), `listPages()` when it is short enough to load at once, and `<rc-pager>` right after it. A search looks through all pages, on the server too. Never load everything to filter it in the browser |
 
 ## 8.9 Quality and process (Q)
 

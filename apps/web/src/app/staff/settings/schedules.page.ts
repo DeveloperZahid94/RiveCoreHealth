@@ -14,7 +14,7 @@ import { injectNotices, orNull, refill } from './shared';
   imports: [Alert, DatePipe, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TableCards, TranslatePipe, WeekHours],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './schedules.page.html',
-  styles: `:host { display: block; max-inline-size: 60rem; } ul { margin: 0; padding-inline-start: var(--rc-space-6); } tbody th { white-space: nowrap; }`,
+  styles: `:host { display: block; } ul { margin: 0; padding-inline-start: var(--rc-space-6); } tbody th { white-space: nowrap; }`,
 })
 export default class SchedulesPage {
   /** From the query string: practitioner and branch. */

@@ -18,7 +18,7 @@ import { ClinicStore } from '../clinic.store';
     @if (portal.value() === false) {<rc-alert kind="info">{{ 'staff.website.closed' | t }}&ngsp;<a routerLink="/settings/portal">{{ 'staff.portal.title' | t }}</a></rc-alert>}
     <rc-site-editor [source]="source" />
   `,
-  styles: ':host { display: block; max-inline-size: 64rem; }',
+  styles: ':host { display: block; }',
 })
 export default class WebsitePage {
   private readonly api = inject(ClinicApi);

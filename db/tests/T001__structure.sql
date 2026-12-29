@@ -94,7 +94,7 @@ BEGIN
     SELECT string_agg(c.oid::regclass::text, ', ') INTO v
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE c.relkind IN ('r','p') AND n.nspname = ANY (table_schemas)
-      AND c.oid NOT IN ('core.user_roles'::regclass, 'core.user_branches'::regclass, 'core.branch_hours'::regclass, 'core.branch_holidays'::regclass,
+      AND c.oid NOT IN ('core.user_roles'::regclass, 'core.user_branches'::regclass, 'core.user_modules'::regclass, 'core.branch_hours'::regclass, 'core.branch_holidays'::regclass,
                         'clinic.practitioner_specialties'::regclass, 'clinic.practitioner_services'::regclass, 'clinic.schedules'::regclass,
                         'patient.identifiers'::regclass, 'patient.contacts'::regclass, 'patient.restricted_to'::regclass,
                         'emr.diagnoses'::regclass, 'emr.encounter_procedures'::regclass, 'emr.prescription_items'::regclass, 'emr.treatment_plan_items'::regclass, 'bill.invoice_items'::regclass, 'hr.places'::regclass, 'hr.leave_allowances'::regclass, 'inv.purchase_order_items'::regclass, 'core.import_rows'::regclass, 'core.site_pictures'::regclass)

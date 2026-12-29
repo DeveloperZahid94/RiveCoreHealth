@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, res
 import { RouterLink } from '@angular/router';
 import type { TeamToday } from '@rivecore/contracts';
 import { localDay } from '@rivecore/domain';
-import { Alert, Avatar, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, Stat } from '@rivecore/ui';
-import { TranslatePipe } from '@rivecore/web-core';
+import { Alert, Avatar, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, Pager, Stat } from '@rivecore/ui';
+import { listPages, TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BranchPicker } from '../branch-picker';
 import { BranchStore } from '../branch.store';
@@ -19,7 +19,7 @@ type Person = TeamToday['people'][number];
 /** Who is here on one day (AT-6). Changes by itself when somebody checks in. */
 @Component({
   selector: 'rc-team-day',
-  imports: [Alert, Avatar, BranchPicker, DayFacts, DayPipe, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, RouterLink, ShiftCard, ShiftForm, Stat, TranslatePipe],
+  imports: [Alert, Avatar, BranchPicker, DayFacts, DayPipe, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, Pager, RouterLink, ShiftCard, ShiftForm, Stat, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
@@ -31,10 +31,10 @@ type Person = TeamToday['people'][number];
       @if (d.asked) {<rc-alert kind="info">{{ 'staff.team.leave.waiting' | t: { n: d.asked } }}&ngsp;<a routerLink="/team/leave">{{ 'staff.team.leave.answer' | t }}</a></rc-alert>}
       <ul class="rc-stats">@for (c of counts(); track c.label) {<li><rc-stat [icon]="c.icon" [tone]="c.n ? c.tone : 'plain'" [value]="c.n" [label]="c.label | t" /></li>}</ul>
       @if (d.people.length) {
-        <ul class="people">@for (p of d.people; track p.id) {
+        <ul class="people">@for (p of pages.rows(); track p.id) {
           <li class="rc-card"><rc-avatar [name]="p.name" /><div class="who"><h2>{{ p.name }}</h2><rc-day-facts [day]="p" /></div>
             <button type="button" class="rc-btn" [attr.aria-label]="'staff.openLabel' | t: { name: p.name }" (click)="show(p)">{{ 'staff.open' | t }}</button></li>
-        }</ul>
+        }</ul><rc-pager [of]="pages" />
       } @else {<rc-empty-state icon="badge" [heading]="'staff.team.nobody' | t" [text]="'staff.team.nobodyText' | t"><a class="rc-btn rc-btn-primary" routerLink="/team/people">{{ 'staff.team.people' | t }}</a></rc-empty-state>}
     }
     <rc-dialog #one [heading]="open()?.name ?? ''" [wide]="true" (closed)="id.set('')">
@@ -62,6 +62,7 @@ export default class TeamDayPage {
   protected readonly today = computed(() => localDay(new Date(), this.branch.branch()?.timezone ?? 'UTC'));
   protected readonly day = linkedSignal(() => this.today());
   protected readonly data = resource({ params: () => { const branch = this.branch.id(); return branch ? { branch, day: this.day() } : undefined; }, loader: ({ params: p }) => this.api.day(p.branch, p.day) });
+  protected readonly pages = listPages(() => (this.data.hasValue() ? this.data.value().people : []));
   protected readonly id = signal('');
   protected readonly open = computed(() => (this.data.hasValue() ? this.data.value().people.find((p) => p.id === this.id()) : undefined));
   protected readonly counts = computed(() => {

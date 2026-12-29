@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { type InventoryOptions, LOCATION_KINDS, type LocationKind } from '@rivecore/contracts';
-import { Alert, Dialog, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
-import { FormState, TranslatePipe } from '@rivecore/web-core';
+import { Alert, Dialog, Field, Icon, InputDirective, LoadState, Pager, TableCards } from '@rivecore/ui';
+import { FormState, listPages, TranslatePipe } from '@rivecore/web-core';
 import { BranchStore } from '../branch.store';
 import { ClinicStore } from '../clinic.store';
 import { injectSaved, orNull } from '../forms';
@@ -15,7 +15,7 @@ type Place = InventoryOptions['locations'][number];
 /** From whom the clinic buys, and where it keeps things (IN-2, IN-3). */
 @Component({
   selector: 'rc-suppliers-page',
-  imports: [Alert, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, TableCards, TranslatePipe],
+  imports: [Alert, Dialog, Field, Icon, InputDirective, LoadState, Pager, ReactiveFormsModule, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
@@ -26,17 +26,17 @@ type Place = InventoryOptions['locations'][number];
         <div class="rc-page-head"><h2 id="s-sup">{{ 'staff.supplier.list' | t }}</h2>@if (manages()) {<button type="button" class="rc-btn" (click)="edit(null)"><rc-icon name="plus" />{{ 'staff.supplier.add' | t }}</button>}</div>
         <div class="rc-table-wrap" tabindex="0" role="region" aria-labelledby="s-sup"><table class="rc-table">
           <thead><tr><th scope="col">{{ 'staff.field.name' | t }}</th><th scope="col">{{ 'staff.supplier.contact' | t }}</th><th scope="col">{{ 'staff.supplier.phone' | t }}</th><th scope="col">{{ 'staff.supplier.email' | t }}</th>@if (manages()) {<th scope="col">{{ 'staff.action' | t }}</th>}</tr></thead>
-          <tbody>@for (s of places.suppliers(); track s.id) {
+          <tbody>@for (s of pages.rows(); track s.id) {
             <tr><th scope="row">{{ s.name }}</th><td>{{ s.contact }}</td><td>{{ s.phone }}</td><td>{{ s.email }}</td>@if (manages()) {<td><button type="button" class="rc-btn" [attr.aria-label]="'staff.editLabel' | t: { name: s.name }" (click)="edit(s)">{{ 'staff.edit' | t }}</button></td>}</tr>
-          } @empty {<tr><td colspan="5">{{ 'staff.supplier.none' | t }}</td></tr>}</tbody></table></div></section>
+          } @empty {<tr><td colspan="5">{{ 'staff.supplier.none' | t }}</td></tr>}</tbody></table></div><rc-pager [of]="pages" /></section>
       <section class="rc-card rc-stack" aria-labelledby="s-pla">
         <div class="rc-page-head"><h2 id="s-pla">{{ 'staff.place.title' | t }}</h2>@if (manages()) {<button type="button" class="rc-btn" (click)="editPlace(null)"><rc-icon name="plus" />{{ 'staff.place.add' | t }}</button>}</div>
         <p class="rc-muted">{{ 'staff.place.text' | t }}</p>
         <div class="rc-table-wrap" tabindex="0" role="region" aria-labelledby="s-pla"><table class="rc-table">
           <thead><tr><th scope="col">{{ 'staff.field.name' | t }}</th><th scope="col">{{ 'staff.field.kind' | t }}</th><th scope="col">{{ 'staff.branch' | t }}</th>@if (manages()) {<th scope="col">{{ 'staff.action' | t }}</th>}</tr></thead>
-          <tbody>@for (p of mine(); track p.id) {
+          <tbody>@for (p of placePages.rows(); track p.id) {
             <tr><th scope="row">{{ p.name }}</th><td>{{ kindLabel[p.kind] | t }}</td><td>{{ p.branch }}</td>@if (manages()) {<td><button type="button" class="rc-btn" [attr.aria-label]="'staff.editLabel' | t: { name: p.name }" (click)="editPlace(p)">{{ 'staff.edit' | t }}</button></td>}</tr>
-          }</tbody></table></div></section>
+          }</tbody></table></div><rc-pager [of]="placePages" /></section>
     }
     <rc-dialog #supplierDialog [heading]="supplier()?.name ?? ('staff.supplier.add' | t)">
       <form id="supplier-form" class="rc-stack" [formGroup]="form" (ngSubmit)="save()" novalidate>
@@ -74,7 +74,9 @@ export default class SuppliersPage {
   protected readonly branches = inject(BranchStore);
   protected readonly manages = inject(ClinicStore).movesStock;
   protected readonly places = injectPlaces();
+  protected readonly pages = listPages(() => this.places.suppliers());
   protected readonly mine = computed(() => this.places.all().filter((l) => l.mine));
+  protected readonly placePages = listPages(() => this.mine());
   protected readonly kinds = LOCATION_KINDS;
   protected readonly kindLabel = LOCATION_LABEL;
 

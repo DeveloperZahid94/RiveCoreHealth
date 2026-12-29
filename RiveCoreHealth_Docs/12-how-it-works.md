@@ -80,6 +80,8 @@ A person can have several roles. In a small clinic the owner is often also the d
 
 **Example: adding Rosa at reception.** The owner opens Settings, Staff, Add person, and enters her name, email and role. For the first sign-in there are two ways: an invitation by email, or a temporary password that is shown once and handed over. With a temporary password Rosa has to choose her own before anything opens. The page shows "4 of 15 places in your plan are used"; when all places are taken, nobody can be added until somebody is made inactive or deleted, or the Super Admin raises the limit.
 
+**Example: what Rosa sees.** Her role Receptionist ticks Patients, Appointments and Billing. The owner unticks Billing, because the cashier does that, and ticks Stock. Rosa's menu now shows Stock and no Billing, and the server refuses her invoices too. The list of staff says "Without Billing" and "With Stock".
+
 **Example: Rosa leaves.** If she is away for some months, the owner makes her inactive: she cannot sign in, and her place in the plan is free. If she does not come back, the owner deletes her. She disappears from the lists, but the payments she took still show her name.
 
 **Example: another currency.** Under Settings, Clinic, Currency the owner chooses rupees instead of dollars. The numbers stay as they are: 100 dollars becomes 100 rupees. If there are already invoices, the page warns first.

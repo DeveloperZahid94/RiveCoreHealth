@@ -17,7 +17,7 @@ import { PlatformApi } from './platform-api';
     <p class="rc-muted">{{ 'platform.website.text' | t }}</p>
     <rc-site-editor [source]="source" [readonly]="!api.isSuperAdmin()" />
   `,
-  styles: ':host { display: block; max-inline-size: 64rem; } .back { margin-inline-start: calc(-1 * var(--rc-space-4)); }',
+  styles: ':host { display: block; } .back { margin-inline-start: calc(-1 * var(--rc-space-4)); }',
 })
 export default class ClinicWebsitePage {
   readonly id = input.required<string>();

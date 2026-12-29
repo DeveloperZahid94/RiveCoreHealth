@@ -5,9 +5,21 @@
 -- =============================================================================
 \set ON_ERROR_STOP on
 BEGIN;
+-- Do these roles bring this module?
+CREATE OR REPLACE FUNCTION core.roles_open(p_roles text[], p_module text) RETURNS boolean
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$ SELECT EXISTS (SELECT 1 FROM core.module_permissions x JOIN core.role_permissions rp ON rp.permission_code = x.permission_code
+                      WHERE x.module_code = p_module AND x.opens AND rp.role_code = ANY (p_roles)) $$;
+-- Whoever works for the whole clinic adds any module; a branch manager only those they have themselves.
+CREATE OR REPLACE FUNCTION core.may_add_module(p_module text) RETURNS boolean
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$ SELECT core.has_permission('staff.manage') AND (core.has_permission('branch.all')
+          OR NOT EXISTS (SELECT 1 FROM core.module_permissions x WHERE x.module_code = p_module AND x.given AND NOT core.has_permission(x.permission_code))) $$;
 SET LOCAL ROLE rivecore_exec;
 
--- Roles (and which work in every branch) and specialties, for the forms.
+-- Roles (and which work in every branch), modules and specialties, for the forms.
 CREATE OR REPLACE FUNCTION app.staff_reference_get() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
@@ -20,6 +32,11 @@ BEGIN
                             SELECT 1 FROM core.role_permissions rp WHERE rp.role_code = r.code AND rp.permission_code = 'branch.all'))
                     ORDER BY array_position(ARRAY['owner', 'admin', 'branch_manager', 'doctor', 'nurse', 'receptionist', 'pharmacist', 'inventory_manager', 'cashier', 'accountant'], r.code))
                     FROM core.roles r WHERE r.code !~ '^support'),
+        -- What a person can be given or not, which roles bring it, and whether this person may add it.
+        'modules', (SELECT jsonb_agg(jsonb_build_object('code', m.code, 'needsPatients', m.needs_patients,
+                            'inPlan', m.features = '{}' OR EXISTS (SELECT 1 FROM unnest(m.features) f WHERE core.has_feature(f)),
+                            'roles', (SELECT coalesce(jsonb_agg(r.code ORDER BY r.code), '[]') FROM core.roles r WHERE r.code !~ '^support' AND core.roles_open(ARRAY[r.code], m.code)),
+                            'mayAdd', core.may_add_module(m.code)) ORDER BY m.position) FROM core.modules m),
         'specialties', (SELECT jsonb_agg(jsonb_build_object('code', s.code, 'name', s.name) ORDER BY s.name) FROM clinic.specialties s),
         -- For who may add people: how many the plan includes.
         'places', CASE WHEN core.has_permission('staff.manage') THEN jsonb_build_object('used', core.staff_count(), 'max', (SELECT max_staff FROM core.tenant_limits(core.current_tenant()))) END);
@@ -57,6 +74,40 @@ BEGIN
     IF NOT core.can_manage_user(p_user) THEN PERFORM core.raise_stale(false, 'person'); END IF;
 END $$;
 
+-- Stores how the modules of a person differ from what the roles bring; p_modules NULL: as they were.
+CREATE OR REPLACE FUNCTION core.user_modules_set(p_user uuid, p_roles text[], p_modules jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE v_t uuid := core.current_tenant(); v_old text[]; v_new jsonb; v_patients boolean;
+BEGIN
+    v_old := ARRAY(SELECT module_code FROM core.user_modules WHERE tenant_id = v_t AND user_id = p_user AND allowed);
+    IF p_modules IS NULL THEN
+        p_modules := (SELECT coalesce(jsonb_agg(jsonb_build_object('code', module_code, 'on', allowed)), '[]') FROM core.user_modules WHERE tenant_id = v_t AND user_id = p_user);
+    END IF;
+    IF EXISTS (SELECT 1 FROM jsonb_array_elements(p_modules) x WHERE NOT EXISTS (SELECT 1 FROM core.modules m WHERE m.code = x ->> 'code'))
+       OR (SELECT count(*) <> count(DISTINCT x ->> 'code') FROM jsonb_array_elements(p_modules) x) THEN
+        RAISE EXCEPTION 'Unknown module' USING ERRCODE = 'RC400', HINT = 'invalid_input';
+    END IF;
+    -- An owner sees everything the roles bring: nobody can lock an owner out.
+    SELECT coalesce(jsonb_agg(x ORDER BY x ->> 'code'), '[]') INTO v_new FROM jsonb_array_elements(p_modules) x
+     WHERE 'owner' <> ALL (p_roles) AND (x ->> 'on')::boolean <> core.roles_open(p_roles, x ->> 'code');
+    IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_new) x WHERE (x ->> 'on')::boolean AND x ->> 'code' <> ALL (v_old) AND NOT core.may_add_module(x ->> 'code')) THEN
+        RAISE EXCEPTION 'You can only add modules you use yourself' USING ERRCODE = 'RC403', HINT = 'permission_denied';
+    END IF;
+    -- Visits without patients would lead nowhere. An accountant reads invoices without them: that is what the role brings.
+    v_patients := coalesce((SELECT (x ->> 'on')::boolean FROM jsonb_array_elements(v_new) x WHERE x ->> 'code' = 'patients'), core.roles_open(p_roles, 'patients'));
+    IF NOT v_patients AND EXISTS (
+        SELECT 1 FROM core.modules m LEFT JOIN jsonb_array_elements(v_new) x ON x ->> 'code' = m.code
+         WHERE m.needs_patients AND coalesce((x ->> 'on')::boolean, core.roles_open(p_roles, m.code))
+           AND ((x ->> 'on')::boolean OR core.roles_open(p_roles, 'patients'))) THEN
+        RAISE EXCEPTION 'Appointments, visits, billing and the pharmacy need the module Patients' USING ERRCODE = 'RC422', HINT = 'needs_patients';
+    END IF;
+    DELETE FROM core.user_modules WHERE tenant_id = v_t AND user_id = p_user;
+    INSERT INTO core.user_modules (tenant_id, user_id, module_code, allowed) SELECT v_t, p_user, x ->> 'code', (x ->> 'on')::boolean FROM jsonb_array_elements(v_new) x;
+    RETURN v_new;
+END $$;
+
 SET LOCAL ROLE rivecore_exec;
 
 CREATE OR REPLACE FUNCTION app.staff_list() RETURNS jsonb
@@ -70,6 +121,7 @@ BEGIN
                 'id', u.id, 'fullName', u.full_name, 'email', u.email, 'status', u.status, 'version', u.version,
                 'roles', (SELECT coalesce(jsonb_agg(r.role_code ORDER BY r.role_code), '[]') FROM core.user_roles r WHERE r.tenant_id = u.tenant_id AND r.user_id = u.id),
                 'branchIds', (SELECT coalesce(jsonb_agg(b.branch_id), '[]') FROM core.user_branches b WHERE b.tenant_id = u.tenant_id AND b.user_id = u.id),
+                'modules', (SELECT coalesce(jsonb_agg(jsonb_build_object('code', m.module_code, 'on', m.allowed) ORDER BY m.module_code), '[]') FROM core.user_modules m WHERE m.tenant_id = u.tenant_id AND m.user_id = u.id),
                 'twoStep', coalesce(a.two_step, false), 'lastSignInAt', a.last_sign_in_at, 'temporaryUntil', a.temporary_until,
                 'practitioner', (SELECT jsonb_build_object(
                         'id', p.id, 'title', p.title, 'registrationNo', p.registration_no, 'portalVisible', p.portal_visible, 'about', p.about, 'hasPhoto', p.photo_file_id IS NOT NULL, 'active', p.archived_at IS NULL, 'version', p.version,
@@ -92,7 +144,7 @@ DECLARE
     v_t uuid := core.current_tenant(); v_id uuid := p_id;
     v_roles text[] := ARRAY(SELECT DISTINCT jsonb_array_elements_text(p_data -> 'roles'));
     v_branches uuid[] := ARRAY(SELECT DISTINCT jsonb_array_elements_text(p_data -> 'branchIds')::uuid);
-    v_everywhere boolean;
+    v_everywhere boolean; v_modules jsonb;
 BEGIN
     PERFORM core.assert_tenant_writable();
     PERFORM core.assert_permission('staff.manage');
@@ -131,7 +183,8 @@ BEGIN
     END IF;
     INSERT INTO core.user_roles (tenant_id, user_id, role_code) SELECT v_t, v_id, unnest(v_roles) ON CONFLICT DO NOTHING;
     INSERT INTO core.user_branches (tenant_id, user_id, branch_id) SELECT v_t, v_id, unnest(v_branches) ON CONFLICT DO NOTHING;
-    PERFORM core.audit(CASE WHEN p_id IS NOT NULL THEN 'staff.updated' WHEN p_invitation IS NULL THEN 'staff.added' ELSE 'staff.invited' END, 'user', v_id, jsonb_build_object('roles', v_roles, 'branches', v_branches));
+    v_modules := core.user_modules_set(v_id, v_roles, p_data -> 'modules');
+    PERFORM core.audit(CASE WHEN p_id IS NOT NULL THEN 'staff.updated' WHEN p_invitation IS NULL THEN 'staff.added' ELSE 'staff.invited' END, 'user', v_id, jsonb_build_object('roles', v_roles, 'branches', v_branches, 'modules', v_modules));
     RETURN CASE WHEN p_id IS NULL AND p_invitation IS NOT NULL THEN core.account_invite(v_id, p_invitation) ELSE jsonb_build_object('id', v_id) END;
 EXCEPTION WHEN unique_violation THEN
     -- The same answer whether the address is used here or in another clinic.

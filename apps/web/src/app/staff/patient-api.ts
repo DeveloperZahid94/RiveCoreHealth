@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
-  API_BASE, type ConsentKind, type DocumentInput, type HealthKind, type Patient, type PatientDocument, type PatientInput, type PatientLine, type PatientStatus, type Saved,
+  API_BASE, type ConsentKind, type DocumentInput, type HealthKind, type Patient, type PatientDocument, type PatientInput, type PatientLine, type PatientPage, type PatientStatus, type Saved,
   type Severity, type TimelineEntry,
 } from '@rivecore/contracts';
 import { ApiError, I18n } from '@rivecore/web-core';
@@ -21,7 +21,7 @@ export class PatientApi {
   private post = <T = null>(path: string, body: unknown = {}) => firstValueFrom(this.http.post<T>(this.url(path), body));
   private put = <T = null>(path: string, body: unknown) => firstValueFrom(this.http.put<T>(this.url(path), body));
 
-  search = (text: string) => this.post<PatientLine[]>('patients/search', { text });
+  search = (text: string, offset = 0) => this.post<PatientPage>('patients/search', { text, offset });
   duplicates = (data: { fullName: string; birthDate: string; phone: string }) => this.post<PatientLine[]>('patients/duplicates', data);
   register = (data: PatientInput & { branchId: string; duplicateOk: boolean }) => this.post<Saved>('patients', data);
   patient = (id: string) => this.get<Patient>(`patients/${id}`);

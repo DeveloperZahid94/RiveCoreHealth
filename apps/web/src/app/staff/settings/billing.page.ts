@@ -18,7 +18,7 @@ const NUMBER_LABEL: Record<NumberKind, string> = { patient: 'staff.number.patien
   imports: [Alert, BillingRules, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, TableCards, TabPage, TabPages, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './billing.page.html',
-  styles: `:host { display: block; max-inline-size: 60rem; }`,
+  styles: `:host { display: block; }`,
 })
 export default class BillingSettingsPage {
   private readonly api = inject(ClinicApi);

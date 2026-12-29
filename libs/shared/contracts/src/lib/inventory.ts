@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { prescriptionDocumentSchema } from './clinical';
-import { optionalEmail, optionalText } from './clinic';
+import { offset, optionalEmail, optionalText, pageOf } from './clinic';
 import { ADJUST_REASONS, FREQUENCIES, ITEM_KINDS, LOCATION_KINDS, ORDER_STATUSES, ROUTES, STOCK_DOCUMENT_KINDS, STOCK_MOVES } from './codes';
 import { patientLineSchema } from './patient';
 
@@ -41,6 +41,9 @@ export const itemSchema = z.object({
   controlled: z.boolean(), category: text, unit: z.string(), packSize: count, barcode: text, price: text, taxRateId: z.uuid().nullable(), reorderLevel: text,
 });
 export type Item = z.infer<typeof itemSchema>;
+export const itemsQuerySchema = z.object({ text: z.string().trim().max(80).default(''), offset });
+export const itemPageSchema = pageOf(itemSchema);
+export type ItemPage = z.infer<typeof itemPageSchema>;
 
 const batchSchema = z.object({
   id: z.uuid(), number: text, expiresOn: text, quantity: z.string(), locationId: z.uuid(), location: z.string(), unitCost: z.string(), price: text, supplier: text, state: z.enum(['ok', 'near', 'expired']),
@@ -73,9 +76,9 @@ export type InventoryOptions = z.infer<typeof inventoryOptionsSchema>;
 // ---- Stock on hand
 export const STOCK_VIEWS = ['all', 'low', 'expiring', 'expired'] as const;
 export type StockView = (typeof STOCK_VIEWS)[number];
-export const stockQuerySchema = z.object({ view: z.enum(STOCK_VIEWS).default('all'), text: z.string().trim().max(80).default('') });
+export const stockQuerySchema = z.object({ view: z.enum(STOCK_VIEWS).default('all'), text: z.string().trim().max(80).default(''), offset });
 export const stockSchema = z.object({
-  value: z.string(), low: count, expiring: count, expired: count, more: z.boolean(),
+  value: z.string(), low: count, expiring: count, expired: count, total: count,
   rows: z.array(z.object({
     id: z.uuid(), name: z.string(), category: text, unit: z.string(), packSize: count, price: text, reorderLevel: text, quantity: z.string(), near: z.string(), expired: z.string(), value: z.string(), nextExpiry: text, low: z.boolean(),
   })),

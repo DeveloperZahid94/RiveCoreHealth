@@ -29,9 +29,7 @@ BEGIN
             'user', (SELECT jsonb_build_object(
                         'id', u.id, 'fullName', u.full_name, 'email', u.email,
                         'roles', (SELECT coalesce(jsonb_agg(ur.role_code ORDER BY ur.role_code), '[]') FROM core.user_roles ur WHERE ur.tenant_id = u.tenant_id AND ur.user_id = u.id AND ur.role_code !~ '^support'),
-                        'permissions', (SELECT coalesce(jsonb_agg(DISTINCT rp.permission_code), '[]')
-                                          FROM core.user_roles ur JOIN core.role_permissions rp ON rp.role_code = ur.role_code
-                                         WHERE ur.tenant_id = u.tenant_id AND ur.user_id = u.id))
+                        'permissions', (SELECT coalesce(jsonb_agg(p ORDER BY p), '[]') FROM core.user_permissions(u.id) p))
                      FROM core.users u WHERE u.id = core.current_user_id()))
         FROM core.tenants t WHERE t.id = core.current_tenant());
 END $$;

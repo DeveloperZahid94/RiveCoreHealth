@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, resource } from '@angular/core';
 import type { ControlledReport, ExpiryReport, MovementReport, PharmacyReport, PurchasesReport, StockReport } from '@rivecore/contracts';
-import { LoadState, TableCards } from '@rivecore/ui';
-import { I18n, TranslatePipe } from '@rivecore/web-core';
+import { LoadState, Pager, TableCards } from '@rivecore/ui';
+import { I18n, listPages, TranslatePipe } from '@rivecore/web-core';
 import { dayText } from '../appointment-text';
 import { ITEM_KIND_LABEL, MOVE_LABEL, REASON_LABEL } from '../inventory/stock-text';
 import { MoneyPipe } from '../money';
@@ -19,10 +19,36 @@ const HEADING: Record<Kind, string> = { stock: 'staff.report.stock', expiry: 'st
 const TEXT: Record<Kind, string> = { stock: 'staff.report.stockText', expiry: 'staff.report.expiryText', movement: 'staff.report.movementText', purchases: 'staff.report.purchasesText', pharmacy: 'staff.report.pharmacyText', controlled: 'staff.report.controlledText' };
 const ITEM: Column = ['staff.stock.item', 'text'], QUANTITY: Column = ['staff.stock.quantity', 'number'], VALUE: Column = ['staff.stock.value', 'money'], COST: Column = ['staff.stock.cost', 'money'], BRANCH: Column = ['staff.branch', 'text'];
 
+const right = ([, holds]: Column) => holds === 'number' || holds === 'money';
+
+/** One table of a report, in pages. */
+@Component({
+  selector: 'rc-stock-table',
+  imports: [Pager, TableCards, TranslatePipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'rc-stack' },
+  template: `
+    @let p = part();
+    <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="name()"><table class="rc-table">
+      <thead><tr>@for (c of p.columns; track c[0]) {<th scope="col" [class.rc-num]="right(c)">{{ c[0] | t }}</th>}</tr></thead>
+      <tbody>@for (r of pages.rows(); track $index) {<tr>@for (c of p.columns; track c[0]; let n = $index) {<td [class.rc-num]="right(c)">{{ show(r[n], c) }}</td>}</tr>} @empty {<tr><td [attr.colspan]="p.columns.length">{{ 'staff.report.nothingHere' | t }}</td></tr>}</tbody></table></div>
+    <rc-pager [of]="pages" />
+  `,
+  providers: [MoneyPipe],
+})
+class StockTable {
+  readonly part = input.required<Part>();
+  readonly name = input.required<string>();
+  private readonly money = inject(MoneyPipe);
+  protected readonly pages = listPages(() => this.part().rows);
+  protected readonly right = right;
+  protected show = (value: string | null, [, holds]: Column) => (value === null ? '' : holds === 'money' ? this.money.transform(value) : holds === 'day' ? dayText(value) : value);
+}
+
 /** The six reports about stock and pharmacy. They differ only in their columns, on the screen and in the file (RP-5). */
 @Component({
   selector: 'rc-stock-report',
-  imports: [LoadState, ReportFrame, TableCards, TranslatePipe],
+  imports: [LoadState, ReportFrame, StockTable, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <rc-report-frame [heading]="heading[kind()] | t" [kind]="kind()" [period]="period()" [table]="$any(table)" [dates]="kind() !== 'stock' && kind() !== 'expiry'">
@@ -31,9 +57,7 @@ const ITEM: Column = ['staff.stock.item', 'text'], QUANTITY: Column = ['staff.st
       @if (view(); as v) {
         @if (v.facts.length) {<dl class="rc-card rc-facts">@for (f of v.facts; track f[0]) {<div><dt>{{ f[0] | t }}</dt><dd>{{ f[1] }}</dd></div>}</dl>}
         @for (p of v.parts; track $index) {
-          <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="heading[kind()] | t"><table class="rc-table">
-            <thead><tr>@for (c of p.columns; track c[0]) {<th scope="col" [class.rc-num]="right(c)">{{ c[0] | t }}</th>}</tr></thead>
-            <tbody>@for (r of p.rows; track $index) {<tr>@for (c of p.columns; track c[0]; let n = $index) {<td [class.rc-num]="right(c)">{{ show(r[n], c) }}</td>}</tr>} @empty {<tr><td [attr.colspan]="p.columns.length">{{ 'staff.report.nothingHere' | t }}</td></tr>}</tbody></table></div>
+          <rc-stock-table [part]="p" [name]="heading[kind()] | t" />
         }
       }
     </rc-report-frame>
@@ -56,8 +80,6 @@ export default class StockReportPage {
   protected readonly view = computed(() => { const d = this.data.hasValue() ? this.data.value() : null; return d && d.kind === this.kind() ? this.build(d.kind, d.report) : null; });
   protected readonly days = computed(() => { const d = this.data.hasValue() ? this.data.value() : null; return d?.kind === 'expiry' ? (d.report as ExpiryReport).days : 0; });
 
-  protected right = ([, holds]: Column) => holds === 'number' || holds === 'money';
-  protected show = (value: string | null, [, holds]: Column) => (value === null ? '' : holds === 'money' ? this.money.transform(value) : holds === 'day' ? dayText(value) : value);
   /** The same rows for the file: amounts without the currency, days as they sort. */
   protected readonly table = (report: Reports[Kind]): Table => this.build(this.kind(), report).parts.flatMap((p) => [p.columns.map(([label]) => this.i18n.t(label)), ...p.rows, []]);
 

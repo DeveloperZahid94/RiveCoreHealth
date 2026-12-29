@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
-  type Added, API_BASE, type Branch, type BranchDetail, type BranchInput, type ExceptionInput, type FirstSignIn, type Invited, type NumberKind, type PaymentKind, type Person, type PractitionerInput,
+  type Added, API_BASE, type Branch, type BranchDetail, type BranchInput, type ExceptionInput, type FirstSignIn, type Invited, type NumberKind, type PaymentKind, type Person, type PersonModule, type PractitionerInput,
   type PractitionerItem, type Role, type RoomKind, type Saved, type Schedule, type Service, type Settings, type SettingsSection, type Setup, type SiteChoice, type SitePicture, type StaffReference,
   type TemporaryPassword,
 } from '@rivecore/contracts';
@@ -12,6 +12,7 @@ export interface Access {
   fullName: string;
   roles: Role[];
   branchIds: string[];
+  modules: PersonModule[];
 }
 
 /** Everything the settings pages read and write. What a person may do is decided by the database. */

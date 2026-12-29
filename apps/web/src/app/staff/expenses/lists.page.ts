@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, resource, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { ExpenseOptions } from '@rivecore/contracts';
-import { Alert, Dialog, Field, Icon, InputDirective, LoadState, TableCards, TabPage, TabPages } from '@rivecore/ui';
-import { FormState, TranslatePipe } from '@rivecore/web-core';
+import { Alert, Dialog, Field, Icon, InputDirective, LoadState, Pager, TableCards, TabPage, TabPages } from '@rivecore/ui';
+import { FormState, listPages, TranslatePipe } from '@rivecore/web-core';
 import { ClinicStore } from '../clinic.store';
 import { ExpenseApi } from '../expense-api';
 import { injectSaved, orNull } from '../forms';
@@ -14,7 +14,7 @@ type Payee = ExpenseOptions['payees'][number];
 /** Who the clinic pays, and the categories with a budget for each month (EX-2, EX-7). */
 @Component({
   selector: 'rc-expense-lists',
-  imports: [Alert, Dialog, Field, Icon, InputDirective, LoadState, MoneyPipe, ReactiveFormsModule, TableCards, TabPage, TabPages, TranslatePipe],
+  imports: [Alert, Dialog, Field, Icon, InputDirective, LoadState, MoneyPipe, Pager, ReactiveFormsModule, TableCards, TabPage, TabPages, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
@@ -26,13 +26,13 @@ type Payee = ExpenseOptions['payees'][number];
           <div class="rc-card-head"><p class="rc-muted">{{ 'staff.expense.payeesText' | t }}</p>@if (!clinic.readOnly()) {<button type="button" class="rc-btn rc-btn-primary" (click)="editPayee(null)"><rc-icon name="plus" />{{ 'staff.expense.addPayee' | t }}</button>}</div>
           <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'staff.expense.payees' | t"><table class="rc-table">
             <thead><tr><th scope="col">{{ 'staff.field.name' | t }}</th><th scope="col">{{ 'staff.field.phone' | t }}</th><th scope="col">{{ 'staff.field.email' | t }}</th><th scope="col" class="rc-num">{{ 'staff.expense.status.open' | t }}</th><th scope="col">{{ 'staff.action' | t }}</th></tr></thead>
-            <tbody>@for (p of data.value().payees; track p.id) {<tr><th scope="row">{{ p.name }}@if (p.note) {<br /><span class="rc-muted">{{ p.note }}</span>}</th><td>{{ p.phone }}</td><td>{{ p.email }}</td><td class="rc-num">{{ p.due | money }}</td><td>@if (!clinic.readOnly()) {<button type="button" class="rc-btn" [attr.aria-label]="'staff.editLabel' | t: { name: p.name }" (click)="editPayee(p)">{{ 'staff.edit' | t }}</button>}</td></tr>} @empty {<tr><td colspan="5">{{ 'staff.expense.noPayee' | t }}</td></tr>}</tbody></table></div>
+            <tbody>@for (p of payees.rows(); track p.id) {<tr><th scope="row">{{ p.name }}@if (p.note) {<br /><span class="rc-muted">{{ p.note }}</span>}</th><td>{{ p.phone }}</td><td>{{ p.email }}</td><td class="rc-num">{{ p.due | money }}</td><td>@if (!clinic.readOnly()) {<button type="button" class="rc-btn" [attr.aria-label]="'staff.editLabel' | t: { name: p.name }" (click)="editPayee(p)">{{ 'staff.edit' | t }}</button>}</td></tr>} @empty {<tr><td colspan="5">{{ 'staff.expense.noPayee' | t }}</td></tr>}</tbody></table></div><rc-pager [of]="payees" />
         </rc-tab-page>
         <rc-tab-page key="categories" [label]="'staff.expense.categories' | t">
           <div class="rc-card-head"><p class="rc-muted">{{ 'staff.expense.categoriesText' | t }}</p>@if (mayCategories()) {<button type="button" class="rc-btn rc-btn-primary" (click)="editCategory(null)"><rc-icon name="plus" />{{ 'staff.expense.addCategory' | t }}</button>}</div>
           <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'staff.expense.categories' | t"><table class="rc-table">
             <thead><tr><th scope="col">{{ 'staff.field.name' | t }}</th><th scope="col" class="rc-num">{{ 'staff.expense.budget' | t }}</th><th scope="col">{{ 'staff.action' | t }}</th></tr></thead>
-            <tbody>@for (c of data.value().categories; track c.code) {<tr><th scope="row">{{ c.name }}</th><td class="rc-num">@if (c.budget) {{{ c.budget | money }}}</td><td>@if (mayCategories()) {<button type="button" class="rc-btn" [attr.aria-label]="'staff.editLabel' | t: { name: c.name }" (click)="editCategory(c)">{{ 'staff.edit' | t }}</button>}</td></tr>}</tbody></table></div>
+            <tbody>@for (c of categories.rows(); track c.code) {<tr><th scope="row">{{ c.name }}</th><td class="rc-num">@if (c.budget) {{{ c.budget | money }}}</td><td>@if (mayCategories()) {<button type="button" class="rc-btn" [attr.aria-label]="'staff.editLabel' | t: { name: c.name }" (click)="editCategory(c)">{{ 'staff.edit' | t }}</button>}</td></tr>}</tbody></table></div><rc-pager [of]="categories" />
         </rc-tab-page>
       </rc-tabs>
     }
@@ -68,6 +68,8 @@ export default class ExpenseListsPage {
   protected readonly clinic = inject(ClinicStore);
   protected readonly mayCategories = () => this.clinic.can('branch.all') && !this.clinic.readOnly();
   protected readonly data = resource({ loader: () => this.api.options() });
+  protected readonly payees = listPages(() => (this.data.hasValue() ? this.data.value().payees : []));
+  protected readonly categories = listPages(() => (this.data.hasValue() ? this.data.value().categories : []));
   private readonly payeeDialog = viewChild.required<Dialog>('payeeDialog');
   private readonly categoryDialog = viewChild.required<Dialog>('categoryDialog');
 

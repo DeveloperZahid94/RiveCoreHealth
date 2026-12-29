@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, resource, signal,
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CHART_TREATMENTS, type ChartTreatment, type Service } from '@rivecore/contracts';
 import { formatMoney } from '@rivecore/domain';
-import { Alert, Dialog, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
-import { FormState, protectUnsaved, TranslatePipe } from '@rivecore/web-core';
+import { Alert, Dialog, Field, Icon, InputDirective, LoadState, Pager, TableCards } from '@rivecore/ui';
+import { FormState, listPages, PAGE_SIZE, protectUnsaved, TranslatePipe } from '@rivecore/web-core';
 import { ClinicApi } from '../clinic-api';
 import { ClinicStore } from '../clinic.store';
 import { PackNewsView } from './pack-news';
@@ -16,7 +16,7 @@ const CHART_LABEL: Record<ChartTreatment, string> = {
 /** What the clinic offers. The first list comes from the kind of clinic; prices are entered in one go. */
 @Component({
   selector: 'rc-services-page',
-  imports: [Alert, Dialog, Field, Icon, InputDirective, LoadState, PackNewsView, ReactiveFormsModule, TableCards, TranslatePipe],
+  imports: [Alert, Dialog, Field, Icon, InputDirective, LoadState, PackNewsView, Pager, ReactiveFormsModule, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './services.page.html',
   styles: `.group th { background: var(--rc-surface); color: var(--rc-text-muted); } .price { inline-size: 8rem; text-align: end; }`,
@@ -29,10 +29,10 @@ export default class ServicesPage {
   protected readonly services = resource({ loader: () => this.api.services() });
   protected readonly settings = resource({ loader: () => this.api.settings() });
   protected readonly taxes = computed(() => (this.settings.hasValue() ? this.settings.value().taxes : []));
-  protected readonly groups = computed(() => {
-    const all = this.services.hasValue() ? this.services.value() : [];
-    return [...new Set(all.map((s) => s.category))].map((name) => ({ name, services: all.filter((s) => s.category === name) }));
-  });
+  private readonly byGroup = computed(() => { const all = this.services.hasValue() ? this.services.value() : []; return [...new Set(all.map((s) => s.category))].flatMap((name) => all.filter((s) => s.category === name)); });
+  protected readonly pages = listPages(this.byGroup);
+  protected readonly categories = computed(() => [...new Set(this.byGroup().map((s) => s.category))]);
+  protected readonly groups = computed(() => { const page = this.pages.rows(); return [...new Set(page.map((s) => s.category))].map((name) => ({ name, services: page.filter((s) => s.category === name) })); });
   protected money = (amount: string) => formatMoney(amount, this.store.clinic()?.currency ?? 'USD', this.store.clinic()?.locale);
   protected taxName = (id: string | null) => this.taxes().find((t) => t.id === id)?.name ?? '';
 
@@ -84,7 +84,7 @@ export default class ServicesPage {
   private changed = () => (this.services.value() ?? []).filter((s) => (this.prices()?.[s.id] ?? '') !== (s.price ?? ''));
   protected async savePrices(): Promise<void> {
     this.tried.set(true);
-    if (this.anyWrong()) return;
+    if (this.anyWrong()) return this.pages.go(Math.floor(this.byGroup().findIndex((s) => this.wrong(s.id)) / PAGE_SIZE));
     this.busy.set(true);
     try {
       for (const { id, practitioners, ...s } of this.changed()) {

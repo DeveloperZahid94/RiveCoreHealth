@@ -58,7 +58,7 @@ import { PaymentDialog } from './payment-dialog';
     }
   `,
   styles: `
-    :host { max-inline-size: 72rem; } .rc-page-head { margin: 0; } h2 { font-size: var(--rc-text-lg); }
+    .rc-page-head { margin: 0; } h2 { font-size: var(--rc-text-lg); }
     .patient { display: inline-flex; align-items: center; min-block-size: var(--rc-target); margin-inline-end: var(--rc-space-2); font-weight: 600; }
     .pay p { flex: 1 1 12rem; font-size: var(--rc-text-md); } .pay strong { font-size: var(--rc-text-xl); }
     ul { margin: 0; padding: 0; list-style: none; } li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rc-space-2) var(--rc-space-4); padding-block: var(--rc-space-2); } li + li { border-block-start: 1px solid var(--rc-border); }

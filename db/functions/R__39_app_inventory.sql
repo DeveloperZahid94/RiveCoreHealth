@@ -220,16 +220,21 @@ EXCEPTION WHEN unique_violation THEN RAISE EXCEPTION 'There is a supplier with t
 END $$;
 
 -- ---- Items (IN-1) -----------------------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION app.item_list() RETURNS jsonb
+-- Every word must be in the item. One page of 25, and how many there are.
+DROP FUNCTION IF EXISTS app.item_list(); -- it had no pages before
+CREATE OR REPLACE FUNCTION app.item_list(p_text text, p_offset int) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
+DECLARE v_words text[] := regexp_split_to_array(lower(btrim(coalesce(p_text, ''))), '\s+');
 BEGIN
     PERFORM core.assert_items('inventory.view', false);
-    RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'version', i.version, 'kind', i.kind, 'name', i.name, 'genericName', i.generic_name, 'strength', i.strength, 'form', i.form,
+    RETURN (WITH hit AS (SELECT * FROM inv.items x WHERE x.tenant_id = core.current_tenant() AND x.archived_at IS NULL
+                            AND (SELECT bool_and(strpos(lower(concat_ws(' ', x.name, x.generic_name, x.strength, x.form, x.category, x.barcode)), w) > 0) FROM unnest(v_words) w))
+            SELECT jsonb_build_object('total', (SELECT count(*) FROM hit), 'rows', coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'version', i.version, 'kind', i.kind, 'name', i.name, 'genericName', i.generic_name, 'strength', i.strength, 'form', i.form,
                         'medicineCode', i.medicine_code, 'prescriptionOnly', i.prescription_only, 'controlled', i.controlled, 'category', i.category, 'unit', i.unit, 'packSize', i.pack_size, 'barcode', i.barcode,
-                        'price', i.price::text, 'taxRateId', i.tax_rate_id, 'reorderLevel', trim_scale(i.reorder_level)::text) ORDER BY lower(i.name), i.strength, i.id), '[]')
-              FROM inv.items i WHERE i.tenant_id = core.current_tenant() AND i.archived_at IS NULL);
+                        'price', i.price::text, 'taxRateId', i.tax_rate_id, 'reorderLevel', trim_scale(i.reorder_level)::text) ORDER BY lower(i.name), i.strength, i.id), '[]'))
+              FROM (SELECT * FROM hit ORDER BY lower(name), strength, id LIMIT 25 OFFSET p_offset) i);
 END $$;
 
 -- p_id NULL: adds. With a code of the platform's list the allergy check knows the medicine.
@@ -290,7 +295,8 @@ END $$;
 
 -- ---- Stock on hand ---------------------------------------------------------------------------------------------
 -- view: all, low, expiring or expired (IN-10, IN-11).
-CREATE OR REPLACE FUNCTION app.stock_get(p_branch uuid, p_view text, p_text text) RETURNS jsonb
+DROP FUNCTION IF EXISTS app.stock_get(uuid, text, text); -- it had no pages before
+CREATE OR REPLACE FUNCTION app.stock_get(p_branch uuid, p_view text, p_text text, p_offset int) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
@@ -305,9 +311,9 @@ BEGIN
                  WHERE i.tenant_id = v_t AND (i.archived_at IS NULL OR st.value > 0)
                    AND CASE p_view WHEN 'low' THEN st.low WHEN 'expiring' THEN st.near > 0 WHEN 'expired' THEN st.expired > 0 ELSE true END
                    AND (v_text = '' OR lower(i.barcode) = v_text OR strpos(lower(concat_ws(' ', i.name, i.strength, i.form, i.generic_name, i.category)), v_text) > 0)),
-        page AS (SELECT * FROM hit ORDER BY lower(label), id LIMIT 200)
+        page AS (SELECT * FROM hit ORDER BY lower(label), id LIMIT 25 OFFSET p_offset)
         SELECT jsonb_build_object('value', (SELECT round(coalesce(sum(value), 0), 2)::text FROM st), 'low', (SELECT count(*) FROM st WHERE low), 'expiring', (SELECT count(*) FROM st WHERE near > 0), 'expired', (SELECT count(*) FROM st WHERE expired > 0),
-            'more', (SELECT count(*) > 200 FROM hit),
+            'total', (SELECT count(*) FROM hit),
             'rows', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.label, 'category', p.category, 'unit', p.unit, 'packSize', p.pack_size, 'price', p.price::text, 'reorderLevel', trim_scale(p.reorder_level)::text,
                                 'quantity', trim_scale(coalesce(p.quantity, 0))::text, 'near', trim_scale(coalesce(p.near, 0))::text, 'expired', trim_scale(coalesce(p.expired, 0))::text, 'value', round(coalesce(p.value, 0), 2)::text,
                                 'nextExpiry', p.next_expiry, 'low', p.low) ORDER BY lower(p.label), p.id), '[]') FROM page p)));
@@ -326,14 +332,14 @@ BEGIN
     IF NOT FOUND THEN PERFORM core.raise_stale(false, 'item'); END IF;
     SELECT coalesce(jsonb_agg(core.local_time(x.created_at, core.branch_tz(p_branch)) || jsonb_build_object('id', x.id, 'kind', x.kind, 'quantity', trim_scale(x.quantity)::text, 'location', l.name, 'batch', b.number, 'expiresOn', b.expires_on,
                    'documentId', x.document_id, 'reason', d.reason, 'by', u.full_name) ORDER BY x.id DESC), '[]') INTO v_rows
-      FROM (SELECT * FROM inv.stock_ledger WHERE tenant_id = v_t AND item_id = i.id AND branch_id = p_branch AND (p_before IS NULL OR id < p_before) ORDER BY id DESC LIMIT 51) x
+      FROM (SELECT * FROM inv.stock_ledger WHERE tenant_id = v_t AND item_id = i.id AND branch_id = p_branch AND (p_before IS NULL OR id < p_before) ORDER BY id DESC LIMIT 26) x
       JOIN inv.stock_locations l ON l.tenant_id = v_t AND l.id = x.location_id JOIN inv.batches b ON b.tenant_id = v_t AND b.id = x.batch_id JOIN core.users u ON u.tenant_id = v_t AND u.id = x.created_by
       LEFT JOIN inv.stock_documents d ON d.tenant_id = v_t AND d.id = x.document_id;
     RETURN jsonb_build_object('id', i.id, 'name', core.item_label(i), 'unit', i.unit, 'reorderLevel', trim_scale(i.reorder_level)::text, 'price', i.price::text, 'controlled', i.controlled,
         'quantity', trim_scale(coalesce((SELECT quantity FROM core.branch_stock(v_t, p_branch) WHERE item_id = i.id), 0))::text,
         'batches', (SELECT coalesce(jsonb_agg(core.batch_line(s) ORDER BY b.expires_on NULLS LAST, b.id, l.name), '[]') FROM inv.stock_balances s JOIN inv.batches b ON b.tenant_id = v_t AND b.id = s.batch_id
                       JOIN inv.stock_locations l ON l.tenant_id = v_t AND l.id = s.location_id AND l.branch_id = p_branch WHERE s.tenant_id = v_t AND s.item_id = i.id AND s.quantity > 0),
-        'rows', CASE WHEN jsonb_array_length(v_rows) > 50 THEN v_rows - 50 ELSE v_rows END, 'more', jsonb_array_length(v_rows) > 50);
+        'rows', CASE WHEN jsonb_array_length(v_rows) > 25 THEN v_rows - 25 ELSE v_rows END, 'more', jsonb_array_length(v_rows) > 25);
 END $$;
 
 -- The numbers on Today and beside the menu.
@@ -414,9 +420,9 @@ BEGIN
     PERFORM core.assert_branch(p_branch);
     SELECT coalesce(jsonb_agg(jsonb_build_object('id', o.id, 'number', o.number, 'status', core.order_status(o), 'supplier', s.name, 'day', coalesce(o.day, (o.created_at AT TIME ZONE core.branch_tz(p_branch))::date), 'expectedOn', o.expected_on,
                    'cost', (SELECT coalesce(sum(cost), 0.00)::text FROM inv.purchase_order_items x WHERE x.tenant_id = v_t AND x.order_id = o.id)) ORDER BY o.id DESC), '[]') INTO v_rows
-      FROM (SELECT * FROM inv.purchase_orders WHERE tenant_id = v_t AND branch_id = p_branch AND (p_before IS NULL OR id < p_before) AND CASE WHEN p_open THEN status IN ('draft', 'approved', 'sent') ELSE status <> 'cancelled' END ORDER BY id DESC LIMIT 51) q
+      FROM (SELECT * FROM inv.purchase_orders WHERE tenant_id = v_t AND branch_id = p_branch AND (p_before IS NULL OR id < p_before) AND CASE WHEN p_open THEN status IN ('draft', 'approved', 'sent') ELSE status <> 'cancelled' END ORDER BY id DESC LIMIT 26) q
       JOIN inv.purchase_orders o ON o.tenant_id = v_t AND o.id = q.id JOIN inv.suppliers s ON s.tenant_id = v_t AND s.id = o.supplier_id;
-    RETURN jsonb_build_object('rows', CASE WHEN jsonb_array_length(v_rows) > 50 THEN v_rows - 50 ELSE v_rows END, 'more', jsonb_array_length(v_rows) > 50);
+    RETURN jsonb_build_object('rows', CASE WHEN jsonb_array_length(v_rows) > 25 THEN v_rows - 25 ELSE v_rows END, 'more', jsonb_array_length(v_rows) > 25);
 END $$;
 
 CREATE OR REPLACE FUNCTION app.purchase_order_get(p_id uuid) RETURNS jsonb
@@ -606,9 +612,9 @@ BEGIN
     PERFORM core.assert_stock('inventory.view', false);
     PERFORM core.assert_branch(p_branch);
     SELECT coalesce(jsonb_agg(core.document_line(d) ORDER BY d.id DESC), '[]') INTO v_rows
-      FROM (SELECT id FROM inv.stock_documents WHERE tenant_id = v_t AND (branch_id = p_branch OR to_branch_id = p_branch) AND (p_kind IS NULL OR kind = p_kind) AND (p_before IS NULL OR id < p_before) ORDER BY id DESC LIMIT 51) q
+      FROM (SELECT id FROM inv.stock_documents WHERE tenant_id = v_t AND (branch_id = p_branch OR to_branch_id = p_branch) AND (p_kind IS NULL OR kind = p_kind) AND (p_before IS NULL OR id < p_before) ORDER BY id DESC LIMIT 26) q
       JOIN inv.stock_documents d ON d.tenant_id = v_t AND d.id = q.id;
-    RETURN jsonb_build_object('rows', CASE WHEN jsonb_array_length(v_rows) > 50 THEN v_rows - 50 ELSE v_rows END, 'more', jsonb_array_length(v_rows) > 50);
+    RETURN jsonb_build_object('rows', CASE WHEN jsonb_array_length(v_rows) > 25 THEN v_rows - 25 ELSE v_rows END, 'more', jsonb_array_length(v_rows) > 25);
 END $$;
 
 CREATE OR REPLACE FUNCTION app.stock_document_get(p_id uuid) RETURNS jsonb

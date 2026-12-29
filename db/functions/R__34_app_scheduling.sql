@@ -624,21 +624,23 @@ BEGIN
     RETURN jsonb_build_object('id', r.id, 'version', r.version);
 END $$;
 
--- Who to call in: due now or within the given days.
-CREATE OR REPLACE FUNCTION app.recall_list(p_branch uuid, p_days int) RETURNS jsonb
+-- Who to call in: due now or within the given days. One page of 25, and how many there are.
+DROP FUNCTION IF EXISTS app.recall_list(uuid, int); -- it had no pages before
+CREATE OR REPLACE FUNCTION app.recall_list(p_branch uuid, p_days int, p_offset int) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
     PERFORM core.assert_scheduling(p_branch, false);
-    RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'version', r.version, 'patient', core.patient_line(p), 'reason', CASE WHEN NOT p.restricted THEN r.reason END, 'dueOn', r.due_on,
+    RETURN (WITH hit AS (SELECT q.tenant_id, q.id, q.due_on FROM sched.recalls q JOIN patient.patients p ON p.tenant_id = q.tenant_id AND p.id = q.patient_id
+                          WHERE q.tenant_id = core.current_tenant() AND q.branch_id = p_branch AND q.status IN ('due', 'contacted') AND p.status <> 'deceased' AND q.due_on <= core.branch_today(p_branch) + least(greatest(p_days, 0), 366))
+            SELECT jsonb_build_object('total', (SELECT count(*) FROM hit), 'rows', coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'version', r.version, 'patient', core.patient_line(p), 'reason', CASE WHEN NOT p.restricted THEN r.reason END, 'dueOn', r.due_on,
                         'overdue', r.due_on < core.branch_today(p_branch), 'status', r.status,
                         'emailedOn', (SELECT (max(n.finished_at) AT TIME ZONE core.branch_tz(p_branch))::date FROM core.notifications n WHERE n.tenant_id = r.tenant_id AND n.recall_id = r.id AND n.status = 'sent'),
                         -- Whoever booked by themselves needs no call.
-                        'nextVisit', (SELECT (min(a.starts_at) AT TIME ZONE core.branch_tz(p_branch))::date FROM sched.appointments a WHERE a.tenant_id = r.tenant_id AND a.patient_id = r.patient_id AND a.starts_at > now() AND a.status IN ('booked', 'confirmed')), 'practitioner', core.practitioner_name(r.practitioner_id)) ORDER BY r.due_on, r.id), '[]')
-              FROM (SELECT * FROM sched.recalls WHERE tenant_id = core.current_tenant() AND branch_id = p_branch AND status IN ('due', 'contacted')
-                       AND due_on <= core.branch_today(p_branch) + least(greatest(p_days, 0), 366) ORDER BY due_on, id LIMIT 200) x
-              JOIN sched.recalls r ON r.tenant_id = x.tenant_id AND r.id = x.id JOIN patient.patients p ON p.tenant_id = r.tenant_id AND p.id = r.patient_id WHERE p.status <> 'deceased');
+                        'nextVisit', (SELECT (min(a.starts_at) AT TIME ZONE core.branch_tz(p_branch))::date FROM sched.appointments a WHERE a.tenant_id = r.tenant_id AND a.patient_id = r.patient_id AND a.starts_at > now() AND a.status IN ('booked', 'confirmed')), 'practitioner', core.practitioner_name(r.practitioner_id)) ORDER BY r.due_on, r.id), '[]'))
+              FROM (SELECT * FROM hit ORDER BY due_on, id LIMIT 25 OFFSET p_offset) x
+              JOIN sched.recalls r ON r.tenant_id = x.tenant_id AND r.id = x.id JOIN patient.patients p ON p.tenant_id = r.tenant_id AND p.id = r.patient_id);
 END $$;
 
 -- ---- The day at a glance ------------------------------------------------------------------------------
@@ -655,7 +657,7 @@ BEGIN
     RETURN jsonb_build_object(
         'day', v_day, 'me', core.my_practitioner(),
         'waiting', (SELECT count(*) FROM sched.queue_tickets WHERE tenant_id = v_t AND branch_id = p_branch AND day = v_day AND status IN ('waiting', 'called', 'skipped')),
-        'toRemind', jsonb_array_length(app.reminder_list(p_branch)), 'recallsDue', jsonb_array_length(app.recall_list(p_branch, 0)))
+        'toRemind', jsonb_array_length(app.reminder_list(p_branch)), 'recallsDue', (app.recall_list(p_branch, 0, 0) -> 'total'))
       || (SELECT jsonb_build_object('total', count(*) FILTER (WHERE status <> 'cancelled'), 'arrived', count(*) FILTER (WHERE status IN ('checked_in', 'in_consultation', 'completed')),
                                     'unconfirmed', count(*) FILTER (WHERE status = 'booked'), 'noShow', count(*) FILTER (WHERE status = 'no_show'))
             FROM sched.appointments WHERE tenant_id = v_t AND branch_id = p_branch AND starts_at >= v_from AND starts_at < v_to AND patient_id IS NOT NULL)

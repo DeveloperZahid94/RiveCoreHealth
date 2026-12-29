@@ -93,7 +93,7 @@ export function operationsRoutes(db: Database, files: FileStore, guard: SessionG
   });
   router.get('/medicines', async (req, res) => {
     const { q, cursor } = medicineQuerySchema.parse(req.query);
-    res.json(medicinePageSchema.parse(await run(req, (call) => call('plat.medicine_list', q ?? null, cursor ?? null, 50))));
+    res.json(medicinePageSchema.parse(await run(req, (call) => call('plat.medicine_list', q ?? null, cursor ?? null, 25))));
   });
   router.post('/medicines', async (req, res) => {
     const { code, ...input } = medicineCreateSchema.parse(req.body);

@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, resource, viewChi
 import { FormBuilder } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { toMinor } from '@rivecore/domain';
-import { Alert, Icon, LoadState } from '@rivecore/ui';
-import { FormState, TranslatePipe } from '@rivecore/web-core';
+import { Alert, Icon, LoadState, Pager } from '@rivecore/ui';
+import { FormState, listPages, TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BillingApi } from '../billing-api';
 import { BranchPicker } from '../branch-picker';
@@ -19,7 +19,7 @@ import { VisitsToBill } from './visits-to-bill';
 /** One patient's money: what is open, paid in one go, and what came before (BL-4, BL-6). */
 @Component({
   selector: 'rc-patient-billing',
-  imports: [Alert, BranchPicker, DayPipe, Icon, InvoiceTable, LoadState, MoneyPipe, PaymentDialog, RouterLink, TranslatePipe, VisitsToBill],
+  imports: [Alert, BranchPicker, DayPipe, Icon, InvoiceTable, LoadState, MoneyPipe, Pager, PaymentDialog, RouterLink, TranslatePipe, VisitsToBill],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
@@ -35,10 +35,10 @@ import { VisitsToBill } from './visits-to-bill';
             @if (clinic.can('billing.create')) {<button type="button" class="rc-btn" [disabled]="state.busy()" (click)="create(p.id)"><rc-icon name="plus" />{{ 'staff.bill.new' | t }}</button>}
           }</div>
         @if (d.toBill.length) {<section class="rc-card rc-stack" aria-labelledby="p-visits"><h2 id="p-visits">{{ 'staff.bill.toBill' | t }}</h2><rc-visits-to-bill [visits]="d.toBill" [withPatient]="false" /></section>}
-        <section class="rc-stack" aria-labelledby="p-invoices"><h2 id="p-invoices">{{ 'staff.bill.invoices' | t }}</h2><rc-invoice-table [invoices]="d.invoices" [withPatient]="false" [empty]="'staff.bill.none' | t" /></section>
+        <section class="rc-stack" aria-labelledby="p-invoices"><h2 id="p-invoices">{{ 'staff.bill.invoices' | t }}</h2><rc-invoice-table [invoices]="invoices.rows()" [withPatient]="false" [empty]="'staff.bill.none' | t" /><rc-pager [of]="invoices" /></section>
         @if (d.payments.length) {
           <section class="rc-card rc-stack" aria-labelledby="p-payments"><h2 id="p-payments">{{ 'staff.pay.payments' | t }}</h2>
-            <ul>@for (x of d.payments; track x.id) {<li><a [routerLink]="['/billing/receipt', x.id]">{{ x.number }}</a><span class="rc-muted">{{ x.day | day }}, {{ x.method }}</span><strong>{{ x.amount | money }}</strong>@if (some(x.givenBack)) {<span class="rc-muted">{{ 'staff.collect.givenBack' | t }} {{ x.givenBack | money }}</span>}</li>}</ul></section>
+            <ul>@for (x of payments.rows(); track x.id) {<li><a [routerLink]="['/billing/receipt', x.id]">{{ x.number }}</a><span class="rc-muted">{{ x.day | day }}, {{ x.method }}</span><strong>{{ x.amount | money }}</strong>@if (some(x.givenBack)) {<span class="rc-muted">{{ 'staff.collect.givenBack' | t }} {{ x.givenBack | money }}</span>}</li>}</ul><rc-pager [of]="payments" /></section>
         }
         <rc-payment-dialog [patientId]="p.id" [invoices]="open()" (paid)="paid($event)" />
       }
@@ -59,6 +59,8 @@ export default class PatientBillingPage {
   protected readonly payment = viewChild(PaymentDialog);
   protected readonly state = new FormState(inject(FormBuilder).group({}));
   protected readonly data = resource({ params: () => this.store.patient()?.id, loader: ({ params }) => this.api.ofPatient(params) });
+  protected readonly invoices = listPages(() => (this.data.hasValue() ? this.data.value().invoices : []));
+  protected readonly payments = listPages(() => (this.data.hasValue() ? this.data.value().payments : []));
   protected readonly credit = computed(() => this.data.hasValue() && this.data.value().balance.startsWith('-'));
   /** The oldest first: it is paid first. */
   protected readonly open = computed(() => (this.data.hasValue() ? this.data.value().invoices : []).filter((i) => toMinor(i.due) > 0).reverse());

@@ -18,7 +18,7 @@ interface Editing { template: Template | null; name: string; definition: Templat
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './templates.page.html',
   styles: `
-    :host { display: block; max-inline-size: 60rem; } h2 { font-size: var(--rc-text-lg); }
+    :host { display: block; } h2 { font-size: var(--rc-text-lg); }
     .question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--rc-space-3); padding: var(--rc-space-3); border: 1px solid var(--rc-border); border-radius: var(--rc-radius); }
     .question > .rc-row { grid-column: 1 / -1; } .question .rc-check { margin-inline-end: auto; }
     @media (max-width: 600px) { .question { grid-template-columns: minmax(0, 1fr); } }

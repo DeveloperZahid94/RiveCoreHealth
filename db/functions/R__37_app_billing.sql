@@ -8,11 +8,11 @@
 
 -- ---- Internal, SECURITY INVOKER: under RLS as the calling function's owner -----------------------
 BEGIN;
--- Everyone who works with invoices may read them; so may the people who read the financial reports.
+-- Everyone who works with invoices may read them; so may an accountant.
 CREATE OR REPLACE FUNCTION core.reads_bills() RETURNS boolean
 LANGUAGE sql STABLE
 SET search_path = pg_catalog, pg_temp
-AS $$ SELECT core.has_feature('billing') AND (core.has_permission('billing.create') OR core.has_permission('billing.collect') OR core.has_permission('report.finance')) $$;
+AS $$ SELECT core.has_feature('billing') AND core.has_permission('billing.view') $$;
 
 CREATE OR REPLACE FUNCTION core.assert_reads_bills() RETURNS void
 LANGUAGE plpgsql STABLE
@@ -21,7 +21,7 @@ AS $$
 BEGIN
     PERFORM core.assert_tenant_readable();
     PERFORM core.assert_feature('billing');
-    IF NOT core.reads_bills() THEN PERFORM core.assert_permission('billing.create'); END IF;
+    PERFORM core.assert_permission('billing.view');
 END $$;
 
 CREATE OR REPLACE FUNCTION core.billing_setting(p_name text) RETURNS text
@@ -511,8 +511,8 @@ BEGIN
          WHERE x.tenant_id = v_t AND x.branch_id = p_branch AND (p_before IS NULL OR x.id < p_before)
            AND CASE p_view WHEN 'draft' THEN x.status = 'draft' WHEN 'unpaid' THEN x.status = 'issued' AND x.paid <> x.total - x.credited ELSE x.status = 'issued' END
            AND (v_like IS NULL OR x.number ILIKE v_like OR p.full_name ILIKE v_like OR p.mrn ILIKE v_like)
-         ORDER BY x.id DESC LIMIT 51) q JOIN bill.invoices i ON i.tenant_id = v_t AND i.id = q.id;
-    RETURN jsonb_build_object('rows', CASE WHEN jsonb_array_length(v_rows) > 50 THEN v_rows - 50 ELSE v_rows END, 'more', jsonb_array_length(v_rows) > 50);
+         ORDER BY x.id DESC LIMIT 26) q JOIN bill.invoices i ON i.tenant_id = v_t AND i.id = q.id;
+    RETURN jsonb_build_object('rows', CASE WHEN jsonb_array_length(v_rows) > 25 THEN v_rows - 25 ELSE v_rows END, 'more', jsonb_array_length(v_rows) > 25);
 END $$;
 
 -- The first page of Billing, and the money part of Today.

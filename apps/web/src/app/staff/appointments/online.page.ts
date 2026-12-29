@@ -3,8 +3,8 @@ import { ChangeDetectionStrategy, Component, inject, resource, signal, viewChild
 import { FormBuilder, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { AppointmentLine, PortalInbox, PortalLinkAction } from '@rivecore/contracts';
-import { Alert, Dialog, EmptyState, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
-import { FormState, TranslatePipe } from '@rivecore/web-core';
+import { Alert, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, Pager } from '@rivecore/ui';
+import { FormState, listPages, TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BranchStore } from '../branch.store';
 import { ClinicStore } from '../clinic.store';
@@ -19,7 +19,7 @@ type NewPerson = PortalInbox['people'][number];
 /** What came in from the patient portal and needs a person: requests, and who these patients are (docs 5.4, 5.8). */
 @Component({
   selector: 'rc-online-page',
-  imports: [Alert, DatePipe, DayPipe, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TranslatePipe],
+  imports: [Alert, DatePipe, DayPipe, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, Pager, ReactiveFormsModule, RouterLink, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
@@ -31,17 +31,17 @@ type NewPerson = PortalInbox['people'][number];
       @if (!d.requests.length && !d.people.length) {<rc-empty-state icon="check" [heading]="'staff.online.none' | t" [text]="'staff.online.noneText' | t" />}
       @if (d.requests.length) {
         <section class="rc-stack" aria-labelledby="requests"><h2 id="requests">{{ 'staff.online.requests' | t }}</h2>
-          <ul>@for (a of d.requests; track a.id) {
+          <ul>@for (a of requests.rows(); track a.id) {
             <li class="rc-card"><div><strong>{{ a.patient.fullName }}</strong><br />{{ a.day | day }}, {{ a.from }}, {{ a.service }}, {{ a.practitioner }}@if (a.note) {<br />{{ a.note }}}
                 @if (a.patient.phone) {<br /><a [href]="'tel:' + a.patient.phone">{{ a.patient.phone }}</a>}</div>
               <div class="rc-row"><button type="button" class="rc-btn rc-btn-primary" [disabled]="action.busy()" [attr.aria-label]="('staff.online.approve' | t) + ': ' + a.patient.fullName" (click)="approve(a)">{{ 'staff.online.approve' | t }}</button>
                 <button type="button" class="rc-btn" [disabled]="action.busy()" [attr.aria-label]="('staff.online.decline' | t) + ': ' + a.patient.fullName" (click)="ask(a)">{{ 'staff.online.decline' | t }}</button>
                 <a class="rc-btn rc-btn-quiet" routerLink="/appointments" [queryParams]="{ day: a.day, open: a.id }" [attr.aria-label]="('staff.online.calendar' | t) + ': ' + a.patient.fullName">{{ 'staff.online.calendar' | t }}</a></div></li>
-          }</ul></section>
+          }</ul><rc-pager [of]="requests" /></section>
       }
       @if (d.people.length) {
         <section class="rc-stack" aria-labelledby="new"><h2 id="new">{{ 'staff.online.people' | t }}</h2><p class="rc-muted">{{ 'staff.online.peopleText' | t }}</p>
-          <ul>@for (p of d.people; track p.id) {
+          <ul>@for (p of people.rows(); track p.id) {
             <li class="rc-card"><div><strong>{{ p.patient.fullName }}</strong>@if (p.patient.birthDate) {, {{ p.patient.birthDate | day }}}<br /><span class="rc-muted">{{ p.patient.mrn }}</span><br />{{ relation[p.relation] | t }}: {{ p.holder }}, {{ p.email }}<br /><span class="rc-muted">{{ 'staff.online.added' | t: { date: (p.addedAt | date: 'd MMM y, HH:mm') ?? '' } }}</span>
                 @if (p.needsReview) {
                   <p><span class="rc-badge rc-badge-warning"><rc-icon name="alert" />{{ 'staff.online.similar' | t }}</span></p>
@@ -54,7 +54,7 @@ type NewPerson = PortalInbox['people'][number];
                   <button type="button" class="rc-btn" [disabled]="action.busy()" [attr.aria-label]="('staff.online.different' | t) + ': ' + p.patient.fullName" (click)="link(p, 'reviewed')">{{ 'staff.online.different' | t }}</button>
                 }
                 <button type="button" class="rc-btn rc-btn-quiet" [disabled]="action.busy()" [attr.aria-label]="('staff.online.end' | t) + ': ' + p.patient.fullName" (click)="start(p, 'end')">{{ 'staff.online.end' | t }}</button></div></li>
-          }</ul></section>
+          }</ul><rc-pager [of]="people" /></section>
       }
     }
     <rc-dialog #declineDialog [heading]="'staff.online.declineTitle' | t">
@@ -85,6 +85,8 @@ export default class OnlinePage {
   private readonly notices = injectSaved();
   protected readonly relation = RELATION_LABEL;
   protected readonly data = resource({ params: () => this.branch.id(), loader: ({ params }) => this.api.inbox(params) });
+  protected readonly requests = listPages(() => (this.data.hasValue() ? this.data.value().requests : []));
+  protected readonly people = listPages(() => (this.data.hasValue() ? this.data.value().people : []));
   protected readonly action = new FormState(inject(FormBuilder).group({}));
 
   constructor() {

@@ -82,13 +82,13 @@ BEGIN
         format('app.appointment_cancel(%L, ''x'', true)', b_app), format('app.appointment_no_show(%L)', b_app), format('app.appointment_check_in(%L)', b_app), format('app.reminder_no_answer(%L)', b_app),
         format('app.walk_in_create(gen_random_uuid(), %L)', jsonb_build_object('branchId', bb, 'patientId', p1)), format('app.walk_in_create(gen_random_uuid(), %L)', jsonb_build_object('branchId', ab, 'patientId', bp)),
         format('app.walk_in_create(gen_random_uuid(), %L)', jsonb_build_object('branchId', ab, 'patientId', p1, 'serviceId', b_svc)), format('app.queue_get(%L)', bb), format('app.queue_call_next(%L, %L)', bb, b_prac),
-        format('app.queue_call_next(%L, %L)', ab, b_prac), format('app.queue_update(%L, ''call'', NULL)', b_ticket), format('app.reminder_list(%L)', bb), format('app.recall_list(%L, 90)', bb), format('app.dashboard_get(%L)', bb),
+        format('app.queue_call_next(%L, %L)', ab, b_prac), format('app.queue_update(%L, ''call'', NULL)', b_ticket), format('app.reminder_list(%L)', bb), format('app.recall_list(%L, 90, 0)', bb), format('app.dashboard_get(%L)', bb),
         format('app.recall_save(%L, 1, ''{"reason":"x","dueOn":"2030-01-01","status":"dismissed"}'')', b_recall), format('app.recall_save(NULL, NULL, %L)', jsonb_build_object('branchId', ab, 'patientId', bp, 'reason', 'x', 'dueOn', mon))]
     LOOP PERFORM sys.t_fails('SELECT ' || s, 'not_found'); END LOOP;
     PERFORM sys.t_fails(format('SELECT app.appointment_book(gen_random_uuid(), %L)', want || jsonb_build_object('serviceId', b_svc)), 'not_offered');
     -- A's user in B's clinic, then nobody at all.
     FOR f IN SELECT unnest(ARRAY[format('app.calendar_get(%L, %L, 1)', bb, mon), format('app.appointment_get(%L)', b_app), format('app.appointment_cancel(%L, ''x'', false)', b_app), format('app.queue_get(%L)', bb),
-        format('app.queue_update(%L, ''call'', NULL)', b_ticket), format('app.dashboard_get(%L)', bb), format('app.recall_list(%L, 1)', bb), format('app.patient_appointments_get(%L)', bp)])
+        format('app.queue_update(%L, ''call'', NULL)', b_ticket), format('app.dashboard_get(%L)', bb), format('app.recall_list(%L, 1, 0)', bb), format('app.patient_appointments_get(%L)', bp)])
     LOOP
         FOR s IN SELECT unnest(ARRAY[b::text, '']) LOOP
             PERFORM set_config('app.tenant_id', s, true);
@@ -156,9 +156,9 @@ BEGIN
     PERFORM sys.t_fails(format('SELECT app.appointment_book(gen_random_uuid(), %L)', want || '{"repeat":{"times":3,"everyWeeks":1}}'), 'outside_hours');
     PERFORM sys.t_ok(jsonb_array_length(app.calendar_get(ab, mon, 1) -> 'appointments') = 2, 'nothing was left behind');
     recall := app.recall_save(NULL, NULL, jsonb_build_object('branchId', ab, 'patientId', p1, 'practitionerId', a_prac, 'reason', 'Cleaning', 'dueOn', today)) ->> 'id';
-    PERFORM sys.t_ok(app.recall_list(ab, 0) #>> '{0,id}' = recall::text, 'due today');
+    PERFORM sys.t_ok((app.recall_list(ab, 0, 0) -> 'rows') #>> '{0,id}' = recall::text, 'due today');
     one := app.appointment_book(gen_random_uuid(), want || jsonb_build_object('repeat', '{"times":3,"everyWeeks":2}'::jsonb, 'recallId', recall));
-    PERFORM sys.t_ok(app.appointment_get(one) ->> 'laterInSeries' = '2' AND app.recall_list(ab, 0) = '[]', 'three visits; the recall is done');
+    PERFORM sys.t_ok(app.appointment_get(one) ->> 'laterInSeries' = '2' AND (app.recall_list(ab, 0, 0) -> 'rows') = '[]', 'three visits; the recall is done');
     r := app.patient_appointments_get(p1);
     PERFORM sys.t_ok(jsonb_array_length(r -> 'appointments') = 4 AND r #>> '{appointments,0,upcoming}' = 'true' AND app.patient_get(p1) #>> '{nextAppointment,time}' = '09:00', 'the patient''s appointments');
     PERFORM sys.t_only(a);
@@ -166,13 +166,13 @@ BEGIN
     FOR n IN 1 .. 9 LOOP r := sys.notification_claim(sys.t_h('link' || n)); EXIT WHEN r IS NULL OR jsonb_array_length(r -> 'times') = 3; END LOOP;
     PERFORM sys.t_ok(r ->> 'kind' = 'booked' AND r ->> 'to' = 'maria@example.test' AND r ->> 'confirm' = 'false' AND r::text !~ 'Lopez|Check|Dr', 'one email for the series, without names: ' || r::text);
     PERFORM sys.t_ok(app.appointment_cancel(one, 'Ill', true) = 3, 'all cancelled');
-    PERFORM sys.t_ok(app.recall_list(ab, 0) #>> '{0,status}' = 'due', 'due again');
+    PERFORM sys.t_ok((app.recall_list(ab, 0, 0) -> 'rows') #>> '{0,status}' = 'due', 'due again');
     PERFORM sys.t_due(a, NULL);
     FOR n IN 1 .. 9 LOOP r := sys.notification_claim(sys.t_h('again' || n)); EXIT WHEN r IS NULL OR (r ->> 'kind' = 'cancelled' AND jsonb_array_length(r -> 'times') = 3); END LOOP;
     PERFORM sys.t_ok(jsonb_array_length(r -> 'times') = 3 AND sys.t_kinds(one) = 'booked:skipped cancelled:queued', 'what is no longer true is not sent: ' || sys.t_kinds(one));
     PERFORM sys.notification_done((r ->> 'id')::uuid, true);
     PERFORM sys.t_ok(sys.t_kinds(one) = 'booked:skipped cancelled:sent', 'sent');
-    v := app.recall_list(ab, 0) #>> '{0,version}';
+    v := (app.recall_list(ab, 0, 0) -> 'rows') #>> '{0,version}';
     PERFORM app.recall_save(recall, v, jsonb_build_object('reason', 'Cleaning', 'dueOn', today, 'status', 'contacted'));
     PERFORM sys.t_fails(format('SELECT app.recall_save(%L, %s, ''{"reason":"x","dueOn":"2030-01-01","status":"due"}'')', recall, v), 'version_conflict');
 

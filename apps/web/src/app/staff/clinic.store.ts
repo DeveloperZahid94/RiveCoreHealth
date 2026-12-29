@@ -34,7 +34,7 @@ export class ClinicStore {
   readonly movesStock = computed(() => this.stocks() && this.can('inventory.manage') && !this.readOnly());
   readonly dispenses = computed(() => this.has('pharmacy') && this.can('pharmacy.dispense'));
   /** Opens invoices. */
-  readonly bills = computed(() => this.has('billing') && (this.can('billing.create') || this.can('billing.collect') || this.can('report.finance')));
+  readonly bills = computed(() => this.has('billing') && this.can('billing.view'));
   readonly finance = computed(() => this.has('billing') && this.can('report.finance'));
   /** Writes down what the clinic spends. */
   readonly spends = computed(() => this.has('expenses') && this.can('expense.manage'));
@@ -44,9 +44,10 @@ export class ClinicStore {
   readonly countsRx = computed(() => this.has('emr') && (this.can('report.operations') || this.can('report.own')));
   readonly countsVisits = computed(() => this.has('appointments') && (this.can('report.operations') || this.can('report.own')));
   readonly countsPatients = computed(() => this.can('report.operations'));
+  readonly countsStock = computed(() => this.has('inventory') && this.can('report.stock'));
   /** Branches side by side and trends: a module of its own. */
   readonly compares = computed(() => this.has('reports') && this.can('report.operations'));
-  readonly reports = computed(() => this.finance() || this.countsRx() || this.stocks() || this.countsVisits() || this.countsPatients());
+  readonly reports = computed(() => this.finance() || this.countsRx() || this.countsStock() || this.countsVisits() || this.countsPatients());
   /** Set for a guest from RiveCoreHealth, who can only look. */
   readonly guestUntil = computed(() => this.clinic()?.supportUntil ?? null);
   readonly readOnly = computed(() => this.clinic()?.status === 'read_only' || !!this.guestUntil());

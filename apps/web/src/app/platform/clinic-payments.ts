@@ -3,14 +3,14 @@ import { ChangeDetectionStrategy, Component, inject, input, output, resource, vi
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { ClinicDetail } from '@rivecore/contracts';
 import { addDays, localDay } from '@rivecore/domain';
-import { Alert, Dialog, Field, InputDirective, LoadState, TableCards } from '@rivecore/ui';
-import { FormState, I18n, ToastService, TranslatePipe } from '@rivecore/web-core';
+import { Alert, Dialog, Field, InputDirective, LoadState, Pager, TableCards } from '@rivecore/ui';
+import { FormState, I18n, listPages, ToastService, TranslatePipe } from '@rivecore/web-core';
 import { PlatformApi } from './platform-api';
 
 /** What the clinic paid for RiveCoreHealth, entered by hand. A payment moves the last paid day. */
 @Component({
   selector: 'rc-clinic-payments',
-  imports: [Alert, DatePipe, Dialog, Field, InputDirective, LoadState, ReactiveFormsModule, TableCards, TranslatePipe],
+  imports: [Alert, DatePipe, Dialog, Field, InputDirective, LoadState, Pager, ReactiveFormsModule, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="rc-card rc-stack" aria-labelledby="c-payments">
@@ -19,7 +19,7 @@ import { PlatformApi } from './platform-api';
       <rc-load-state [of]="payments" />
       @if (payments.hasValue() && payments.value().length) {
         <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'platform.pay.title' | t"><table class="rc-table"><thead><tr><th scope="col">{{ 'platform.pay.paidOn' | t }}</th><th scope="col" class="rc-num">{{ 'platform.pay.amount' | t }}</th><th scope="col">{{ 'platform.pay.paidUntil' | t }}</th><th scope="col">{{ 'platform.pay.reference' | t }}</th><th scope="col">{{ 'platform.audit.who' | t }}</th></tr></thead>
-          <tbody>@for (p of payments.value(); track p.id) {<tr><td>{{ p.paidOn | date: 'd MMM y' }}</td><td class="rc-num">{{ p.amount }} {{ p.currency }}</td><td>{{ p.paidUntil | date: 'd MMM y' }}</td><td>{{ p.reference }}</td><td>{{ p.admin }}</td></tr>}</tbody></table></div>
+          <tbody>@for (p of pages.rows(); track p.id) {<tr><td>{{ p.paidOn | date: 'd MMM y' }}</td><td class="rc-num">{{ p.amount }} {{ p.currency }}</td><td>{{ p.paidUntil | date: 'd MMM y' }}</td><td>{{ p.reference }}</td><td>{{ p.admin }}</td></tr>}</tbody></table></div><rc-pager [of]="pages" />
       }
     </section>
     <rc-dialog [heading]="'platform.pay.add' | t">
@@ -47,6 +47,7 @@ export class ClinicPayments {
   private readonly i18n = inject(I18n);
   private readonly id = () => this.clinic().id;
   protected readonly payments = resource({ params: this.id, loader: ({ params }) => this.api.payments(params) });
+  protected readonly pages = listPages(() => (this.payments.hasValue() ? this.payments.value() : []));
   protected readonly dialog = viewChild.required(Dialog);
   protected readonly form = inject(NonNullableFormBuilder).group({
     amount: ['', [Validators.required, Validators.pattern(/^-?\d{1,9}(\.\d{1,2})?$/)]], currency: ['', [Validators.required, Validators.pattern(/^[A-Z]{3}$/)]], paidOn: ['', Validators.required], paidUntil: ['', Validators.required], reference: [''],

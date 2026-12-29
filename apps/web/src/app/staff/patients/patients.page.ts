@@ -16,7 +16,7 @@ import { PatientFinder } from './patient-finder';
     </div>
     <rc-patient-finder [newest]="true" />
   `,
-  styles: `:host { display: block; max-inline-size: 72rem; }`,
+  styles: `:host { display: block; }`,
 })
 export default class PatientsPage {
   protected readonly store = inject(ClinicStore);

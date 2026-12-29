@@ -56,7 +56,8 @@ it('registers a patient once, and finds them without writing the search into the
   ({ id } = await ok('POST', 'patients', { ...maria, branchId }, desk));
   expect(await refused('POST', 'patients', { ...maria, branchId }, desk)).toEqual([409, 'possible_duplicate']);
   expect(await ok('POST', 'patients/duplicates', maria, desk)).toMatchObject([{ id, fullName: 'Maria Lopez' }]);
-  expect(await ok('POST', 'patients/search', { text: 'lop mar' }, desk)).toMatchObject([{ id }]);
+  expect(await ok('POST', 'patients/search', { text: 'lop mar' }, desk)).toMatchObject({ rows: [{ id }], total: 1 });
+  expect(await ok('POST', 'patients/search', { text: 'lop mar', offset: 25 }, desk)).toEqual({ rows: [], total: 1 });
   expect(await refused('POST', 'patients', { ...maria, branchId, birthDate: '1990-02-31' }, desk)).toEqual([400, 'invalid_input']);
   const { version } = await ok('GET', `patients/${id}`, undefined, desk);
   await ok('PUT', `patients/${id}`, { ...maria, version, status: 'active', address: '1 Main St', identifiers: [{ kind: 'passport', value: 'X1' }], contacts: [] }, desk);

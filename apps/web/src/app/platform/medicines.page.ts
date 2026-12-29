@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { MedicinePage } from '@rivecore/contracts';
-import { Alert, Dialog, Field, Icon, InputDirective, TableCards } from '@rivecore/ui';
-import { FormState, I18n, ToastService, TranslatePipe } from '@rivecore/web-core';
+import { Alert, Dialog, Field, Icon, InputDirective, LoadState, Pager, TableCards } from '@rivecore/ui';
+import { FormState, I18n, serverPages, ToastService, TranslatePipe } from '@rivecore/web-core';
 import { PlatformApi } from './platform-api';
 
 type Medicine = MedicinePage['items'][number];
@@ -12,20 +12,22 @@ const codeOf = (...parts: string[]) => parts.join('-').normalize('NFKD').toLower
 /** The medicines every clinic can choose from. Allergy groups decide who is warned: a pharmacist checks them. */
 @Component({
   selector: 'rc-medicines-page',
-  imports: [Alert, Dialog, Field, Icon, InputDirective, ReactiveFormsModule, RouterLink, TableCards, TranslatePipe],
+  imports: [Alert, Dialog, Field, Icon, InputDirective, LoadState, Pager, ReactiveFormsModule, RouterLink, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="rc-page-head"><h1 class="rc-page-title">{{ 'platform.medicines.title' | t }}</h1><div class="rc-row"><a class="rc-btn" routerLink="/platform/catalogue">{{ 'platform.kinds.title' | t }}</a>
       @if (api.isSuperAdmin()) {<button type="button" class="rc-btn rc-btn-primary" (click)="edit(null)"><rc-icon name="plus" />{{ 'platform.medicines.add' | t }}</button>}</div></div>
     <div class="rc-stack">
       <rc-field class="find" [label]="'platform.medicines.search' | t"><input rcInput type="search" autocomplete="off" (input)="type($any($event.target).value)" /></rc-field>
-      @if (failed()) {<rc-alert>{{ failed() }}</rc-alert>}
-      <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'platform.medicines.title' | t" [attr.aria-busy]="busy()"><table class="rc-table">
+      <rc-load-state [of]="list.data" />
+      @if (list.data.hasValue()) {
+      <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'platform.medicines.title' | t"><table class="rc-table">
         <thead><tr><th scope="col">{{ 'platform.medicines.name' | t }}</th><th scope="col">{{ 'platform.medicines.strength' | t }}</th><th scope="col">{{ 'platform.medicines.form' | t }}</th><th scope="col">{{ 'platform.medicines.groups' | t }}</th>@if (api.isSuperAdmin()) {<th scope="col">{{ 'platform.action' | t }}</th>}</tr></thead>
-        <tbody>@for (m of rows(); track m.code) {<tr><th scope="row">{{ m.genericName }} @if (!m.isActive) {<span class="rc-badge">{{ 'platform.plans.notOffered' | t }}</span>}</th><td>{{ m.strength }}</td><td>{{ m.form }}</td><td>{{ m.allergyGroups.join(', ') }}</td>
+        <tbody>@for (m of list.rows(); track m.code) {<tr><th scope="row">{{ m.genericName }} @if (!m.isActive) {<span class="rc-badge">{{ 'platform.plans.notOffered' | t }}</span>}</th><td>{{ m.strength }}</td><td>{{ m.form }}</td><td>{{ m.allergyGroups.join(', ') }}</td>
           @if (api.isSuperAdmin()) {<td><button type="button" class="rc-btn" [attr.aria-label]="'platform.editLabel' | t: { name: m.genericName + ' ' + (m.strength ?? '') + ' ' + m.form }" (click)="edit(m)">{{ 'platform.edit' | t }}</button></td>}</tr>}
-        @empty {<tr><td [attr.colspan]="api.isSuperAdmin() ? 5 : 4">{{ (busy() ? 'app.loading' : 'platform.medicines.none') | t }}</td></tr>}</tbody></table></div>
-      @if (next()) {<div><button type="button" class="rc-btn" [disabled]="busy()" (click)="load(q(), next())">{{ 'platform.more' | t }}</button></div>}
+        @empty {<tr><td [attr.colspan]="api.isSuperAdmin() ? 5 : 4">{{ 'platform.medicines.none' | t }}</td></tr>}</tbody></table></div>
+      <rc-pager [of]="list" />
+      }
     </div>
     <rc-dialog [heading]="(editing() ? 'platform.medicines.edit' : 'platform.medicines.add') | t">
       <form id="medicine-form" class="rc-stack" [formGroup]="form" (ngSubmit)="save()" novalidate>
@@ -49,40 +51,17 @@ export default class MedicinesPage {
   private readonly toasts = inject(ToastService);
   private readonly i18n = inject(I18n);
   protected readonly q = signal('');
-  protected readonly rows = signal<Medicine[]>([]);
-  protected readonly groups = signal<string[]>([]);
-  protected readonly next = signal<string | null>(null);
-  protected readonly busy = signal(false);
-  protected readonly failed = signal('');
+  protected readonly list = serverPages({ params: () => ({ q: this.q() }), load: (p, at) => this.api.medicines(p.q, at.cursor ?? undefined) });
+  protected readonly groups = computed(() => (this.list.data.hasValue() ? this.list.data.value().groups : []));
   private timer?: ReturnType<typeof setTimeout>;
-  private latest = 0;
   protected readonly editing = signal<Medicine | null>(null);
   protected readonly dialog = viewChild.required(Dialog);
   protected readonly form = inject(NonNullableFormBuilder).group({ genericName: ['', [Validators.required, Validators.minLength(2)]], strength: [''], form: ['', [Validators.required, Validators.minLength(2)]], allergyGroups: [[] as string[]], prescriptionOnly: [true], isActive: [true] });
   protected readonly state = new FormState(this.form);
 
-  constructor() {
-    effect(() => void this.load(this.q(), null));
-  }
   protected type(text: string): void {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.q.set(text.trim()), 250);
-  }
-  protected async load(q: string, cursor: string | null): Promise<void> {
-    const mine = ++this.latest;
-    this.busy.set(true);
-    this.failed.set('');
-    try {
-      const page = await this.api.medicines(q, cursor ?? undefined);
-      if (mine !== this.latest) return;
-      this.rows.update((all) => (cursor ? [...all, ...page.items] : page.items));
-      this.next.set(page.nextCursor);
-      this.groups.set(page.groups);
-    } catch (e) {
-      if (mine === this.latest) this.failed.set((e as Error).message);
-    } finally {
-      if (mine === this.latest) this.busy.set(false);
-    }
   }
   protected toggle(group: string): void {
     const c = this.form.controls.allergyGroups;
@@ -99,6 +78,6 @@ export default class MedicinesPage {
     if ((await this.state.submit(() => this.api.saveMedicine(this.editing(), codeOf(rest.genericName, strength, rest.form), { ...rest, strength: strength.trim() || null }))) === undefined) return;
     this.dialog().close();
     this.toasts.success(this.i18n.t('platform.saved'));
-    void this.load(this.q(), null);
+    this.list.data.reload();
   }
 }

@@ -25,6 +25,9 @@ CREATE FUNCTION sys.t_join(p_user uuid) RETURNS void LANGUAGE sql SECURITY DEFIN
     UPDATE core.users SET status = 'active' WHERE id = p_user; UPDATE auth.accounts SET password_hash = '$argon2id$x' WHERE user_id = p_user $$;
 CREATE FUNCTION sys.t_sessions(p uuid) RETURNS bigint LANGUAGE sql SECURITY DEFINER AS $$ SELECT count(*) FROM auth.sessions WHERE account_id = p AND ended_at IS NULL $$;
 CREATE FUNCTION sys.t_expire(p uuid) RETURNS void LANGUAGE sql SECURITY DEFINER AS $$ UPDATE auth.accounts SET password_temporary_until = now() WHERE id = p $$;
+CREATE FUNCTION sys.t_roles_open() RETURNS boolean LANGUAGE sql SECURITY DEFINER AS $$ SELECT NOT EXISTS (SELECT 1 FROM core.role_permissions rp WHERE rp.permission_code <> 'branch.all'
+    AND NOT EXISTS (SELECT 1 FROM core.module_permissions x WHERE x.permission_code = rp.permission_code AND core.roles_open(ARRAY[rp.role_code], x.module_code))) $$;
+CREATE FUNCTION sys.t_agree(p jsonb) RETURNS boolean LANGUAGE sql SECURITY DEFINER AS $$ SELECT bool_and(core.has_permission(code) = (p ? code)) FROM core.permissions $$;
 CREATE FUNCTION sys.t_staff_limit(p_tenant uuid, p int) RETURNS void LANGUAGE sql SECURITY DEFINER AS $$ UPDATE core.tenants SET max_staff = p WHERE id = p_tenant $$;
 CREATE FUNCTION sys.t_spend(p_tenant uuid, p_branch uuid, p_user uuid) RETURNS void LANGUAGE sql SECURITY DEFINER AS $$
     WITH s AS (INSERT INTO inv.suppliers (tenant_id, name) VALUES (p_tenant, 'Spend') RETURNING id)
@@ -247,6 +250,36 @@ BEGIN
     tmp := app.staff_save(NULL, NULL, person || jsonb_build_object('email', 'tmp@t004.test', 'branchIds', jsonb_build_array(ab)), sys.t_h('t2')) ->> 'id';
     PERFORM app.staff_delete(tmp, 1);
     PERFORM sys.t_fails(format('SELECT sys.auth_link_get(''staff'', %L)', sys.t_h('t2')), 'link_expired');
+
+    -- ---- Modules of one person: the role brings them, the clinic takes one away or adds one.
+    PERFORM sys.t_ok(sys.t_roles_open(), 'a role brings the module of each of its permissions');
+    person := person || jsonb_build_object('roles', '["receptionist"]'::jsonb, 'branchIds', jsonb_build_array(ab));
+    tmp := app.staff_save(NULL, NULL, person || '{"email":"mod@t004.test"}', sys.t_h('mod')) ->> 'id'; v := 1;
+    PERFORM app.staff_save(tmp, v, person || '{"modules":[{"code":"billing","on":false},{"code":"stock","on":true},{"code":"patients","on":true}]}', NULL);
+    r := (SELECT x -> 'modules' FROM jsonb_array_elements(app.staff_list()) x WHERE x ->> 'id' = tmp::text);
+    PERFORM sys.t_ok(r = '[{"on": false, "code": "billing"}, {"on": true, "code": "stock"}]', 'only what differs from the role: ' || r::text);
+    PERFORM sys.t_join(tmp); v := 2; -- joining is a change too
+    PERFORM sys.t_as(a, tmp);
+    r := app.tenant_get() #> '{user,permissions}';
+    PERFORM sys.t_ok(r ? 'inventory.view' AND r ? 'patient.view' AND NOT r ? 'billing.view' AND NOT r ? 'billing.create' AND NOT r ? 'inventory.adjust', 'what the person may do: ' || r::text);
+    PERFORM sys.t_ok(sys.t_agree(r), 'the menu and the functions agree');
+    PERFORM sys.t_fails(format('SELECT app.staff_save(%L, %s, %L, NULL)', tmp, v + 1, person), 'permission_denied');
+    PERFORM sys.t_as(a, ao);
+    PERFORM sys.t_fails(format('SELECT app.staff_save(%L, %s, %L, NULL)', tmp, v + 1, person || '{"modules":[{"code":"patients","on":false}]}'), 'needs_patients');
+    PERFORM sys.t_fails(format('SELECT app.staff_save(%L, %s, %L, NULL)', tmp, v + 1, person || '{"modules":[{"code":"magic","on":true}]}'), 'invalid_input');
+    -- Saved without the modules: they stay. An accountant reads invoices without patients.
+    PERFORM app.staff_save(tmp, v + 1, person, NULL);
+    PERFORM sys.t_ok((SELECT jsonb_array_length(x -> 'modules') FROM jsonb_array_elements(app.staff_list()) x WHERE x ->> 'id' = tmp::text) = 2, 'kept');
+    PERFORM app.staff_save(tmp, v + 2, person || '{"roles":["accountant"],"modules":[]}', NULL);
+    -- A branch manager gives only what they have; what an owner gave stays.
+    PERFORM app.staff_save(tmp, v + 3, person || '{"modules":[{"code":"payroll","on":true}]}', NULL);
+    PERFORM sys.t_as(a, mgr);
+    PERFORM sys.t_fails(format('SELECT app.staff_save(%L, %s, %L, NULL)', tmp, v + 4, person || '{"modules":[{"code":"visits","on":true}]}'), 'permission_denied');
+    PERFORM app.staff_save(tmp, v + 4, person || '{"modules":[{"code":"payroll","on":true},{"code":"expenses","on":true}]}', NULL);
+    PERFORM sys.t_as(a, ao);
+    -- An owner is never locked out.
+    PERFORM app.staff_save(ao, (SELECT (x ->> 'version')::int FROM jsonb_array_elements(app.staff_list()) x WHERE x ->> 'id' = ao::text), '{"fullName":"Owner","roles":["owner"],"branchIds":[],"modules":[{"code":"settings","on":false}]}', NULL);
+    PERFORM sys.t_ok(app.tenant_get() #> '{user,permissions}' ? 'settings.manage', 'an owner keeps everything');
 
     -- ---- The currency: free to change until money is written down, then only with a second yes.
     r := app.settings_get();

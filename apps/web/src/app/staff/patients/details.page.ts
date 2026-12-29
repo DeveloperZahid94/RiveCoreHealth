@@ -19,7 +19,7 @@ import { PatientStore } from './patient.store';
   imports: [Alert, BirthField, Dialog, Field, Icon, InputDirective, LoadState, PatientFinder, ReactiveFormsModule, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './details.page.html',
-  styles: `:host { display: block; max-inline-size: 60rem; } .contact { padding-block-start: var(--rc-space-3); border-block-start: 1px solid var(--rc-border); }`,
+  styles: `:host { display: block; } .contact { padding-block-start: var(--rc-space-3); border-block-start: 1px solid var(--rc-border); }`,
 })
 export default class DetailsPage {
   protected readonly store = inject(PatientStore);

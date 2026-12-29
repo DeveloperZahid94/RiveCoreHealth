@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
-  API_BASE, type Appointment, type BookInput, type Calendar, type Dashboard, type PatientAppointments, type Queue, type QueueAction, type Recall, type RecallInput, type Reminder, type RescheduleInput,
+  API_BASE, type Appointment, type BookInput, type Calendar, type Dashboard, type PatientAppointments, type Queue, type QueueAction, type RecallPage, type RecallInput, type Reminder, type RescheduleInput,
   type Saved, type Slot, type Ticket, type WalkInInput,
 } from '@rivecore/contracts';
 import { idempotencyHeaders } from '@rivecore/web-core';
@@ -38,7 +38,7 @@ export class SchedulingApi {
   move = (ticket: string, action: QueueAction, practitionerId: string | null = null) => this.post(`queue/${ticket}`, { action, practitionerId });
 
   reminders = (branch: string) => this.get<Reminder[]>(`branches/${branch}/reminders`);
-  recalls = (branch: string, days: number) => this.get<Recall[]>(`branches/${branch}/recalls`, { days });
+  recalls = (branch: string, days: number, offset: number) => this.get<RecallPage>(`branches/${branch}/recalls`, { days, offset });
   addRecall = (data: RecallInput) => this.post<Saved>('recalls', data);
   saveRecall = (id: string, data: { version: number; reason: string; dueOn: string; status: 'due' | 'contacted' | 'dismissed' }) => this.put(`recalls/${id}`, data);
 }

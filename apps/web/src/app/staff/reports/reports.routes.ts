@@ -24,8 +24,8 @@ const routes: Routes = [
       { path: 'branches', canActivate: [allowed((s) => s.compares())], loadComponent: () => import('./branches.page') },
       { path: 'trends', canActivate: [allowed((s) => s.compares())], loadComponent: () => import('./trends.page') },
       { path: 'prescriptions', canActivate: [allowed((s) => s.countsRx())], loadComponent: () => import('./prescriptions.page') },
-      ...(['stock', 'expiry', 'movement', 'purchases'] as const).map((kind) => ({ path: kind, data: { kind }, canActivate: [allowed((s) => s.stocks())], loadComponent: () => import('./stock.page') })),
-      ...(['pharmacy', 'controlled'] as const).map((kind) => ({ path: kind, data: { kind }, canActivate: [allowed((s) => s.stocks() && s.has('pharmacy') && (kind === 'pharmacy' || s.can('rx.view')))], loadComponent: () => import('./stock.page') })),
+      ...(['stock', 'expiry', 'movement', 'purchases'] as const).map((kind) => ({ path: kind, data: { kind }, canActivate: [allowed((s) => s.countsStock())], loadComponent: () => import('./stock.page') })),
+      ...(['pharmacy', 'controlled'] as const).map((kind) => ({ path: kind, data: { kind }, canActivate: [allowed((s) => s.countsStock() && s.has('pharmacy') && (kind === 'pharmacy' || s.can('rx.view')))], loadComponent: () => import('./stock.page') })),
     ],
   },
 ];

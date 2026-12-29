@@ -19,7 +19,7 @@ import { type Choice, SlotPicker } from './slot-picker';
   imports: [Alert, BranchPicker, Field, Icon, InputDirective, LoadState, PatientChoice, ReactiveFormsModule, RouterLink, SlotPicker, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './book.page.html',
-  styles: `:host { display: block; max-inline-size: 60rem; } h2 { font-size: var(--rc-text-lg); }`,
+  styles: `:host { display: block; } h2 { font-size: var(--rc-text-lg); }`,
 })
 export default class BookPage {
   // From the address: what the calendar or the recall list already knows.

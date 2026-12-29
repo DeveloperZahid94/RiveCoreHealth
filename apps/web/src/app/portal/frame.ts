@@ -38,18 +38,18 @@ const PAGES: { path: string; label: string; icon: IconName }[] = [
   `,
   styleUrl: './site/looks.scss',
   styles: `
-    :host { display: block; min-block-size: 100dvh; } :host(.site) nav { display: none; }
+    :host { --wide: 104rem; display: block; min-block-size: 100dvh; } :host(.site) nav { display: none; }
     header { display: flex; align-items: center; justify-content: space-between; gap: var(--rc-space-3); min-block-size: 56px; padding-inline: var(--rc-space-4); border-block-end: 1px solid var(--rc-border); background: var(--rc-surface-raised); }
     .clinic { display: flex; align-items: center; gap: var(--rc-space-3); min-inline-size: 0; min-block-size: var(--rc-target); color: var(--rc-text); font-size: var(--rc-text-md); text-decoration: none; }
     .clinic strong { overflow: hidden; text-overflow: ellipsis; } .clinic img { flex: none; max-inline-size: 5rem; block-size: 36px; object-fit: contain; }
     header .rc-btn { flex: none; }
-    main { outline: none; } main.wide { max-inline-size: 1120px; }
+    main { outline: none; } main.wide { max-inline-size: var(--wide); }
     nav { display: flex; justify-content: center; background: var(--rc-surface-raised); border-block-end: 1px solid var(--rc-border); }
     nav a { display: flex; align-items: center; justify-content: center; gap: var(--rc-space-2); min-block-size: var(--rc-target); padding: var(--rc-space-1) var(--rc-space-4); border-block-end: 3px solid transparent; color: var(--rc-text-muted); font-weight: 600; text-decoration: none; }
     nav a.active { border-color: var(--rc-brand); color: var(--rc-brand-strong); }
     nav a:focus-visible { outline-offset: -3px; }
     @media (min-width: 861px) {
-      .bar.in { position: sticky; z-index: 15; inset-block-start: 0; display: flex; justify-content: space-between; gap: var(--rc-space-6); padding-inline: calc(max(0px, (100vw - 1120px) / 2) + var(--rc-space-4)); border-block-end: 1px solid var(--rc-border); background: color-mix(in srgb, var(--rc-surface-raised) 90%, transparent); backdrop-filter: blur(16px); } :host(.site) .bar { display: none; }
+      .bar.in { position: sticky; z-index: 15; inset-block-start: 0; display: flex; justify-content: space-between; gap: var(--rc-space-6); padding-inline: calc(max(0px, (100vw - var(--wide)) / 2) + var(--rc-space-4)); border-block-end: 1px solid var(--rc-border); background: color-mix(in srgb, var(--rc-surface-raised) 90%, transparent); backdrop-filter: blur(16px); } :host(.site) .bar { display: none; }
       .bar.in :is(header, nav) { min-block-size: 68px; padding: 0; border: 0; background: none; } .bar.in header { min-inline-size: 0; } .bar.in nav { align-items: center; gap: var(--rc-space-1); } .bar.in nav a { border: 0; border-radius: var(--rc-radius-pill); font-size: var(--rc-text-sm); white-space: nowrap; } .bar.in nav a:hover { background: var(--rc-surface-sunken); } .bar.in nav a.active { background: var(--rc-brand); color: var(--rc-text-on-brand); }
     }
     .skip { position: absolute; inset-inline-start: var(--rc-space-4); inset-block-start: -100px; z-index: 50; padding: var(--rc-space-3); background: var(--rc-surface-raised); } .skip:focus { inset-block-start: var(--rc-space-2); }

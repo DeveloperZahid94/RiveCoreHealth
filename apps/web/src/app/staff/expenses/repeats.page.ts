@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, resource, signal,
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { ExpenseRepeat, ExpenseRepeatInput } from '@rivecore/contracts';
 import { localDay } from '@rivecore/domain';
-import { Alert, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
-import { FormState, TranslatePipe } from '@rivecore/web-core';
+import { Alert, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, Pager, TableCards } from '@rivecore/ui';
+import { FormState, listPages, TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BranchPicker } from '../branch-picker';
 import { BranchStore } from '../branch.store';
@@ -20,7 +20,7 @@ const EVERY: { n: Every; label: string }[] = [
 /** Rent, internet, insurance: written down by themselves on their day, as still to pay (EX-6). */
 @Component({
   selector: 'rc-expense-repeats',
-  imports: [Alert, BranchPicker, DayPipe, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, MoneyPipe, ReactiveFormsModule, TableCards, TranslatePipe],
+  imports: [Alert, BranchPicker, DayPipe, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, MoneyPipe, Pager, ReactiveFormsModule, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
@@ -32,8 +32,8 @@ const EVERY: { n: Every; label: string }[] = [
       @if (data.value().length) {
         <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'staff.expense.repeats' | t"><table class="rc-table">
           <thead><tr><th scope="col">{{ 'staff.expense.category' | t }}</th><th scope="col">{{ 'staff.expense.payee' | t }}</th><th scope="col">{{ 'staff.expense.every' | t }}</th><th scope="col">{{ 'staff.expense.next' | t }}</th><th scope="col" class="rc-num">{{ 'staff.expense.amount' | t }}</th><th scope="col">{{ 'staff.action' | t }}</th></tr></thead>
-          <tbody>@for (r of data.value(); track r.id) {<tr><th scope="row">{{ r.category }}@if (r.note) {<br /><span class="rc-muted">{{ r.note }}</span>}</th><td>{{ r.payee }}</td><td>{{ label(r.everyMonths) | t }}</td><td class="rc-date">{{ r.nextOn | day }}</td><td class="rc-num">{{ r.amount | money }}</td>
-            <td>@if (!clinic.readOnly()) {<button type="button" class="rc-btn" [attr.aria-label]="'staff.editLabel' | t: { name: r.category + ', ' + (r.amount | money) }" (click)="edit(r)">{{ 'staff.edit' | t }}</button>}</td></tr>}</tbody></table></div>
+          <tbody>@for (r of pages.rows(); track r.id) {<tr><th scope="row">{{ r.category }}@if (r.note) {<br /><span class="rc-muted">{{ r.note }}</span>}</th><td>{{ r.payee }}</td><td>{{ label(r.everyMonths) | t }}</td><td class="rc-date">{{ r.nextOn | day }}</td><td class="rc-num">{{ r.amount | money }}</td>
+            <td>@if (!clinic.readOnly()) {<button type="button" class="rc-btn" [attr.aria-label]="'staff.editLabel' | t: { name: r.category + ', ' + (r.amount | money) }" (click)="edit(r)">{{ 'staff.edit' | t }}</button>}</td></tr>}</tbody></table></div><rc-pager [of]="pages" />
       } @else {<rc-empty-state icon="repeat" [heading]="'staff.expense.noRepeat' | t" [text]="'staff.expense.noRepeatText' | t" />}
     }
     <rc-dialog [heading]="(editing() ? 'staff.expense.editRepeat' : 'staff.expense.addRepeat') | t">
@@ -65,6 +65,7 @@ export default class ExpenseRepeatsPage {
   protected readonly today = computed(() => localDay(new Date(), this.branch.branch()?.timezone ?? 'UTC'));
   protected readonly options = resource({ loader: () => this.api.options() });
   protected readonly data = resource({ params: () => this.branch.id(), loader: ({ params }) => this.api.repeats(params) });
+  protected readonly pages = listPages(() => (this.data.hasValue() ? this.data.value() : []));
   protected readonly editing = signal<ExpenseRepeat | null>(null);
   protected readonly form = inject(NonNullableFormBuilder).group({ category: ['', Validators.required], amount: ['', [Validators.required, Validators.pattern(AMOUNT)]], payeeId: [''], note: [''], everyMonths: [1 as Every], nextOn: ['', Validators.required] });
   protected readonly state = new FormState(this.form);

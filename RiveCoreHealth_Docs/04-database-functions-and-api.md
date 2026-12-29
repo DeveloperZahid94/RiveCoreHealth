@@ -128,7 +128,7 @@ The contract for each function (parameters, return shape, permission, errors) is
 |---|---|
 | Base path | `/api/v1`, with `/staff`, `/portal`, `/platform` and `/auth` prefixes |
 | Validation | Zod on every request; unknown keys stripped; responses validated in development and test |
-| Pagination | Cursor-based for growing lists: `?cursor=&limit=` (default 25, maximum 100) |
+| Pagination | 25 rows a page. A list that is searched or counted takes `offset` and answers `{ rows, total }`; one that only grows (activity, movements, invoices) takes the last row as a cursor and answers `{ rows, more }` or `{ items, nextCursor }`, because counting it would be slow |
 | Filtering | Named query parameters only. No free-form filter language |
 | Dates | ISO 8601 with offset in responses; plain `YYYY-MM-DD` for calendar dates |
 | Money | Decimal strings (`"125.50"`) |

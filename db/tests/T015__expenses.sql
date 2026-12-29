@@ -83,6 +83,7 @@ BEGIN
     r := app.expense_list(ab, today, today, '{"status":"open"}');
     PERFORM sys.t_is(concat_ws(' ', r ->> 'open', r ->> 'openCount', r ->> 'overdue', jsonb_array_length(r -> 'rows')), '300.00 2 200.00 2', 'what is to pay, whatever its day');
     PERFORM sys.t_is(app.expense_list(ab, today - 30, today, '{"text":"r-77"}') ->> 'count', '1', 'found by the number on the bill');
+    PERFORM sys.t_ok(app.expense_list(ab, today - 30, today, '{"text":"r-77","offset":25}') @> '{"rows":[],"count":1}', 'the next page is empty, the sums stay');
     PERFORM app.expense_reverse(e, 'Twice');
     PERFORM sys.t_fails(format('SELECT app.expense_pay(%L, gen_random_uuid(), %L)', e, jsonb_build_object('day', today, 'amount', '1', 'methodId', m)), 'version_conflict');
     r := app.expense_get(e);

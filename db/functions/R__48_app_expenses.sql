@@ -261,7 +261,8 @@ BEGIN
     PERFORM core.audit('expense.receipt_removed', 'expense', e.id, '{}', e.branch_id);
 END $$;
 
--- p_filter: status (all, open), category, payeeId, text. "open" is everything still to pay, whatever its day.
+-- p_filter: status (all, open), category, payeeId, text, offset. One page of 25; the sums are about all of them.
+-- "open" is everything still to pay, whatever its day.
 CREATE OR REPLACE FUNCTION app.expense_list(p_branch uuid, p_from date, p_to date, p_filter jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
@@ -277,7 +278,7 @@ BEGIN
                      AND CASE WHEN v_open THEN e.id IN (SELECT id FROM all_open) ELSE e.day BETWEEN p_from AND p_to END
                      AND (p_filter ->> 'category' IS NULL OR e.category = p_filter ->> 'category') AND (p_filter ->> 'payeeId' IS NULL OR e.payee_id = (p_filter ->> 'payeeId')::uuid)
                      AND (v_text IS NULL OR strpos(lower(concat_ws(' ', e.note, e.reference, p.name)), lower(v_text)) > 0)),
-        shown AS (SELECT row FROM found ORDER BY CASE WHEN v_open THEN (row).due_on END NULLS LAST, (row).day DESC, (row).id DESC LIMIT 500)
+        shown AS (SELECT row FROM found ORDER BY CASE WHEN v_open THEN (row).due_on END NULLS LAST, (row).day DESC, (row).id DESC LIMIT 25 OFFSET coalesce((p_filter ->> 'offset')::int, 0))
         SELECT jsonb_build_object('total', (SELECT coalesce(sum((row).amount) FILTER (WHERE NOT undone), 0.00)::text FROM found), 'count', (SELECT count(*) FROM found),
             'open', (SELECT coalesce(sum(due), 0.00)::text FROM all_open), 'openCount', (SELECT count(*) FROM all_open), 'overdue', (SELECT coalesce(sum(due) FILTER (WHERE late), 0.00)::text FROM all_open),
             'rows', (SELECT coalesce(jsonb_agg(core.expense_line(row) ORDER BY CASE WHEN v_open THEN (row).due_on END NULLS LAST, (row).day DESC, (row).id DESC), '[]') FROM shown)));

@@ -22,7 +22,7 @@ import { PrivateImage } from '../private-image';
       <div><button type="button" class="rc-btn" [disabled]="state.busy()" (click)="set(null)">{{ 'staff.signature.remove' | t }}</button></div>
     </section>
   `,
-  styles: `:host { display: block; max-inline-size: 40rem; } rc-private-image { inline-size: 16rem; block-size: 6rem; }`,
+  styles: `:host { display: block; } rc-private-image { inline-size: 16rem; block-size: 6rem; }`,
 })
 export default class SignaturePage {
   private readonly api = inject(ClinicalApi);

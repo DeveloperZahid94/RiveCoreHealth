@@ -1,6 +1,6 @@
 import { type Request, Router } from 'express';
 import {
-  adjustmentInputSchema, beforeSchema, inventoryOptionsSchema, itemInputSchema, itemSchema, itemSearchSchema, itemStockSchema, itemUpdateSchema, locationInputSchema, locationUpdateSchema, orderCreateSchema, orderMoveSchema,
+  adjustmentInputSchema, beforeSchema, inventoryOptionsSchema, itemInputSchema, itemPageSchema, itemsQuerySchema, itemSearchSchema, itemStockSchema, itemUpdateSchema, locationInputSchema, locationUpdateSchema, orderCreateSchema, orderMoveSchema,
   orderPageSchema, orderSchema, ordersQuerySchema, orderUpdateSchema, receiptInputSchema, savedSchema, stockAlertsSchema, stockDocumentPageSchema, stockDocumentSchema, stockDocumentsQuerySchema, stockItemSchema, stockQuerySchema,
   stockSchema, supplierInputSchema, supplierReturnInputSchema, supplierUpdateSchema, transferInputSchema,
 } from '@rivecore/contracts';
@@ -16,7 +16,10 @@ export function inventoryRoutes(db: Database) {
   router.get('/inventory/options', async (req, res) => {
     res.json(inventoryOptionsSchema.parse(await run(req, (call) => call('app.inventory_options_get'))));
   });
-  router.get('/items', async (req, res) => void res.json(itemSchema.array().parse(await run(req, (call) => call('app.item_list')))));
+  router.get('/items', async (req, res) => {
+    const { text, offset } = itemsQuerySchema.parse(req.query);
+    res.json(itemPageSchema.parse(await run(req, (call) => call('app.item_list', text, offset))));
+  });
   router.post('/items', async (req, res) => {
     const input = itemInputSchema.parse(req.body);
     res.status(201).json(savedSchema.parse(await run(req, (call) => call('app.item_save', null, null, input))));
@@ -44,8 +47,8 @@ export function inventoryRoutes(db: Database) {
 
   // ---- On hand
   router.get('/branches/:id/stock', async (req, res) => {
-    const id = idParam(req), { view, text } = stockQuerySchema.parse(req.query);
-    res.json(stockSchema.parse(await run(req, (call) => call('app.stock_get', id, view, text))));
+    const id = idParam(req), { view, text, offset } = stockQuerySchema.parse(req.query);
+    res.json(stockSchema.parse(await run(req, (call) => call('app.stock_get', id, view, text, offset))));
   });
   router.get('/branches/:id/stock/alerts', async (req, res) => {
     const id = idParam(req);

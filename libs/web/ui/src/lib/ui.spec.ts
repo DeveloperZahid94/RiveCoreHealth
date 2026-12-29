@@ -1,9 +1,9 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ToastService } from '@rivecore/web-core';
+import { listPages, ToastService } from '@rivecore/web-core';
 import { FormControl } from '@angular/forms';
 import { provideRouter } from '@angular/router';
-import { Avatar, Field, InputDirective, type Period, TableCards, TabPage, TabPages, Toasts, ToothChart, type ToothMark, validWeek, WeekHours } from '../index';
+import { Avatar, Field, InputDirective, Pager, type Period, TableCards, TabPage, TabPages, Toasts, ToothChart, type ToothMark, validWeek, WeekHours } from '../index';
 
 @Component({
   selector: 'rc-host',
@@ -162,4 +162,40 @@ it('makes initials of a name, without the title', async () => {
   const letters = async (name: string) => { f.componentRef.setInput('name', name); await f.whenStable(); return (f.nativeElement as HTMLElement).dataset['letters']; };
   expect(await letters('Dr Dana van Dentist')).toBe('DD');
   expect(await letters('Élodie')).toBe('É');
+});
+
+@Component({ selector: 'rc-listed', imports: [Pager], template: `<ul>@for (n of pages.rows(); track n) {<li>{{ n }}</li>}</ul><rc-pager [of]="pages" />` })
+class Listed {
+  readonly count = signal(60);
+  readonly search = signal('');
+  readonly pages = listPages(() => Array.from({ length: this.count() }, (_, i) => i + 1), this.search);
+}
+
+it('shows a list in pages, starts again after a search, and prints all of it', async () => {
+  Element.prototype.scrollIntoView = vi.fn(); // jsdom has none
+  const f = TestBed.createComponent(Listed), root: HTMLElement = f.nativeElement;
+  const shown = () => { const all = [...root.querySelectorAll('li')].map((li) => Number(li.textContent)); return [all[0], all.at(-1)]; };
+  const press = async (name: string) => { (root.querySelector(`button.${name}`) as HTMLElement).click(); await f.whenStable(); };
+  await f.whenStable();
+  expect(shown()).toEqual([1, 25]);
+  await press('back'); // already the first
+  expect(shown()).toEqual([1, 25]);
+  await press('next');
+  await press('next');
+  await press('next'); // there is no fourth
+  expect(shown()).toEqual([51, 60]);
+  expect(root.querySelector('[aria-current=page]')?.textContent?.trim()).toBe('3');
+  dispatchEvent(new Event('beforeprint'));
+  expect(shown()).toEqual([1, 60]);
+  dispatchEvent(new Event('afterprint'));
+  expect(shown()).toEqual([51, 60]);
+  f.componentInstance.count.set(30); // rows were removed: the last page that is left
+  await f.whenStable();
+  expect(shown()).toEqual([26, 30]);
+  f.componentInstance.search.set('a');
+  await f.whenStable();
+  expect(shown()).toEqual([1, 25]);
+  f.componentInstance.count.set(25);
+  await f.whenStable();
+  expect(root.querySelector('rc-pager button')).toBeNull();
 });

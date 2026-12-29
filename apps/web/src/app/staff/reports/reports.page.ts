@@ -26,15 +26,15 @@ export default class ReportsPage {
       { label: 'staff.report.branches', link: '/reports/branches', show: this.store.compares() },
     ].filter((p) => p.show) },
     { label: 'staff.report.groupStock', pages: [
-      { label: 'staff.report.stock', link: '/reports/stock', show: this.store.stocks() },
-      { label: 'staff.report.expiry', link: '/reports/expiry', show: this.store.stocks() },
-      { label: 'staff.report.movement', link: '/reports/movement', show: this.store.stocks() },
-      { label: 'staff.report.purchases', link: '/reports/purchases', show: this.store.stocks() },
+      { label: 'staff.report.stock', link: '/reports/stock', show: this.store.countsStock() },
+      { label: 'staff.report.expiry', link: '/reports/expiry', show: this.store.countsStock() },
+      { label: 'staff.report.movement', link: '/reports/movement', show: this.store.countsStock() },
+      { label: 'staff.report.purchases', link: '/reports/purchases', show: this.store.countsStock() },
     ].filter((p) => p.show) },
     { label: 'staff.report.groupMedicine', pages: [
       { label: 'staff.report.prescriptions', link: '/reports/prescriptions', show: this.store.countsRx() },
-      { label: 'staff.report.pharmacy', link: '/reports/pharmacy', show: this.store.stocks() && this.store.has('pharmacy') },
-      { label: 'staff.report.controlled', link: '/reports/controlled', show: this.store.stocks() && this.store.has('pharmacy') && this.store.can('rx.view') },
+      { label: 'staff.report.pharmacy', link: '/reports/pharmacy', show: this.store.countsStock() && this.store.has('pharmacy') },
+      { label: 'staff.report.controlled', link: '/reports/controlled', show: this.store.countsStock() && this.store.has('pharmacy') && this.store.can('rx.view') },
     ].filter((p) => p.show) },
   ]);
 }

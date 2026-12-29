@@ -70,12 +70,12 @@ BEGIN
         format('app.patient_restrict(%L, 1, true, ''{}'')', bp), format('app.patient_restrict(%L, 1, true, ARRAY[%L]::uuid[])', p1, bo),
         format('app.patient_merge(%L, %L)', bp, p1), format('app.patient_merge(%L, %L)', p1, bp), format('app.patient_unmerge(%L)', bp)]
     LOOP PERFORM sys.t_fails('SELECT ' || s, 'not_found'); END LOOP;
-    PERFORM sys.t_ok(jsonb_array_length(app.patient_search('')) = 1 AND jsonb_array_length(app.patient_search('maria')) = 1 AND app.patient_search('B-77') = '[]', 'search stays in the clinic');
+    PERFORM sys.t_ok(jsonb_array_length((app.patient_search('', 0) -> 'rows')) = 1 AND jsonb_array_length((app.patient_search('maria', 0) -> 'rows')) = 1 AND (app.patient_search('B-77', 0) -> 'rows') = '[]', 'search stays in the clinic');
     PERFORM sys.t_ok(jsonb_array_length(app.patient_duplicates_find(pat)) = 1, 'so do duplicates');
     PERFORM sys.t_ok(app.logo_get() IS NULL, 'logo_get');
 
     -- ---- A's user in B's clinic, then nobody at all.
-    FOR f IN SELECT unnest(ARRAY['app.patient_search('''')', format('app.patient_duplicates_find(%L)', pat), format('app.patient_get(%L)', bp), format('app.document_list(%L)', bp), format('app.document_open(%L)', b_doc),
+    FOR f IN SELECT unnest(ARRAY['app.patient_search('''', 0)', format('app.patient_duplicates_find(%L)', pat), format('app.patient_get(%L)', bp), format('app.document_list(%L)', bp), format('app.document_open(%L)', b_doc),
         format('app.patient_timeline_get(%L)', bp), format('app.patient_photo_get(%L)', bp), 'app.logo_get()', 'app.media_register(gen_random_uuid(), ''image/png'', 1, sha256(''x''))', 'app.media_allowed()',
         format('app.health_item_save(%L, NULL, NULL, %L)', bp, allergy), format('app.document_archive(%L)', b_doc), format('app.consent_withdraw(%L)', b_con)])
     LOOP
@@ -103,9 +103,11 @@ BEGIN
 
     -- ---- Searching.
     FOREACH s IN ARRAY ARRAY['lopez mar', 'MARIA', '0102030', (app.patient_get(p1) ->> 'mrn'), '1'] LOOP
-        PERFORM sys.t_ok(app.patient_search(s) @> jsonb_build_array(jsonb_build_object('id', p1)), 'search ' || s);
+        PERFORM sys.t_ok((app.patient_search(s, 0) -> 'rows') @> jsonb_build_array(jsonb_build_object('id', p1)), 'search ' || s);
     END LOOP;
-    PERFORM sys.t_ok(app.patient_search('x-1') #>> '{0,id}' = p2::text AND app.patient_search('%') = '[]' AND app.patient_search('lopez peter') = '[]', 'search: exact number, no wildcards');
+    PERFORM sys.t_ok(app.patient_search('', 1) #>> '{rows,0,id}' = app.patient_search('', 0) #>> '{rows,1,id}' AND app.patient_search('', 1) -> 'total' = app.patient_search('', 0) -> 'total'
+                     AND app.patient_search('maria', 25) = jsonb_build_object('rows', '[]'::jsonb, 'total', app.patient_search('maria', 0) -> 'total'), 'pages: the next one goes on, the number stays');
+    PERFORM sys.t_ok((app.patient_search('x-1', 0) -> 'rows') #>> '{0,id}' = p2::text AND (app.patient_search('%', 0) -> 'rows') = '[]' AND (app.patient_search('lopez peter', 0) -> 'rows') = '[]', 'search: exact number, no wildcards');
 
     -- ---- Colleagues.
     doc := app.staff_save(NULL, NULL, jsonb_build_object('email', 'doc@t005.test', 'fullName', 'Doc', 'roles', '["doctor"]'::jsonb, 'branchIds', jsonb_build_array(ab)), sys.t_h('d')) ->> 'id';
@@ -166,9 +168,9 @@ BEGIN
     PERFORM sys.t_ok(sys.t_opened(p2, 'record') = v + 1, 'also the parts of the page leave a trace, once');
     PERFORM app.patient_get(p2);
     PERFORM sys.t_as(a, desk);
-    r := app.patient_search('M. L') -> 0;
-    PERFORM sys.t_ok(r ->> 'restricted' = 'true' AND r ->> 'phone' IS NULL AND r ->> 'birthDate' IS NULL AND app.patient_search('x-1') = '[]', 'a restricted patient in a list: ' || r::text);
-    PERFORM sys.t_ok(NOT app.patient_search('0102030') @> jsonb_build_array(jsonb_build_object('id', p2)), 'not found by phone');
+    r := (app.patient_search('M. L', 0) -> 'rows') -> 0;
+    PERFORM sys.t_ok(r ->> 'restricted' = 'true' AND r ->> 'phone' IS NULL AND r ->> 'birthDate' IS NULL AND (app.patient_search('x-1', 0) -> 'rows') = '[]', 'a restricted patient in a list: ' || r::text);
+    PERFORM sys.t_ok(NOT (app.patient_search('0102030', 0) -> 'rows') @> jsonb_build_array(jsonb_build_object('id', p2)), 'not found by phone');
     PERFORM sys.t_ok(NOT app.patient_duplicates_find(pat || '{"fullName":"Nobody","birthDate":"2001-01-01"}') @> jsonb_build_array(jsonb_build_object('id', p2)), 'nor as a possible duplicate');
     FOREACH s IN ARRAY ARRAY[format('app.patient_get(%L)', p2), format('app.document_list(%L)', p2), format('app.patient_timeline_get(%L)', p2), format('app.patient_photo_get(%L)', p2),
         format('app.patient_save(%L, 1, %L)', p2, pat), format('app.document_add(%L, ''{}'')', p2)]
@@ -183,7 +185,7 @@ BEGIN
     r := app.patient_get(p2);
     PERFORM sys.t_ok(r ->> 'noKnownAllergies' = 'false' AND jsonb_array_length(r -> 'health') = 4 AND jsonb_array_length(app.document_list(p2)) = 1 AND jsonb_array_length(r -> 'consents') = 1, 'everything moved');
     PERFORM sys.t_ok(app.patient_get(p1) #>> '{mergedInto,id}' = p2::text, 'the old record leads to the new one');
-    r := app.patient_search(app.patient_get(p1) ->> 'mrn');
+    r := (app.patient_search(app.patient_get(p1) ->> 'mrn', 0) -> 'rows');
     PERFORM sys.t_ok(jsonb_array_length(r) = 1 AND r #>> '{0,id}' = p2::text, 'the old number finds the new record');
     PERFORM sys.t_fails(format('SELECT app.patient_save(%L, 9, %L)', p1, pat), 'patient_merged');
     p3 := app.patient_save(NULL, NULL, pat || jsonb_build_object('branchId', ab, 'fullName', 'Third', 'phone', '777 7777')) ->> 'id';

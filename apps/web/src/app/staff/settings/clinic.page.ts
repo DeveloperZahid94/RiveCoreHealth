@@ -24,7 +24,7 @@ function currencyList(): { code: string; label: string }[] {
   imports: [Alert, Field, InputDirective, LoadState, PrivateImage, ReactiveFormsModule, TabPage, TabPages, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './clinic.page.html',
-  styles: `:host { display: block; max-inline-size: 60rem; }`,
+  styles: `:host { display: block; }`,
 })
 export default class ClinicSettingsPage {
   private readonly api = inject(ClinicApi);

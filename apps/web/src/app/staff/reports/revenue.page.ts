@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, input, resource } from '@angular/core';
 import type { RevenueReport } from '@rivecore/contracts';
-import { LoadState, TableCards } from '@rivecore/ui';
-import { I18n, TranslatePipe } from '@rivecore/web-core';
+import { LoadState, Pager, TableCards } from '@rivecore/ui';
+import { I18n, listPages, TranslatePipe } from '@rivecore/web-core';
 import { BillingApi } from '../billing-api';
 import { MoneyPipe } from '../money';
 import { injectPeriod, monthStart, ReportFrame, type Table } from '../report-frame';
@@ -9,7 +9,7 @@ import { injectPeriod, monthStart, ReportFrame, type Table } from '../report-fra
 /** What was invoiced, without tax, less credit notes: by service, practitioner and branch (RP-3). */
 @Component({
   selector: 'rc-revenue-report',
-  imports: [LoadState, MoneyPipe, ReportFrame, TableCards, TranslatePipe],
+  imports: [LoadState, MoneyPipe, Pager, ReportFrame, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <rc-report-frame [heading]="'staff.report.revenue' | t" kind="revenue" [period]="period()" [table]="table">
@@ -21,7 +21,7 @@ import { injectPeriod, monthStart, ReportFrame, type Table } from '../report-fra
           <div><dt>{{ 'staff.report.discounts' | t }}</dt><dd>{{ r.discounts | money }}</dd></div><div><dt>{{ 'staff.report.credits' | t }}</dt><dd>{{ r.credits | money }}</dd></div><div><dt>{{ 'staff.report.refunds' | t }}</dt><dd>{{ r.refunds | money }}</dd></div></dl>
         <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'staff.report.byService' | t"><table class="rc-table">
           <thead><tr><th scope="col">{{ 'staff.report.byService' | t }}</th><th scope="col" class="rc-num">{{ 'staff.bill.quantity' | t }}</th><th scope="col" class="rc-num">{{ 'staff.report.revenue' | t }}</th></tr></thead>
-          <tbody>@for (x of r.byService; track x.name) {<tr><th scope="row">{{ x.name }}</th><td class="rc-num">{{ x.quantity }}</td><td class="rc-num">{{ x.revenue | money }}</td></tr>} @empty {<tr><td colspan="3">{{ 'staff.report.noInvoices' | t }}</td></tr>}</tbody></table></div>
+          <tbody>@for (x of pages.rows(); track x.name) {<tr><th scope="row">{{ x.name }}</th><td class="rc-num">{{ x.quantity }}</td><td class="rc-num">{{ x.revenue | money }}</td></tr>} @empty {<tr><td colspan="3">{{ 'staff.report.noInvoices' | t }}</td></tr>}</tbody></table></div><rc-pager [of]="pages" />
         <div class="two">
           @for (g of [{ label: 'staff.report.byPractitioner', rows: r.byPractitioner }, { label: 'staff.report.byBranch', rows: r.byBranch }]; track g.label) {
             @if (g.rows.length) {
@@ -44,6 +44,7 @@ export default class RevenuePage {
   private readonly i18n = inject(I18n);
   protected readonly period = injectPeriod(this.from, this.to, this.branch, monthStart);
   protected readonly data = resource({ params: () => this.period(), loader: ({ params }) => this.api.revenue(params) });
+  protected readonly pages = listPages(() => (this.data.hasValue() ? this.data.value().byService : []));
   protected readonly table = (r: RevenueReport): Table => {
     const t = (key: string) => this.i18n.t(key), named = (rows: { name: string | null; revenue: string }[]) => rows.map((x) => [x.name || t('staff.report.nobody'), null, x.revenue]);
     return [

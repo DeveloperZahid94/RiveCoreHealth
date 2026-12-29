@@ -49,7 +49,7 @@ it('reviews, brings in and takes back patients', async () => {
     { row: 4, field: 'birthDate', code: 'invalid_input' }, { row: 5, field: 'sex', code: 'invalid_input' }, { row: 6, field: 'email', code: 'invalid_input' },
     { row: 7, field: null, code: 'possible_duplicate' }, { row: 8, field: 'birthDate', code: 'invalid_input' }, { row: 9, field: 'age', code: 'invalid_input' },
   ];
-  const seen = async () => (await call('POST', 'staff/patients/search', { text: '' })).body as { mrn: string; fullName: string; birthEstimated: boolean }[];
+  const seen = async () => (await call('POST', 'staff/patients/search', { text: '' })).body.rows as { mrn: string; fullName: string; birthEstimated: boolean }[];
   expect(await send('patients', branchId, rows, null)).toEqual({ status: 200, body: { id: null, ready: 2, problems } });
   expect(await seen()).toHaveLength(0);
   const key = randomUUID(), done = await send('patients', branchId, rows, key);

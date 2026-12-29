@@ -2,8 +2,8 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, resource, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { type Consent, CONSENT_KINDS, type ConsentKind, DOCUMENT_CATEGORIES, type DocumentCategory, type PatientDocument } from '@rivecore/contracts';
-import { Alert, Dialog, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
-import { FormState, TranslatePipe } from '@rivecore/web-core';
+import { Alert, Dialog, Field, Icon, InputDirective, LoadState, Pager, TableCards } from '@rivecore/ui';
+import { FormState, listPages, TranslatePipe } from '@rivecore/web-core';
 import { injectSaved, orNull } from '../forms';
 import { FILE_TYPES, MAX_FILE_MB, PatientApi } from '../patient-api';
 import { PortalDeskApi } from '../portal-api';
@@ -15,7 +15,7 @@ const CLINICAL: readonly DocumentCategory[] = ['clinical', 'lab_result', 'imagin
 /** Papers and pictures of the patient, and what they agreed to. */
 @Component({
   selector: 'rc-patient-documents',
-  imports: [Alert, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, TableCards, TranslatePipe],
+  imports: [Alert, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, Pager, ReactiveFormsModule, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './documents.page.html',
   styles: `.preview { max-inline-size: 100%; max-block-size: 60vh; margin-inline: auto; } .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rc-space-3); }`,
@@ -33,6 +33,7 @@ export default class DocumentsPage {
   protected readonly fileTypes = FILE_TYPES;
   protected readonly maxMb = MAX_FILE_MB;
   protected readonly documents = resource({ params: () => this.store.id() || undefined, loader: ({ params }) => this.api.documents(params) });
+  protected readonly pages = listPages(() => (this.documents.hasValue() ? this.documents.value() : []));
   protected readonly forms = computed(() => (this.documents.hasValue() ? this.documents.value().filter((d) => d.category === 'consent') : []));
 
   // ---- Adding one

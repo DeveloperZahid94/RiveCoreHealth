@@ -94,7 +94,9 @@ BEGIN
     i2 := app.item_save(NULL, NULL, '{"kind":"medicine","name":"Paracetamol","strength":"500 mg","form":"tablet","medicineCode":"paracetamol-500-mg-tablet","prescriptionOnly":false,"unit":"tablet","packSize":20}' || jsonb_build_object('price', '0.10', 'taxRateId', tax)) ->> 'id';
     i3 := app.item_save(NULL, NULL, '{"kind":"medicine","name":"Morphine","strength":"10 mg","form":"tablet","prescriptionOnly":false,"controlled":true,"unit":"tablet","packSize":10,"price":"2"}') ->> 'id';
     i4 := app.item_save(NULL, NULL, '{"kind":"consumable","name":"Gloves","unit":"pair"}') ->> 'id';
-    PERFORM sys.t_ok((SELECT e ->> 'prescriptionOnly' = 'true' AND e ->> 'controlled' = 'true' FROM jsonb_array_elements(app.item_list()) e WHERE e ->> 'id' = i3::text), 'controlled means prescription only');
+    PERFORM sys.t_ok((SELECT e ->> 'prescriptionOnly' = 'true' AND e ->> 'controlled' = 'true' FROM jsonb_array_elements(app.item_list('', 0) -> 'rows') e WHERE e ->> 'id' = i3::text), 'controlled means prescription only');
+    PERFORM sys.t_ok((SELECT array_agg(e ->> 'name') FROM jsonb_array_elements(app.item_list('', 1) -> 'rows') e) = (SELECT (array_agg(e ->> 'name'))[2:] FROM jsonb_array_elements(app.item_list('', 0) -> 'rows') e)
+                     AND app.item_list('500 PARACET', 0) ->> 'total' = '1' AND app.item_list('nothing like it', 0) = '{"rows":[],"total":0}', 'items: pages and words');
     PERFORM sys.t_fails('SELECT app.item_save(NULL, NULL, ''{"kind":"retail","name":"Brush","barcode":"111"}'')', 'duplicate');
     PERFORM sys.t_fails(format('SELECT app.item_save(NULL, NULL, %L)', jsonb_build_object('kind', 'retail', 'name', 'Brush', 'taxRateId', gen_random_uuid())), 'invalid_input');
 
@@ -127,7 +129,7 @@ BEGIN
     PERFORM app.goods_receipt_post(gen_random_uuid(), jsonb_build_object('locationId', shelf, 'lines', jsonb_build_array(sys.t_line(i3, '20', '10', 'M1', today + 200), sys.t_line(i4, '50', '5', NULL, NULL)))); -- what was there already
     r := app.stock_document_get(d);
     PERFORM sys.t_ok(r ->> 'cost' = '7.00' AND r ->> 'supplier' = 'Alpha Supply' AND r ->> 'order' = 'PO-00001' AND jsonb_array_length(r -> 'lines') = 2, 'the delivery: ' || r::text);
-    r := app.stock_get(ab, 'all', 'amox');
+    r := app.stock_get(ab, 'all', 'amox', 0);
     PERFORM sys.t_ok(r #>> '{rows,0,quantity}' = '30' AND r #>> '{rows,0,near}' = '10' AND r #>> '{rows,0,value}' = '7.00' AND r ->> 'value' = '25.00' AND r ->> 'low' = '0' AND r ->> 'expiring' = '1', 'on hand: ' || r::text);
     PERFORM sys.t_fails(format('SELECT app.item_save(%L, 2, %L)', i1, amox || '{"unit":"box"}'), 'item_unit_used');
     PERFORM sys.t_fails(format('SELECT app.item_save(%L, 2, %L)', i1, amox || '{"archived":true}'), 'item_in_stock');
@@ -140,13 +142,13 @@ BEGIN
     PERFORM sys.t_ok(app.item_stock_get(i3, ab, NULL) #>> '{batches,0,location}' = 'Pharmacy' AND app.item_stock_get(i3, ab, NULL) #>> '{rows,0,kind}' = 'transfer_in', 'within the branch it arrives at once');
     PERFORM sys.t_fails(format('SELECT app.transfer_send(gen_random_uuid(), %L)', jsonb_build_object('locationId', loc, 'toLocationId', shelf, 'lines', jsonb_build_array(jsonb_build_object('itemId', i4, 'quantity', '30.01')))), 'insufficient_stock');
     tr := app.transfer_send(gen_random_uuid(), jsonb_build_object('locationId', loc, 'toLocationId', far, 'lines', jsonb_build_array(jsonb_build_object('itemId', i2, 'quantity', '40'))));
-    PERFORM sys.t_ok(app.stock_get(ab, 'all', 'paracet') #>> '{rows,0,quantity}' = '60' AND app.report_stock(ab) ->> 'onTheWay' = '1.20', 'on its way: ' || app.report_stock(ab)::text);
+    PERFORM sys.t_ok(app.stock_get(ab, 'all', 'paracet', 0) #>> '{rows,0,quantity}' = '60' AND app.report_stock(ab) ->> 'onTheWay' = '1.20', 'on its way: ' || app.report_stock(ab)::text);
     PERFORM sys.t_fails(format('SELECT app.transfer_receive(%L)', tr), 'not_found'); -- somebody of the other branch does
     PERFORM sys.t_as(a, ao);
     PERFORM sys.t_ok(app.stock_alerts_get(ab2) ->> 'incoming' = '1' AND app.stock_document_list(ab2, 'transfer', NULL) #>> '{rows,0,canReceive}' = 'true', 'announced there');
     PERFORM app.transfer_receive(tr);
     PERFORM sys.t_fails(format('SELECT app.transfer_receive(%L)', tr), 'status_changed');
-    PERFORM sys.t_ok(app.stock_get(ab2, 'all', 'paracet') #>> '{rows,0,quantity}' = '40' AND app.stock_document_get(tr) ->> 'receivedBy' = 'Owner', 'received');
+    PERFORM sys.t_ok(app.stock_get(ab2, 'all', 'paracet', 0) #>> '{rows,0,quantity}' = '40' AND app.stock_document_get(tr) ->> 'receivedBy' = 'Owner', 'received');
     PERFORM sys.t_as(a, phil);
     r := app.item_stock_get(i4, ab, NULL);
     b1 := (SELECT e ->> 'id' FROM jsonb_array_elements(r -> 'batches') e WHERE e ->> 'location' = 'Pharmacy');
@@ -183,7 +185,7 @@ BEGIN
     PERFORM sys.t_ok(jsonb_array_length(r -> 'items') = 2 AND r #>> '{items,0,batch}' = 'SOON' AND r #>> '{items,0,quantity}' = '10' AND r #>> '{items,1,quantity}' = '5' AND r #>> '{items,0,dose}' = '1 capsule' AND r ->> 'invoice' = 'INV-00001', 'earliest expiry first: ' || r::text);
     r := app.invoice_get(inv);
     PERFORM sys.t_ok(r ->> 'kind' = 'pharmacy' AND r ->> 'status' = 'issued' AND r ->> 'total' = '8.50' AND r #>> '{items,0,unitPrice}' = '0.60', 'each batch with its price: ' || r::text);
-    PERFORM sys.t_ok(app.stock_get(ab, 'low', '') #>> '{rows,0,quantity}' = '15', 'now low');
+    PERFORM sys.t_ok(app.stock_get(ab, 'low', '', 0) #>> '{rows,0,quantity}' = '15', 'now low');
     PERFORM sys.t_ok(app.dispense_queue_get(ab) #>> '{0,partly}' = 'true' AND app.dispense_get(rx, loc) #>> '{lines,0,left}' = '6', 'partly');
     -- A pack may be more than was prescribed; a controlled medicine never.
     PERFORM sys.t_fails(format('SELECT app.prescription_dispense(%L, gen_random_uuid(), %L)', rx, jsonb_set(x, '{lines,0,quantity}', '"11"')), 'dispense_too_much');
@@ -233,10 +235,10 @@ BEGIN
     PERFORM sys.t_direct(format('ALTER TABLE inv.batches DISABLE TRIGGER batches_append_only; UPDATE inv.batches SET expires_on = %L WHERE number = ''OLD''; ALTER TABLE inv.batches ENABLE TRIGGER batches_append_only', today - 1));
     b2 := (SELECT e ->> 'id' FROM jsonb_array_elements(app.item_stock_get(i4, ab, NULL) -> 'batches') e WHERE e ->> 'state' = 'expired');
     PERFORM sys.t_fails(format('SELECT app.counter_sale_create(gen_random_uuid(), %L)', jsonb_build_object('locationId', loc, 'lines', jsonb_build_array(jsonb_build_object('itemId', i4, 'batchId', b2, 'quantity', '1')), 'payment', jsonb_build_object('methodId', method))), 'batch_expired');
-    PERFORM sys.t_ok(app.stock_get(ab, 'expired', '') #>> '{rows,0,expired}' = '3' AND app.report_expiry(ab) ->> 'expired' = '3.00', 'expired');
+    PERFORM sys.t_ok(app.stock_get(ab, 'expired', '', 0) #>> '{rows,0,expired}' = '3' AND app.report_expiry(ab) ->> 'expired' = '3.00', 'expired');
     PERFORM sys.t_as(a, ina);
     PERFORM app.adjustment_post(gen_random_uuid(), jsonb_build_object('locationId', loc, 'reason', 'expired', 'lines', jsonb_build_array(jsonb_build_object('batchId', b2, 'quantity', '3'))));
-    PERFORM sys.t_ok(app.stock_get(ab, 'expired', '') -> 'rows' = '[]', 'written off');
+    PERFORM sys.t_ok(app.stock_get(ab, 'expired', '', 0) -> 'rows' = '[]', 'written off');
     PERFORM sys.t_fails(format('SELECT app.report_controlled(%L, %L, %L)', ab, today, today), 'permission_denied'); -- names of patients
 
     -- ---- Reports (IN-11, PH-10, RP-4, RP-7, RP-8).
@@ -282,10 +284,10 @@ BEGIN
 
     -- ---- Nobody else.
     PERFORM sys.t_as(a, desk);
-    PERFORM sys.t_fails(format('SELECT app.stock_get(%L, ''all'', '''')', ab), 'permission_denied');
+    PERFORM sys.t_fails(format('SELECT app.stock_get(%L, ''all'', '''', 0)', ab), 'permission_denied');
     PERFORM sys.t_fails('SELECT app.inventory_options_get()', 'permission_denied');
     PERFORM sys.t_as(a, acc);
-    PERFORM app.stock_get(ab, 'all', '');
+    PERFORM app.stock_get(ab, 'all', '', 0);
     PERFORM sys.t_fails(format('SELECT app.adjustment_post(gen_random_uuid(), %L)', x), 'permission_denied');
 
     -- ---- Another clinic's ids, one by one (T-6).
@@ -295,7 +297,7 @@ BEGIN
     FOREACH s IN ARRAY ARRAY[
         format('app.location_save(%L, 1, ''{"name":"x","kind":"store"}'')', bl), format('app.location_save(NULL, NULL, %L)', jsonb_build_object('branchId', bb, 'name', 'x', 'kind', 'store')),
         format('app.supplier_save(%L, 1, ''{"name":"x"}'')', b_sup), format('app.item_save(%L, 1, %L)', b_item, amox), format('app.item_search(%L, ''amox'', NULL)', bl), format('app.item_search(%L, ''amox'', %L)', loc, bp),
-        format('app.stock_get(%L, ''all'', '''')', bb), format('app.stock_alerts_get(%L)', bb), format('app.item_stock_get(%L, %L, NULL)', b_item, ab), format('app.item_stock_get(%L, %L, NULL)', i1, bb),
+        format('app.stock_get(%L, ''all'', '''', 0)', bb), format('app.stock_alerts_get(%L)', bb), format('app.item_stock_get(%L, %L, NULL)', b_item, ab), format('app.item_stock_get(%L, %L, NULL)', i1, bb),
         format('app.purchase_order_save(%L, 1, NULL, %L)', b_order, jsonb_build_object('supplierId', sup, 'lines', '[]'::jsonb)), format('app.purchase_order_save(NULL, NULL, gen_random_uuid(), %L)', jsonb_build_object('branchId', ab, 'supplierId', b_sup, 'lines', '[]'::jsonb)),
         format('app.purchase_order_save(NULL, NULL, gen_random_uuid(), %L)', jsonb_build_object('branchId', ab, 'supplierId', sup, 'lines', jsonb_build_array(jsonb_build_object('itemId', b_item, 'quantity', '1')))),
         format('app.purchase_order_move(%L, 1, ''approve'')', b_order), format('app.purchase_order_get(%L)', b_order), format('app.purchase_order_list(%L, true, NULL)', bb),
@@ -309,15 +311,15 @@ BEGIN
         format('app.patient_return_post(%L, gen_random_uuid(), ''{"reason":"x","lines":[]}'')', b_disp), format('app.dispensation_get(%L)', b_disp), format('app.dispensation_list(%L, '''', NULL)', bb),
         format('app.report_stock(%L)', bb), format('app.report_expiry(%L)', bb), format('app.report_movement(%L, %L, %L)', bb, today, today), format('app.report_purchases(%L, %L, %L)', bb, today, today), format('app.report_pharmacy(%L, %L, %L)', bb, today, today), format('app.report_controlled(%L, %L, %L)', bb, today, today)
     ] LOOP PERFORM sys.t_fails('SELECT ' || s, 'not_found'); END LOOP;
-    PERFORM sys.t_ok(app.item_list()::text NOT LIKE '%' || b_item || '%' AND app.inventory_options_get()::text NOT LIKE '%Beta%', 'no other clinic in the lists');
+    PERFORM sys.t_ok(app.item_list('', 0)::text NOT LIKE '%' || b_item || '%' AND app.inventory_options_get()::text NOT LIKE '%Beta%', 'no other clinic in the lists');
 
     -- ---- The module, and a forged context.
     PERFORM sys.t_feature(a, 'pharmacy', false);
     PERFORM sys.t_fails(format('SELECT app.dispense_queue_get(%L)', ab), 'feature_disabled');
     PERFORM sys.t_feature(a, 'inventory', false);
-    PERFORM sys.t_fails(format('SELECT app.stock_get(%L, ''all'', '''')', ab), 'feature_disabled');
+    PERFORM sys.t_fails(format('SELECT app.stock_get(%L, ''all'', '''', 0)', ab), 'feature_disabled');
     PERFORM sys.t_as(b, phil);
-    FOREACH s IN ARRAY ARRAY['app.inventory_options_get()', 'app.item_list()', format('app.stock_get(%L, ''all'', '''')', bb), format('app.dispense_queue_get(%L)', bb), format('app.report_stock(%L)', bb)] LOOP PERFORM sys.t_fails('SELECT ' || s, 'permission_denied'); END LOOP;
+    FOREACH s IN ARRAY ARRAY['app.inventory_options_get()', 'app.item_list('''', 0)', format('app.stock_get(%L, ''all'', '''', 0)', bb), format('app.dispense_queue_get(%L)', bb), format('app.report_stock(%L)', bb)] LOOP PERFORM sys.t_fails('SELECT ' || s, 'permission_denied'); END LOOP;
     RAISE NOTICE 'ALL CHECKS PASSED';
 END $$;
 ROLLBACK;

@@ -59,6 +59,7 @@ BEGIN
       FROM core.tenants t JOIN core.branches b ON b.tenant_id = t.id AND b.archived_at IS NULL CROSS JOIN LATERAL (SELECT now() AT TIME ZONE b.timezone AS now) l
       JOIN core.users u ON u.tenant_id = t.id AND u.status = 'active' AND u.archived_at IS NULL
       JOIN core.user_roles ur ON ur.tenant_id = t.id AND ur.user_id = u.id AND ur.role_code IN ('pharmacist', 'inventory_manager')
+       AND NOT EXISTS (SELECT 1 FROM core.user_modules um WHERE um.tenant_id = t.id AND um.user_id = u.id AND um.module_code = 'stock' AND NOT um.allowed)
      WHERE t.status NOT IN ('suspended', 'closed') AND (core.tenant_settings(t.id) #>> '{inventory,digest}')::boolean AND core.tenant_has_feature(t.id, 'inventory') AND l.now::time BETWEEN '06:00' AND '12:00'
        AND EXISTS (SELECT 1 FROM core.user_branches x WHERE x.tenant_id = t.id AND x.user_id = u.id AND x.branch_id = b.id)
        AND NOT EXISTS (SELECT 1 FROM core.notifications x WHERE x.tenant_id = t.id AND x.branch_id = b.id AND x.kind = 'stock' AND x.day = l.now::date AND x.user_id = u.id)

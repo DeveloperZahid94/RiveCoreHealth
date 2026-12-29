@@ -88,6 +88,7 @@ INSERT INTO core.permissions (code, description) VALUES
     ('inventory.view', 'See stock'),
     ('inventory.manage', 'Manage items, purchasing and receiving'),
     ('inventory.adjust', 'Adjust and write off stock'),
+    ('billing.view', 'See invoices'),
     ('billing.create', 'Create invoices'),
     ('billing.collect', 'Record payments'),
     ('billing.discount', 'Give discounts above the limit'),
@@ -98,6 +99,7 @@ INSERT INTO core.permissions (code, description) VALUES
     ('report.operations', 'See operational reports'),
     ('report.own', 'See own activity reports'),
     ('report.finance', 'See financial reports'),
+    ('report.stock', 'See reports about stock and the pharmacy'),
     ('audit.view', 'See the audit and access logs')
 ON CONFLICT (code) DO UPDATE SET description = EXCLUDED.description;
 
@@ -118,7 +120,7 @@ ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name;
 INSERT INTO core.roles (code, name) VALUES ('support', 'Support: settings'), ('support_records', 'Support: settings and records') ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name;
 DELETE FROM core.role_permissions WHERE role_code ~ '^support';
 INSERT INTO core.role_permissions (role_code, permission_code)
-SELECT r, p FROM unnest(ARRAY['support', 'support_records']) r CROSS JOIN unnest(ARRAY['branch.all', 'settings.manage', 'staff.manage', 'inventory.view', 'report.operations', 'report.finance']) p
+SELECT r, p FROM unnest(ARRAY['support', 'support_records']) r CROSS JOIN unnest(ARRAY['branch.all', 'settings.manage', 'staff.manage', 'inventory.view', 'billing.view', 'report.operations', 'report.finance', 'report.stock']) p
 UNION ALL SELECT 'support_records', unnest(ARRAY['patient.view', 'appointment.manage', 'emr.view', 'rx.view', 'billing.create', 'audit.view']);
 
 DELETE FROM core.role_permissions x WHERE role_code !~ '^support' AND (role_code, permission_code) NOT IN (VALUES
@@ -184,6 +186,13 @@ DELETE FROM core.role_permissions x WHERE role_code !~ '^support' AND (role_code
     ('admin', 'inventory.adjust'),
     ('inventory_manager', 'inventory.adjust'),
     ('owner', 'billing.create'),
+    ('owner', 'billing.view'),
+    ('admin', 'billing.view'),
+    ('branch_manager', 'billing.view'),
+    ('receptionist', 'billing.view'),
+    ('pharmacist', 'billing.view'),
+    ('cashier', 'billing.view'),
+    ('accountant', 'billing.view'),
     ('admin', 'billing.create'),
     ('branch_manager', 'billing.create'),
     ('receptionist', 'billing.create'),
@@ -211,6 +220,12 @@ DELETE FROM core.role_permissions x WHERE role_code !~ '^support' AND (role_code
     ('admin', 'payroll.manage'),
     ('accountant', 'payroll.manage'),
     ('owner', 'report.operations'),
+    ('owner', 'report.stock'),
+    ('admin', 'report.stock'),
+    ('branch_manager', 'report.stock'),
+    ('pharmacist', 'report.stock'),
+    ('inventory_manager', 'report.stock'),
+    ('accountant', 'report.stock'),
     ('admin', 'report.operations'),
     ('branch_manager', 'report.operations'),
     ('doctor', 'report.own'),
@@ -283,6 +298,13 @@ INSERT INTO core.role_permissions (role_code, permission_code) VALUES
     ('admin', 'inventory.adjust'),
     ('inventory_manager', 'inventory.adjust'),
     ('owner', 'billing.create'),
+    ('owner', 'billing.view'),
+    ('admin', 'billing.view'),
+    ('branch_manager', 'billing.view'),
+    ('receptionist', 'billing.view'),
+    ('pharmacist', 'billing.view'),
+    ('cashier', 'billing.view'),
+    ('accountant', 'billing.view'),
     ('admin', 'billing.create'),
     ('branch_manager', 'billing.create'),
     ('receptionist', 'billing.create'),
@@ -310,6 +332,12 @@ INSERT INTO core.role_permissions (role_code, permission_code) VALUES
     ('admin', 'payroll.manage'),
     ('accountant', 'payroll.manage'),
     ('owner', 'report.operations'),
+    ('owner', 'report.stock'),
+    ('admin', 'report.stock'),
+    ('branch_manager', 'report.stock'),
+    ('pharmacist', 'report.stock'),
+    ('inventory_manager', 'report.stock'),
+    ('accountant', 'report.stock'),
     ('admin', 'report.operations'),
     ('branch_manager', 'report.operations'),
     ('doctor', 'report.own'),
@@ -320,5 +348,38 @@ INSERT INTO core.role_permissions (role_code, permission_code) VALUES
     ('owner', 'audit.view'),
     ('admin', 'audit.view')
 ON CONFLICT DO NOTHING;
+
+-- What a person can be given or not (docs 1.8). Every permission a role brings belongs to a module that the role opens,
+-- or to none (branch.all): T004 checks it.
+INSERT INTO core.modules (code, features, needs_patients, position) VALUES
+    ('patients', '{}', false, 1),
+    ('appointments', '{appointments}', true, 2),
+    ('visits', '{emr}', true, 3),
+    ('billing', '{billing}', true, 4),
+    ('pharmacy', '{pharmacy}', true, 5),
+    ('stock', '{inventory,emr}', false, 6),
+    ('expenses', '{expenses}', false, 7),
+    ('reports', '{}', false, 8),
+    ('attendance', '{attendance}', false, 9),
+    ('payroll', '{payroll}', false, 10),
+    ('settings', '{}', false, 11)
+ON CONFLICT (code) DO UPDATE SET features = EXCLUDED.features, needs_patients = EXCLUDED.needs_patients, position = EXCLUDED.position;
+-- opens: a role with it has the module. given: comes with a module that is added. Writing and signing visits,
+-- discounts and refunds come only from a role.
+DELETE FROM core.module_permissions;
+INSERT INTO core.module_permissions (module_code, permission_code, opens, given) VALUES
+    ('patients', 'patient.view', true, true), ('patients', 'patient.manage', false, true), ('patients', 'patient.merge', false, false),
+    ('appointments', 'appointment.manage', true, true), ('appointments', 'appointment.overbook', false, false),
+    ('visits', 'emr.view', true, true), ('visits', 'rx.view', false, true), ('visits', 'emr.vitals', false, false), ('visits', 'emr.write', false, false),
+    ('visits', 'emr.sign', false, false), ('visits', 'rx.write', false, false),
+    ('billing', 'billing.view', true, true), ('billing', 'billing.create', false, true), ('billing', 'billing.collect', false, true),
+    ('billing', 'billing.discount', false, false), ('billing', 'billing.refund', false, false),
+    ('pharmacy', 'pharmacy.dispense', true, true), ('pharmacy', 'rx.view', false, true),
+    ('stock', 'inventory.view', true, true), ('stock', 'inventory.manage', false, true), ('stock', 'inventory.adjust', false, false),
+    ('expenses', 'expense.manage', true, true),
+    ('reports', 'report.operations', true, true), ('reports', 'report.finance', true, true), ('reports', 'report.stock', true, true), ('reports', 'report.own', true, false),
+    ('attendance', 'attendance.manage', true, true),
+    ('payroll', 'payroll.manage', true, true),
+    ('settings', 'settings.manage', true, true), ('settings', 'staff.manage', false, true), ('settings', 'audit.view', false, false);
 
 COMMIT;

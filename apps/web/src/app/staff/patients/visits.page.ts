@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, resource, viewChild } from '@angular/core';
 import { FormBuilder, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Alert, Dialog, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
-import { FormState, TranslatePipe } from '@rivecore/web-core';
+import { Alert, Dialog, Field, Icon, InputDirective, LoadState, Pager } from '@rivecore/ui';
+import { FormState, listPages, TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BranchPicker } from '../branch-picker';
 import { BranchStore } from '../branch.store';
@@ -18,7 +18,7 @@ import { PatientStore } from './patient.store';
 /** What was found, measured and prescribed, newest first. */
 @Component({
   selector: 'rc-patient-visits',
-  imports: [Alert, BranchPicker, DayPipe, Dialog, DirectionsPipe, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TranslatePipe, VitalsDialog, VitalsTrend],
+  imports: [Alert, BranchPicker, DayPipe, Dialog, DirectionsPipe, Field, Icon, InputDirective, LoadState, Pager, ReactiveFormsModule, RouterLink, TranslatePipe, VitalsDialog, VitalsTrend],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
@@ -36,19 +36,19 @@ import { PatientStore } from './patient.store';
       @if (data.hasValue()) {
         @let d = data.value();
         <section class="rc-card rc-stack" aria-labelledby="v-visits"><h2 id="v-visits">{{ 'staff.visits.title' | t }}</h2>
-          <ul>@for (v of d.visits; track v.id) {
+          <ul>@for (v of visits.rows(); track v.id) {
             <li><span><a [routerLink]="['/visits', v.id]">{{ v.visit.day | day }}, {{ v.visit.time }}</a><br />@if (v.diagnoses.length) {<strong>{{ v.diagnoses.join(', ') }}</strong><br />}<span class="rc-muted">{{ v.practitioner }}, {{ v.branch }}@if (v.procedures.length) { · {{ v.procedures.join(', ') }}}</span></span>
               @if (v.status === 'open') {<span class="rc-badge rc-badge-warning">{{ 'staff.visits.unsigned' | t }}</span>}</li>
-          } @empty {<li class="rc-muted">{{ 'staff.visits.none' | t }}</li>}</ul></section>
+          } @empty {<li class="rc-muted">{{ 'staff.visits.none' | t }}</li>}</ul><rc-pager [of]="visits" /></section>
         <section class="rc-card rc-stack" aria-labelledby="v-rx"><h2 id="v-rx">{{ 'staff.rx.title' | t }}</h2>
-          <ul>@for (r of d.prescriptions; track r.id) {
+          <ul>@for (r of prescriptions.rows(); track r.id) {
             <li><span><a [routerLink]="['/visits/prescription', r.id]">{{ r.number }}</a>&ngsp;<span class="rc-muted">{{ (r.day ?? '') | day }}, {{ r.practitioner }}</span>@for (l of r.items; track l.id) {<br /><strong>{{ l.name }}</strong>&ngsp;{{ l | directions }}}</span>
               <span class="rc-badge" [class]="status[r.status].badge">{{ status[r.status].label | t }}</span></li>
-          } @empty {<li class="rc-muted">{{ 'staff.visits.noRx' | t }}</li>}</ul></section>
+          } @empty {<li class="rc-muted">{{ 'staff.visits.noRx' | t }}</li>}</ul><rc-pager [of]="prescriptions" /></section>
         <section class="rc-card rc-stack" aria-labelledby="v-vitals"><h2 id="v-vitals">{{ 'staff.vitals.title' | t }}</h2>
           <rc-vitals-trend [vitals]="d.vitals" />
-          <ul>@for (v of d.vitals; track v.id) {<li><span><strong>{{ v.measured.day | day }}, {{ v.measured.time }}</strong>&ngsp;<span class="rc-muted">{{ v.by }}</span><br />@for (x of read(v); track x.label; let last = $last) {{{ x.label | t }} {{ x.value }}{{ last ? '' : ' · ' }}}</span></li>}
-          @empty {<li class="rc-muted">{{ 'staff.visits.noVitals' | t }}</li>}</ul></section>
+          <ul>@for (v of measured.rows(); track v.id) {<li><span><strong>{{ v.measured.day | day }}, {{ v.measured.time }}</strong>&ngsp;<span class="rc-muted">{{ v.by }}</span><br />@for (x of read(v); track x.label; let last = $last) {{{ x.label | t }} {{ x.value }}{{ last ? '' : ' · ' }}}</span></li>}
+          @empty {<li class="rc-muted">{{ 'staff.visits.noVitals' | t }}</li>}</ul><rc-pager [of]="measured" /></section>
       }
       @if (branch.id(); as b) {<rc-vitals-dialog [branchId]="b" (saved)="data.reload()" />}
       <rc-dialog #laterDialog [heading]="'staff.visits.later' | t">
@@ -79,6 +79,9 @@ export default class PatientVisitsPage {
   protected readonly read = vitalsRead;
   protected readonly open = computed(() => !this.store.patient()?.mergedInto && this.clinic.clinic()?.status !== 'read_only');
   protected readonly data = resource({ params: () => this.store.patient()?.id, loader: ({ params }) => this.api.ofPatient(params) });
+  protected readonly visits = listPages(() => (this.data.hasValue() ? this.data.value().visits : []));
+  protected readonly prescriptions = listPages(() => (this.data.hasValue() ? this.data.value().prescriptions : []));
+  protected readonly measured = listPages(() => (this.data.hasValue() ? this.data.value().vitals : []));
   protected readonly vitals = viewChild(VitalsDialog);
   private readonly laterDialog = viewChild<Dialog>('laterDialog');
   protected readonly action = new FormState(inject(FormBuilder).group({}));

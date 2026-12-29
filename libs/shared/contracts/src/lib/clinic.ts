@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { FEATURES, PERMISSIONS, ROLES, TENANT_STATUSES } from './codes';
 
+/** Where a page of a list starts: 25 rows each. */
+export const offset = z.coerce.number().int().min(0).max(10_000_000).default(0);
+/** One page, and how many rows there are in all. */
+export const pageOf = <T extends z.ZodType>(row: T) => z.object({ rows: z.array(row), total: z.number().int() });
 export const optionalText = (max: number) =>
   z.string().trim().max(max).nullish().transform((v) => v || null);
 

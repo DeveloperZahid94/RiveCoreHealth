@@ -1,7 +1,7 @@
 import { type Request, Router } from 'express';
 import {
   appointmentSchema, availabilityQuerySchema, bookSchema, calendarQuerySchema, calendarSchema, callNextSchema, cancelSchema, dashboardSchema, patientAppointmentsSchema, queueActionSchema, queueSchema,
-  recallInputSchema, recallQuerySchema, recallSchema, recallUpdateSchema, reminderSchema, rescheduleSchema, savedSchema, slotSchema, ticketSchema, visitLinkSchema, visitSchema, walkInSchema,
+  recallInputSchema, recallQuerySchema, recallPageSchema, recallUpdateSchema, reminderSchema, rescheduleSchema, savedSchema, slotSchema, ticketSchema, visitLinkSchema, visitSchema, walkInSchema,
 } from '@rivecore/contracts';
 import { AppError } from '../../common/errors';
 import { idempotencyKey, idParam, requestMeta } from '../../common/http';
@@ -53,8 +53,8 @@ export function schedulingRoutes(db: Database, guard: SessionGuard, live: LiveUp
   });
   router.get('/branches/:id/recalls', async (req, res) => {
     const id = idParam(req);
-    const { days } = recallQuerySchema.parse(req.query);
-    res.json(recallSchema.array().parse(await run(req, (call) => call('app.recall_list', id, days))));
+    const { days, offset } = recallQuerySchema.parse(req.query);
+    res.json(recallPageSchema.parse(await run(req, (call) => call('app.recall_list', id, days, offset))));
   });
 
   // ---- Appointments

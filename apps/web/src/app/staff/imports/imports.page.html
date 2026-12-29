@@ -73,11 +73,11 @@
     @if (done.value().length) {
       <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'staff.import.before' | t"><table class="rc-table">
         <thead><tr><th scope="col">{{ 'staff.import.fileName' | t }}</th><th scope="col">{{ 'staff.import.list' | t }}</th><th scope="col">{{ 'staff.import.when' | t }}</th><th scope="col">{{ 'staff.import.by' | t }}</th><th scope="col" class="rc-num">{{ 'staff.import.rows' | t }}</th><th scope="col">{{ 'staff.action' | t }}</th></tr></thead>
-        <tbody>@for (b of done.value(); track b.id) {
+        <tbody>@for (b of pages.rows(); track b.id) {
           <tr><th scope="row">{{ b.file }}</th><td>{{ text[b.kind].label | t }}</td><td>{{ b.at | date: 'd MMM y, HH:mm' }}</td><td>{{ b.by }}</td>
             <td class="rc-num">{{ b.rows }}@if (b.undoneAt) {<br /><span class="rc-muted">{{ 'staff.import.takenBack' | t: { n: b.undone } }}</span>}</td>
             <td>@if (b.undone < b.rows) {<button type="button" class="rc-btn" [attr.aria-label]="'staff.import.undoFile' | t: { file: b.file }" (click)="askUndo(b)">{{ 'staff.import.undo' | t }}</button>}</td></tr>
-        }</tbody></table></div>
+        }</tbody></table></div><rc-pager [of]="pages" />
     } @else {<p class="rc-muted">{{ 'staff.import.nothing' | t }}</p>}
   }
 </section>

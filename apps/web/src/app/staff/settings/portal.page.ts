@@ -38,7 +38,7 @@ const whole = (value: number, min: number, max: number) => [value, [Validators.r
       </form>
     }
   `,
-  styles: `:host { display: block; max-inline-size: 48rem; } a { overflow-wrap: anywhere; }`,
+  styles: `:host { display: block; } a { overflow-wrap: anywhere; }`,
 })
 export default class PortalSettingsPage {
   private readonly api = inject(ClinicApi);

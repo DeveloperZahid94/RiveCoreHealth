@@ -1,10 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, resource, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, resource, signal, viewChild } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import type { AccessEntry, ChangeEntry, LogKind, PatientLine } from '@rivecore/contracts';
+import type { ChangeEntry, LogKind, PatientLine } from '@rivecore/contracts';
 import { addDays, localDay } from '@rivecore/domain';
-import { Alert, Dialog, Field, Icon, InputDirective, TableCards } from '@rivecore/ui';
-import { FormState, I18n, TranslatePipe } from '@rivecore/web-core';
+import { Alert, Dialog, Field, Icon, InputDirective, LoadState, Pager, TableCards } from '@rivecore/ui';
+import { FormState, I18n, serverPages, TranslatePipe } from '@rivecore/web-core';
 import { AdministrationApi, type LogFilter } from '../administration-api';
 import { BranchStore } from '../branch.store';
 import { ClinicStore } from '../clinic.store';
@@ -16,7 +16,7 @@ import en from './en.json';
 /** Who changed what, and who opened which patient (NA-3 to NA-5). */
 @Component({
   selector: 'rc-activity-page',
-  imports: [Alert, Dialog, Field, Icon, InputDirective, PatientFinder, RouterLink, TableCards, TranslatePipe],
+  imports: [Alert, Dialog, Field, Icon, InputDirective, LoadState, Pager, PatientFinder, RouterLink, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
@@ -34,21 +34,24 @@ import en from './en.json';
       <div class="rc-row"><button type="button" class="rc-btn" (click)="choose()"><rc-icon name="search" />{{ (patient() ? 'staff.activity.otherPatient' : 'staff.activity.onePatient') | t }}</button>
         @if (patient(); as x) {<strong>{{ x.fullName }}</strong><button type="button" class="rc-btn rc-btn-quiet" (click)="patient.set(null)">{{ 'staff.activity.allPatients' | t }}</button>}</div>
     }
-    @if (failed()) {<rc-alert>{{ failed() }}</rc-alert>}
-    <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'staff.activity.title' | t" [attr.aria-busy]="busy()">
+    @let list = kind() === 'changes' ? changes : records;
+    <rc-load-state [of]="list.data" />
+    @if (list.data.value()) {
+    <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'staff.activity.title' | t">
       @if (kind() === 'changes') {
         <table class="rc-table"><thead><tr><th scope="col">{{ 'staff.activity.when' | t }}</th><th scope="col">{{ 'staff.activity.who' | t }}</th><th scope="col">{{ 'staff.activity.what' | t }}</th><th scope="col">{{ 'staff.activity.whom' | t }}</th><th scope="col">{{ 'staff.activity.details' | t }}</th></tr></thead>
-          <tbody>@for (x of changes(); track x.id) {<tr><td class="when">{{ when(x.at) }}</td><td>{{ who(x) }}</td><td>{{ what(x) | t }}</td>
+          <tbody>@for (x of changes.rows(); track x.id) {<tr><td class="when">{{ when(x.at) }}</td><td>{{ who(x) }}</td><td>{{ what(x) | t }}</td>
             <td>@if (x.patientId && clinic.can('patient.view')) {<a [routerLink]="['/patients', x.patientId]">{{ x.subject }}</a>} @else {{{ x.subject }}}</td><td class="details">{{ details(x) }}@if (x.branch) {&ngsp;<span class="rc-muted">{{ x.branch }}</span>}</td></tr>}
-          @empty {<tr><td colspan="5">{{ (busy() ? 'app.loading' : 'staff.activity.none') | t }}</td></tr>}</tbody></table>
+          @empty {<tr><td colspan="5">{{ 'staff.activity.none' | t }}</td></tr>}</tbody></table>
       } @else {
         <table class="rc-table"><thead><tr><th scope="col">{{ 'staff.activity.when' | t }}</th><th scope="col">{{ 'staff.activity.who' | t }}</th><th scope="col">{{ 'staff.activity.patient' | t }}</th><th scope="col">{{ 'staff.activity.opened' | t }}</th></tr></thead>
-          <tbody>@for (x of records(); track x.id) {<tr><td class="when">{{ when(x.at) }}</td><td>{{ x.actor }}</td>
+          <tbody>@for (x of records.rows(); track x.id) {<tr><td class="when">{{ when(x.at) }}</td><td>{{ x.actor }}</td>
             <td><a [routerLink]="['/patients', x.patientId]">{{ x.patient }}</a>&ngsp;<span class="rc-muted">{{ x.mrn }}</span></td><td>{{ purpose[x.purpose] ?? x.purpose | t }} @if (x.restricted) {<span class="rc-badge"><rc-icon name="lock" />{{ 'staff.patient.restricted' | t }}</span>}</td></tr>}
-          @empty {<tr><td colspan="4">{{ (busy() ? 'app.loading' : 'staff.activity.none') | t }}</td></tr>}</tbody></table>
+          @empty {<tr><td colspan="4">{{ 'staff.activity.none' | t }}</td></tr>}</tbody></table>
       }
     </div>
-    @if (next()) {<div><button type="button" class="rc-btn" [disabled]="busy()" (click)="more()">{{ 'staff.activity.more' | t }}</button></div>}
+    <rc-pager [of]="list" />
+    }
     <rc-dialog [heading]="'staff.activity.onePatient' | t" (closed)="finding.set(false)">
       @if (finding()) {<rc-patient-finder [pick]="true" (picked)="patient.set($event); dialog().close()" />}
       <button rcDialogActions type="button" class="rc-btn" (click)="dialog().close()">{{ 'staff.close' | t }}</button>
@@ -77,43 +80,12 @@ export default class ActivityPage {
     from: this.from(), to: this.to(), userId: this.person() || null, ...(this.kind() === 'changes' ? { group: this.group() || null } : { patientId: this.patient()?.id ?? null }),
   }));
 
-  protected readonly changes = signal<ChangeEntry[]>([]);
-  protected readonly records = signal<AccessEntry[]>([]);
-  protected readonly next = signal<string | null>(null);
-  protected readonly busy = signal(false);
-  protected readonly failed = signal('');
+  protected readonly changes = serverPages({ params: () => (this.kind() === 'changes' ? this.filter() : undefined), load: (p, at) => this.api.log('changes', p, at.cursor) });
+  protected readonly records = serverPages({ params: () => (this.kind() === 'records' ? this.filter() : undefined), load: (p, at) => this.api.log('records', p, at.cursor) });
   protected readonly file = new FormState(inject(FormBuilder).group({}));
-  private latest = 0;
 
   constructor() {
     inject(I18n).add(en);
-    effect(() => void this.load(this.kind(), this.filter(), null));
-  }
-  protected more = () => this.load(this.kind(), this.filter(), this.next());
-  private async load(kind: LogKind, filter: LogFilter, cursor: string | null): Promise<void> {
-    const mine = ++this.latest;
-    this.busy.set(true);
-    this.failed.set('');
-    if (!cursor) [this.changes, this.records].forEach((s) => s.set([]));
-    try {
-      let next: string | null;
-      if (kind === 'changes') {
-        const page = await this.api.log('changes', filter, cursor);
-        if (mine !== this.latest) return;
-        this.changes.update((all) => [...all, ...page.items]);
-        next = page.nextCursor;
-      } else {
-        const page = await this.api.log('records', filter, cursor);
-        if (mine !== this.latest) return;
-        this.records.update((all) => [...all, ...page.items]);
-        next = page.nextCursor;
-      }
-      this.next.set(next);
-    } catch (e) {
-      if (mine === this.latest) this.failed.set((e as Error).message);
-    } finally {
-      if (mine === this.latest) this.busy.set(false);
-    }
   }
   protected choose(): void {
     this.finding.set(true);

@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, resource } from '@angular/core';
 import type { AppointmentsReport } from '@rivecore/contracts';
 import { addDays } from '@rivecore/domain';
-import { Alert, LoadState, TableCards } from '@rivecore/ui';
-import { I18n, TranslatePipe } from '@rivecore/web-core';
+import { Alert, LoadState, Pager, TableCards } from '@rivecore/ui';
+import { I18n, listPages, TranslatePipe } from '@rivecore/web-core';
 import { BillingApi } from '../billing-api';
 import { ColumnChart } from '../column-chart';
 import { injectPeriod, ReportFrame, type Table } from '../report-frame';
@@ -11,7 +11,7 @@ import { percent, weekdayName } from './figures';
 /** How many appointments, who did not come, how full the working hours were (RP-2). */
 @Component({
   selector: 'rc-appointments-report',
-  imports: [Alert, ColumnChart, LoadState, ReportFrame, TableCards, TranslatePipe],
+  imports: [Alert, ColumnChart, LoadState, Pager, ReportFrame, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <rc-report-frame [heading]="'staff.report.appointments' | t" kind="appointments" [period]="period()" [table]="table">
@@ -32,7 +32,7 @@ import { percent, weekdayName } from './figures';
           <tbody>@for (x of r.byPractitioner; track $index) {<tr><th scope="row">{{ x.name }}</th><td class="rc-num">{{ x.total }}</td><td class="rc-num">{{ x.came }}</td><td class="rc-num">{{ x.noShow }}</td><td class="rc-num">{{ x.cancelled }}</td><td class="rc-num">{{ percent(x.bookedMinutes, x.workingMinutes) }}</td></tr>} @empty {<tr><td colspan="6">{{ 'staff.report.noAppointments' | t }}</td></tr>}</tbody></table></div>
         @if (r.byService.length) {<div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'staff.report.byService' | t"><table class="rc-table">
           <thead><tr><th scope="col">{{ 'staff.report.byService' | t }}</th><th scope="col" class="rc-num">{{ 'staff.report.appointments' | t }}</th><th scope="col" class="rc-num">{{ 'staff.report.noShow' | t }}</th></tr></thead>
-          <tbody>@for (x of r.byService; track x.name) {<tr><th scope="row">{{ x.name }}</th><td class="rc-num">{{ x.total }}</td><td class="rc-num">{{ x.noShow }}</td></tr>}</tbody></table></div>}
+          <tbody>@for (x of pages.rows(); track x.name) {<tr><th scope="row">{{ x.name }}</th><td class="rc-num">{{ x.total }}</td><td class="rc-num">{{ x.noShow }}</td></tr>}</tbody></table></div><rc-pager [of]="pages" />}
       }
     </rc-report-frame>
   `,
@@ -47,6 +47,7 @@ export default class AppointmentsReportPage {
   protected readonly percent = percent;
   protected readonly period = injectPeriod(this.from, this.to, this.branch, (last) => addDays(last, -29));
   protected readonly data = resource({ params: () => this.period(), loader: ({ params }) => this.api.appointments(params) });
+  protected readonly pages = listPages(() => (this.data.hasValue() ? this.data.value().byService : []));
   protected name = (weekday: number) => weekdayName(weekday, 'long');
   protected readonly days = computed(() => (this.data.hasValue() ? this.data.value().byWeekday.map((d) => ({ label: weekdayName(d.weekday, 'short'), title: weekdayName(d.weekday, 'long'), value: d.total, text: String(d.total) })) : []));
   protected readonly table = (r: AppointmentsReport): Table => {

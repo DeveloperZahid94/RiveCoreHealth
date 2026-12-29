@@ -45,7 +45,6 @@
   "staff.finder.none": "No patient found. Check the spelling or try the phone number.",
   "staff.finder.empty": "No patients yet. Register the first one.",
   "staff.finder.newest": "Registered most recently",
-  "staff.finder.many": "The first 25 patients. Type more to narrow the list.",
   "staff.finder.count": "Patients found: {n}",
   "staff.patient.restricted": "Restricted",
   "staff.age.years": "{n} years",

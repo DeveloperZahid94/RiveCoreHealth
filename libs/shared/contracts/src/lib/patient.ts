@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { optionalEmail, optionalText } from './clinic';
+import { offset, optionalEmail, optionalText, pageOf } from './clinic';
 import { CONSENT_KINDS, DOCUMENT_CATEGORIES, HEALTH_KINDS, IDENTIFIER_KINDS, PATIENT_STATUSES, SEVERITIES, SEXES } from './codes';
 
 /** Patients (docs 1.7, PT-1 to PT-12). What a role may not see is missing from the answer, not hidden by the web app. */
@@ -16,7 +16,9 @@ export const patientLineSchema = z.object({
 export type PatientLine = z.infer<typeof patientLineSchema>;
 
 /** Sent in the body: what is searched for is patient data and stays out of addresses (P-1). */
-export const patientSearchSchema = z.object({ text: z.string().max(100) });
+export const patientSearchSchema = z.object({ text: z.string().max(100), offset });
+export const patientPageSchema = pageOf(patientLineSchema);
+export type PatientPage = z.infer<typeof patientPageSchema>;
 
 const identity = {
   fullName: label(160, 2), sex: z.enum(SEXES), birthDate: day,

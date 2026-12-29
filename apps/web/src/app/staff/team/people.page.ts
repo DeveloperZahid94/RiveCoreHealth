@@ -4,8 +4,8 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { RouterLink } from '@angular/router';
 import type { TeamList } from '@rivecore/contracts';
 import { localDay } from '@rivecore/domain';
-import { Alert, Dialog, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
-import { FormState, TranslatePipe } from '@rivecore/web-core';
+import { Alert, Dialog, Field, Icon, InputDirective, LoadState, Pager, TableCards } from '@rivecore/ui';
+import { FormState, listPages, TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BranchStore } from '../branch.store';
 import { ClinicStore } from '../clinic.store';
@@ -18,7 +18,7 @@ type Person = TeamList['people'][number];
 /** Who checks in, when they work and which days they have off (AT-9). */
 @Component({
   selector: 'rc-team-people',
-  imports: [Alert, DayPipe, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TableCards, TranslatePipe],
+  imports: [Alert, DayPipe, Dialog, Field, Icon, InputDirective, LoadState, Pager, ReactiveFormsModule, RouterLink, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
@@ -27,13 +27,13 @@ type Person = TeamList['people'][number];
     @if (data.hasValue()) {
       <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'staff.team.people' | t"><table class="rc-table">
         <thead><tr><th scope="col">{{ 'staff.team.person' | t }}</th><th scope="col">{{ 'staff.team.checksIn' | t }}</th><th scope="col">{{ 'staff.branch' | t }}</th><th scope="col">{{ 'staff.team.workHours' | t }}</th><th scope="col">{{ 'staff.team.offDays' | t }}</th><th scope="col">{{ 'staff.team.since' | t }}</th><th scope="col">{{ 'staff.action' | t }}</th></tr></thead>
-        <tbody>@for (p of data.value().people; track p.id) {<tr>
+        <tbody>@for (p of pages.rows(); track p.id) {<tr>
           <th scope="row">@if (p.work) {<a [routerLink]="['/team/people', p.id]">{{ p.name }}</a>} @else {{{ p.name }}}</th>
           <td>@if (p.work?.attendance) {<span class="rc-badge rc-badge-success"><rc-icon name="check" />{{ (p.work.again ? 'staff.team.often' : 'staff.team.onceADay') | t }}</span>} @else {<span class="rc-badge">{{ 'staff.team.no' | t }}</span>}</td>
           <td>{{ branch(p.work?.branchId) }}</td><td>@if (p.work; as w) {{{ w.from ?? data.value().settings.from }} – {{ w.to ?? data.value().settings.to }}}</td>
           <td>@if (p.work; as w) {{{ days(w.weeklyOff ?? data.value().settings.weeklyOff) }}}</td>
           <td class="rc-date">@if (p.work; as w) {{{ w.startedOn | day }}@if (w.endedOn) { – {{ w.endedOn | day }}}}</td>
-          <td>@if (!clinic.readOnly()) {<button type="button" class="rc-btn" [attr.aria-label]="'staff.editLabel' | t: { name: p.name }" (click)="edit(p)">{{ 'staff.edit' | t }}</button>}</td></tr>}</tbody></table></div>
+          <td>@if (!clinic.readOnly()) {<button type="button" class="rc-btn" [attr.aria-label]="'staff.editLabel' | t: { name: p.name }" (click)="edit(p)">{{ 'staff.edit' | t }}</button>}</td></tr>}</tbody></table></div><rc-pager [of]="pages" />
     }
     <rc-dialog [heading]="person()?.name ?? ''">
       <form id="work-form" class="rc-stack" [formGroup]="form" (ngSubmit)="save()" novalidate>
@@ -67,6 +67,7 @@ export default class TeamPeoplePage {
   protected readonly toggle = toggle;
   protected readonly weekdays = WEEKDAYS;
   protected readonly data = resource({ loader: () => this.api.team() });
+  protected readonly pages = listPages(() => (this.data.hasValue() ? this.data.value().people : []));
   protected readonly person = signal<Person | null>(null);
   /** Where this person works; everybody else only in the branches of whoever is asking. */
   protected readonly choices = computed(() => { const own = this.person()?.branchIds ?? [], all = this.branches.all(), some = all.filter((b) => own.includes(b.id)); return some.length ? some : all; });

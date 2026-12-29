@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, resource } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { EmptyState, Icon, LoadState } from '@rivecore/ui';
-import { TranslatePipe } from '@rivecore/web-core';
+import { EmptyState, Icon, LoadState, Pager } from '@rivecore/ui';
+import { listPages, TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BranchPicker } from '../branch-picker';
 import { BranchStore } from '../branch.store';
@@ -11,7 +11,7 @@ import { StockApi } from '../stock-api';
 /** Prescriptions that wait to be handed out. New ones appear by themselves (PH-1). */
 @Component({
   selector: 'rc-pharmacy-queue-page',
-  imports: [BranchPicker, DayPipe, EmptyState, Icon, LoadState, RouterLink, TranslatePipe],
+  imports: [BranchPicker, DayPipe, EmptyState, Icon, LoadState, Pager, RouterLink, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
@@ -20,12 +20,12 @@ import { StockApi } from '../stock-api';
     @if (data.hasValue()) {
       @if (data.value().length) {
         <ul class="rc-card" aria-live="polite">
-          @for (p of data.value(); track p.id) {
+          @for (p of pages.rows(); track p.id) {
             <li><span class="who"><strong>{{ p.patient.fullName }}</strong>&ngsp;<span class="rc-muted">{{ p.patient.mrn }}</span><br /><span class="rc-muted">{{ p.number }}, {{ p.practitioner }}, {{ p.day | day }}, {{ p.time }}</span></span>
               <span>{{ (p.medicines === 1 ? 'staff.pharmacy.medicine' : 'staff.pharmacy.medicines') | t: { n: p.medicines } }}@if (p.partly) {&ngsp;<span class="rc-badge rc-badge-warning">{{ 'staff.rxStatus.partlyDispensed' | t }}</span>}</span>
               <a class="rc-btn rc-btn-primary" [routerLink]="['/pharmacy/dispense', p.id]" [attr.aria-label]="('staff.pharmacy.open' | t) + ': ' + p.patient.fullName + ', ' + p.number"><rc-icon name="pill" />{{ 'staff.pharmacy.open' | t }}</a></li>
           }
-        </ul>
+        </ul><rc-pager [of]="pages" />
       } @else {<rc-empty-state icon="check" [heading]="'staff.pharmacy.nothing' | t" [text]="'staff.pharmacy.nothingText' | t" />}
     }
   `,
@@ -39,6 +39,7 @@ export default class PharmacyQueuePage {
   private readonly api = inject(StockApi);
   protected readonly branch = inject(BranchStore);
   protected readonly data = resource({ params: () => this.branch.id(), loader: ({ params }) => this.api.queue(params) });
+  protected readonly pages = listPages(() => (this.data.hasValue() ? this.data.value() : []));
   constructor() {
     onLiveChange(this.branch.id, ['prescription.issued', 'prescription.cancelled', 'prescription.dispensed'], () => this.data.reload());
   }

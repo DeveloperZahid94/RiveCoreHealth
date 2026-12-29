@@ -2,14 +2,14 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, resource, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { type Admin, PLATFORM_ROLES, type PlatformRole } from '@rivecore/contracts';
-import { Alert, Dialog, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
-import { FormState, I18n, ToastService, TranslatePipe } from '@rivecore/web-core';
+import { Alert, Dialog, Field, Icon, InputDirective, LoadState, Pager, TableCards } from '@rivecore/ui';
+import { FormState, I18n, listPages, ToastService, TranslatePipe } from '@rivecore/web-core';
 import { PERSON_LABEL, ROLE_LABEL } from './labels';
 import { PlatformApi } from './platform-api';
 
 @Component({
   selector: 'rc-admins-page',
-  imports: [Alert, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, TableCards, TranslatePipe],
+  imports: [Alert, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, Pager, ReactiveFormsModule, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './admins.page.html',
 })
@@ -22,6 +22,7 @@ export default class AdminsPage {
   protected readonly roleLabel = ROLE_LABEL;
   protected readonly personLabel = PERSON_LABEL;
   protected readonly admins = resource({ loader: () => this.api.admins() });
+  protected readonly pages = listPages(() => (this.admins.hasValue() ? this.admins.value() : []));
 
   protected readonly inviteDialog = viewChild.required<Dialog>('inviteDialog');
   protected readonly inviteForm = this.fb.group({

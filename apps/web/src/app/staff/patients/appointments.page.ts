@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, resource, viewChi
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { addDays } from '@rivecore/domain';
-import { Alert, Dialog, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
-import { FormState, TranslatePipe } from '@rivecore/web-core';
+import { Alert, Dialog, Field, Icon, InputDirective, LoadState, Pager } from '@rivecore/ui';
+import { FormState, listPages, TranslatePipe } from '@rivecore/web-core';
 import { DayPipe, statusOf } from '../appointment-text';
 import { BranchStore } from '../branch.store';
 import { injectSaved } from '../forms';
@@ -14,7 +14,7 @@ import { PatientStore } from './patient.store';
 /** A patient's visits, past and planned, and when to call them in again. */
 @Component({
   selector: 'rc-patient-appointments',
-  imports: [Alert, DayPipe, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TranslatePipe],
+  imports: [Alert, DayPipe, Dialog, Field, Icon, InputDirective, LoadState, Pager, ReactiveFormsModule, RouterLink, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
@@ -32,14 +32,14 @@ import { PatientStore } from './patient.store';
           <section class="rc-card rc-stack" aria-labelledby="a-recalls"><h2 id="a-recalls">{{ 'staff.recall.title' | t }}</h2>
             <ul>@for (r of data.value().recalls; track r.id) {<li><span><strong>{{ r.reason }}</strong>&ngsp;<span class="rc-muted">{{ r.dueOn | day }}</span></span></li>}</ul></section>
         }
-        @for (g of groups(); track g.title) {
+        @for (g of groups; track g.title) {
           <section class="rc-card rc-stack" [attr.aria-label]="g.title | t"><h2>{{ g.title | t }}</h2>
             <ul>
-              @for (a of g.items; track a.id) {
+              @for (a of g.pages.rows(); track a.id) {
                 <li><span><a routerLink="/appointments" [queryParams]="{ day: a.day, open: a.id }">{{ a.day | day }}, {{ a.from }}</a><br /><span class="rc-muted">{{ a.service }}, {{ a.practitioner }}, {{ a.branch }}</span></span>
                   <span class="rc-badge" [class]="statusOf(a).badge"><rc-icon [name]="statusOf(a).icon" />{{ statusOf(a).label | t }}</span></li>
               } @empty {<li class="rc-muted">{{ g.empty | t }}</li>}
-            </ul></section>
+            </ul><rc-pager [of]="g.pages" /></section>
         }
       }
     }
@@ -69,13 +69,11 @@ export default class PatientAppointmentsPage {
   private readonly notices = injectSaved();
   protected readonly data = resource({ params: () => this.store.patient()?.id, loader: ({ params }) => this.api.ofPatient(params) });
   protected readonly handOver = computed(() => { const p = this.store.patient(); return p ? { patient: { id: p.id, mrn: p.mrn, fullName: p.fullName } } : {}; });
-  protected readonly groups = computed(() => {
-    const all = this.data.hasValue() ? this.data.value().appointments : [];
-    return [
-      { title: 'staff.visit.planned', empty: 'staff.visit.nonePlanned', items: all.filter((a) => a.upcoming).reverse() },
-      { title: 'staff.visit.past', empty: 'staff.visit.nonePast', items: all.filter((a) => !a.upcoming) },
-    ];
-  });
+  private readonly all = computed(() => (this.data.hasValue() ? this.data.value().appointments : []));
+  protected readonly groups = [
+    { title: 'staff.visit.planned', empty: 'staff.visit.nonePlanned', pages: listPages(() => this.all().filter((a) => a.upcoming).reverse()) },
+    { title: 'staff.visit.past', empty: 'staff.visit.nonePast', pages: listPages(() => this.all().filter((a) => !a.upcoming)) },
+  ];
   private readonly dialog = viewChild.required(Dialog);
   protected readonly form = inject(NonNullableFormBuilder).group({ reason: ['', Validators.required], dueOn: ['', Validators.required] });
   protected readonly state = new FormState(this.form);

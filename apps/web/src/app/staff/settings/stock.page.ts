@@ -22,7 +22,7 @@ import { injectNotices, refill } from './shared';
       </form>
     }
   `,
-  styles: `:host { display: block; max-inline-size: 40rem; }`,
+  styles: `:host { display: block; }`,
 })
 export default class StockSettingsPage {
   private readonly api = inject(ClinicApi);

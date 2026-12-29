@@ -22,7 +22,7 @@ export function administrationRoutes(db: Database, guard: SessionGuard, signIn: 
   // A POST: the filter can name a patient (P-1).
   router.post('/logs/search', async (req, res) => {
     const { log, cursor, ...filter } = logQuerySchema.parse(req.body);
-    res.json(LOG_PAGES[log].parse(await run(req, (call) => call('app.log_list', log, filter, cursor ?? null, 50))));
+    res.json(LOG_PAGES[log].parse(await run(req, (call) => call('app.log_list', log, filter, cursor ?? null, 25))));
   });
   router.post('/logs/export', async (req, res) => {
     const { log, cursor, ...filter } = logQuerySchema.parse(req.body);

@@ -36,8 +36,8 @@
           }
           <section class="rc-card rc-stack" aria-labelledby="bills"><h2 id="bills">{{ 'portal.records.bills' | t }}</h2>
             <p>{{ 'portal.bill.balance' | t }}<br /><span class="due">{{ b.balance | money }}</span></p>
-            <ul>@for (i of b.invoices; track i.id) {<li><span><strong>{{ i.number }}</strong>, {{ i.day | day: 'short' }}<br />{{ i.total | money }} <span class="rc-badge" [class]="billStatus[i.status].badge">{{ billStatus[i.status].label | t }}</span></span>
-              <a class="rc-btn" [routerLink]="store.base() + '/records/bills/' + i.id" [attr.aria-label]="'portal.records.openBill' | t: { n: i.number }">{{ 'portal.open' | t }}</a></li>} @empty {<li class="rc-muted">{{ 'portal.records.noBills' | t }}</li>}</ul></section>
+            <ul>@for (i of invoices.rows(); track i.id) {<li><span><strong>{{ i.number }}</strong>, {{ i.day | day: 'short' }}<br />{{ i.total | money }} <span class="rc-badge" [class]="billStatus[i.status].badge">{{ billStatus[i.status].label | t }}</span></span>
+              <a class="rc-btn" [routerLink]="store.base() + '/records/bills/' + i.id" [attr.aria-label]="'portal.records.openBill' | t: { n: i.number }">{{ 'portal.open' | t }}</a></li>} @empty {<li class="rc-muted">{{ 'portal.records.noBills' | t }}</li>}</ul><rc-pager [of]="invoices" /></section>
         }
         </div></div>
         <rc-dialog #dialog [heading]="'portal.plan.acceptTitle' | t">

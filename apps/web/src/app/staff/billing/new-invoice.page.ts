@@ -19,7 +19,7 @@ import { PatientFinder } from '../patients/patient-finder';
     <p>{{ 'staff.bill.forWhom' | t }}</p>
     <rc-patient-finder [pick]="true" (picked)="start($event.id)" />
   `,
-  styles: `:host { max-inline-size: 48rem; } .rc-page-head { margin: 0; }`,
+  styles: `.rc-page-head { margin: 0; }`,
 })
 export default class NewInvoicePage {
   private readonly api = inject(BillingApi);

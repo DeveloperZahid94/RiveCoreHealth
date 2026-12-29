@@ -2,8 +2,8 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, input, resource, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { Copy, PatientLine } from '@rivecore/contracts';
-import { Alert, Dialog, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
-import { FormState, I18n, TranslatePipe } from '@rivecore/web-core';
+import { Alert, Dialog, Field, Icon, InputDirective, LoadState, Pager, TableCards } from '@rivecore/ui';
+import { FormState, I18n, listPages, TranslatePipe } from '@rivecore/web-core';
 import { AdministrationApi } from '../administration-api';
 import { injectSaved } from '../forms';
 import { PatientFinder } from '../patients/patient-finder';
@@ -14,7 +14,7 @@ const STATUS: Record<Copy['status'], string> = { queued: 'staff.copies.queued', 
 /** An owner takes a copy of the data along (CS-11): everything, or the record of one patient who asks for it. */
 @Component({
   selector: 'rc-copies',
-  imports: [Alert, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, PatientFinder, ReactiveFormsModule, TableCards, TranslatePipe],
+  imports: [Alert, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, Pager, PatientFinder, ReactiveFormsModule, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
@@ -25,13 +25,13 @@ const STATUS: Record<Copy['status'], string> = { queued: 'staff.copies.queued', 
     @if (copies.hasValue() && copies.value().length) {
       <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'staff.copies.title' | t"><table class="rc-table">
         <thead><tr><th scope="col">{{ 'staff.copies.of' | t }}</th><th scope="col">{{ 'staff.copies.asked' | t }}</th><th scope="col">{{ 'staff.field.status' | t }}</th><th scope="col" class="rc-num">{{ 'staff.copies.size' | t }}</th><th scope="col">{{ 'staff.action' | t }}</th></tr></thead>
-        <tbody>@for (c of copies.value(); track c.id) {
+        <tbody>@for (c of pages.rows(); track c.id) {
           <tr><th scope="row">{{ c.patient ?? ('staff.copies.everything' | t) }}</th><td>{{ c.createdAt | date: 'd MMM y, HH:mm' }}</td>
             <td><span class="rc-badge" [class.rc-badge-success]="c.status === 'ready'" [class.rc-badge-danger]="c.status === 'failed'">{{ status[c.status] | t }}</span>
               @if (c.status === 'ready' && c.expiresAt) {<br /><span class="rc-muted">{{ 'staff.copies.until' | t: { date: (c.expiresAt | date: 'd MMM y') ?? '' } }}</span>}</td>
             <td class="rc-num">{{ c.sizeBytes === null ? '' : ('staff.copies.mb' | t: { n: megabytes(c.sizeBytes) }) }}</td>
             <td>@if (c.status === 'ready') {<button type="button" class="rc-btn" (click)="ask(c)"><rc-icon name="download" />{{ 'staff.copies.download' | t }}</button>}</td></tr>
-        }</tbody></table></div>
+        }</tbody></table></div><rc-pager [of]="pages" />
     }
     <rc-dialog #finder [heading]="'staff.copies.patient' | t" (closed)="finding.set(false)">
       @if (finding()) {<rc-patient-finder [pick]="true" (picked)="picked($event)" />}
@@ -56,6 +56,7 @@ export class CopiesView {
   private readonly notices = injectSaved();
   protected readonly status = STATUS;
   protected readonly copies = resource({ loader: () => this.api.copies() });
+  protected readonly pages = listPages(() => (this.copies.hasValue() ? this.copies.value() : []));
   protected readonly finder = viewChild.required<Dialog>('finder');
   private readonly proof = viewChild.required<Dialog>('proof');
   protected readonly finding = signal(false);

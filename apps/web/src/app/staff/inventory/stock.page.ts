@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { STOCK_VIEWS, type StockView } from '@rivecore/contracts';
-import { Alert, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
-import { TranslatePipe } from '@rivecore/web-core';
+import { Field, Icon, InputDirective, LoadState, Pager, TableCards } from '@rivecore/ui';
+import { serverPages, TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BranchPicker } from '../branch-picker';
 import { BranchStore } from '../branch.store';
@@ -16,7 +16,7 @@ const VIEW_LABEL: Record<StockView, string> = { all: 'staff.stock.all', low: 'st
 /** What the branch has, what runs out, what expires (IN-4, IN-8, IN-9). */
 @Component({
   selector: 'rc-stock-page',
-  imports: [Alert, BranchPicker, DayPipe, Field, Icon, InputDirective, LoadState, MoneyPipe, RouterLink, TableCards, TranslatePipe],
+  imports: [BranchPicker, DayPipe, Field, Icon, InputDirective, LoadState, MoneyPipe, Pager, RouterLink, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
@@ -29,15 +29,14 @@ const VIEW_LABEL: Record<StockView, string> = { all: 'staff.stock.all', low: 'st
         @for (v of views; track v) {<button type="button" class="rc-btn" [attr.aria-pressed]="shown() === v" (click)="show(v)">{{ label[v] | t }}@if (v !== 'all' && counts()[v]; as n) { ({{ n }})}</button>}
       </div>
     </div>
-    @if (branch.id()) {<rc-load-state [of]="data" />}
-    @if (data.hasValue()) {
-      @let d = data.value();
+    @if (branch.id()) {<rc-load-state [of]="list.data" />}
+    @if (list.data.hasValue()) {
+      @let d = list.data.value();
       <p class="rc-muted">{{ 'staff.stock.worth' | t }} {{ d.value | money }}</p>
-      @if (d.more) {<rc-alert kind="info">{{ 'staff.stock.tooMany' | t }}</rc-alert>}
       <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'staff.stock.title' | t"><table class="rc-table">
         <thead><tr><th scope="col">{{ 'staff.stock.item' | t }}</th><th scope="col" class="rc-num">{{ 'staff.stock.onHand' | t }}</th><th scope="col" class="rc-num">{{ 'staff.items.reorder' | t }}</th><th scope="col">{{ 'staff.stock.nextExpiry' | t }}</th><th scope="col" class="rc-num">{{ 'staff.stock.value' | t }}</th></tr></thead>
         <tbody>
-          @for (i of d.rows; track i.id) {
+          @for (i of list.rows(); track i.id) {
             <tr><th scope="row"><a [routerLink]="['/inventory/stock', i.id]">{{ i.name }}</a>@if (i.category) {&ngsp;<span class="rc-muted">{{ i.category }}</span>}</th>
               <td class="rc-num">{{ i.quantity }} {{ i.unit }}@if (i.low) {<br /><span class="rc-badge rc-badge-warning"><rc-icon name="alert" />{{ 'staff.stock.low' | t }}</span>}</td>
               <td class="rc-num">{{ i.reorderLevel }}</td>
@@ -45,6 +44,7 @@ const VIEW_LABEL: Record<StockView, string> = { all: 'staff.stock.all', low: 'st
               <td class="rc-num">{{ i.value | money }}</td></tr>
           } @empty {<tr><td colspan="5">{{ (text() || shown() !== 'all' ? 'staff.items.notFound' : 'staff.stock.none') | t }}</td></tr>}
         </tbody></table></div>
+      <rc-pager [of]="list" />
     }
   `,
   styles: `.rc-page-head { margin: 0; } .views { align-self: end; justify-self: start; } th a { display: inline-flex; align-items: center; min-block-size: var(--rc-target); }`,
@@ -59,15 +59,15 @@ export default class StockPage {
   protected readonly label = VIEW_LABEL;
   protected readonly shown = computed(() => STOCK_VIEWS.find((v) => v === this.view()) ?? 'all');
   protected readonly text = signal('');
-  protected readonly data = resource({
+  protected readonly list = serverPages({
     params: () => { const branch = this.branch.id(); return branch ? { branch, view: this.shown(), text: this.text() } : undefined; },
-    loader: ({ params }) => this.api.stock(params.branch, params.view, params.text),
+    load: (p, at) => this.api.stock(p.branch, p.view, p.text, at.offset),
   });
-  protected readonly counts = computed((): Record<StockView, number> => ({ all: 0, low: 0, expiring: 0, expired: 0, ...(this.data.hasValue() ? this.data.value() : {}) }));
+  protected readonly counts = computed((): Record<StockView, number> => ({ all: 0, low: 0, expiring: 0, expired: 0, ...(this.list.data.hasValue() ? this.list.data.value() : {}) }));
   private timer?: ReturnType<typeof setTimeout>;
 
   constructor() {
-    onLiveChange(this.branch.id, ['stock.changed'], () => this.data.reload());
+    onLiveChange(this.branch.id, ['stock.changed'], () => this.list.data.reload());
   }
   protected show = (view: StockView) => void this.router.navigate([], { queryParams: { view: view === 'all' ? null : view } });
   protected type(text: string): void {

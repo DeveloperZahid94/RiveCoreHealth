@@ -38,7 +38,7 @@ import { type ChosenPatient, handedOver, PatientChoice } from './patient-choice'
       }
     </div>
   `,
-  styles: `:host { display: block; max-inline-size: 60rem; }`,
+  styles: `:host { display: block; }`,
 })
 export default class WalkInPage {
   private readonly api = inject(SchedulingApi);

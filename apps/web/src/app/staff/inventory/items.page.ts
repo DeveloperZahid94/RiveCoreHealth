@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, resource, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { type Item, ITEM_KINDS, type ItemKind, type Medicine } from '@rivecore/contracts';
-import { Alert, Combobox, type ComboOption, Dialog, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
-import { FormState, TranslatePipe } from '@rivecore/web-core';
+import { Alert, Combobox, type ComboOption, Dialog, Field, Icon, InputDirective, LoadState, Pager, TableCards } from '@rivecore/ui';
+import { FormState, serverPages, TranslatePipe } from '@rivecore/web-core';
 import { ClinicStore } from '../clinic.store';
 import { ClinicalApi } from '../clinical-api';
 import { injectSaved, orNull } from '../forms';
@@ -13,26 +13,27 @@ import { ITEM_KIND_LABEL } from './stock-text';
 /** The clinic's own medicines and materials. Doctors find these first when they prescribe. */
 @Component({
   selector: 'rc-items-page',
-  imports: [Alert, Combobox, Dialog, Field, Icon, InputDirective, LoadState, MoneyPipe, ReactiveFormsModule, TableCards, TranslatePipe],
+  imports: [Alert, Combobox, Dialog, Field, Icon, InputDirective, LoadState, MoneyPipe, Pager, ReactiveFormsModule, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
     <div class="rc-page-head"><h1 class="rc-page-title">{{ 'staff.items.title' | t }}</h1>
       @if (manages()) {<button type="button" class="rc-btn rc-btn-primary" (click)="edit(null)"><rc-icon name="plus" />{{ 'staff.items.add' | t }}</button>}</div>
     <p class="rc-muted">{{ 'staff.items.text' | t }}</p>
-    <rc-load-state [of]="data" />
-    @if (data.hasValue()) {
-      <rc-field [label]="'staff.items.search' | t"><input #search rcInput type="search" autocomplete="off" (input)="text.set(search.value)" /></rc-field>
+    <div class="rc-fields"><rc-field [label]="'staff.items.search' | t"><input #search rcInput type="search" maxlength="80" autocomplete="off" (input)="type(search.value)" /></rc-field></div>
+    <rc-load-state [of]="list.data" />
+    @if (list.data.hasValue()) {
       <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'staff.items.title' | t"><table class="rc-table">
         <thead><tr><th scope="col">{{ 'staff.field.name' | t }}</th><th scope="col">{{ 'staff.items.generic' | t }}</th><th scope="col">{{ 'staff.field.kind' | t }}</th>@if (clinic.stocks()) {<th scope="col" class="rc-num">{{ 'staff.items.price' | t }}</th>}@if (manages()) {<th scope="col">{{ 'staff.action' | t }}</th>}</tr></thead>
         <tbody>
-          @for (i of shown(); track i.id) {
+          @for (i of list.rows(); track i.id) {
             <tr><th scope="row">{{ i.name }} {{ i.strength }} {{ i.form }}@if (i.category) {&ngsp;<span class="rc-muted">{{ i.category }}</span>}</th><td>{{ i.genericName }}</td>
               <td>{{ kindLabel[i.kind] | t }}@if (i.kind === 'medicine' && !i.medicineCode) {&ngsp;<span class="rc-badge rc-badge-warning">{{ 'staff.items.unlinked' | t }}</span>}@if (i.controlled) {&ngsp;<span class="rc-badge">{{ 'staff.items.controlled' | t }}</span>}</td>
               @if (clinic.stocks()) {<td class="rc-num">@if (i.price) {{{ i.price | money }}}</td>}
               @if (manages()) {<td><button type="button" class="rc-btn" [attr.aria-label]="'staff.editLabel' | t: { name: i.name + ' ' + (i.strength ?? '') }" (click)="edit(i)">{{ 'staff.edit' | t }}</button></td>}</tr>
           } @empty {<tr><td colspan="5">{{ (text() ? 'staff.items.notFound' : 'staff.items.none') | t }}</td></tr>}
         </tbody></table></div>
+      <rc-pager [of]="list" />
     }
     <rc-dialog #dialog [heading]="editing()?.name ?? ('staff.items.add' | t)">
       <form id="item-form" class="rc-stack" [formGroup]="form" (ngSubmit)="save()" novalidate>
@@ -80,15 +81,16 @@ export default class ItemsPage {
   protected readonly kinds = ITEM_KINDS;
   protected readonly kindLabel = ITEM_KIND_LABEL;
   protected readonly manages = computed(() => this.clinic.can('inventory.manage') && !this.clinic.readOnly());
-  protected readonly data = resource({ loader: () => this.api.items() });
   private readonly options = resource({ params: () => this.clinic.stocks() || undefined, loader: () => this.api.options() });
   protected readonly taxes = computed(() => (this.options.hasValue() ? this.options.value().taxes : []));
   protected readonly categories = computed(() => (this.options.hasValue() ? this.options.value().categories : []));
   protected readonly text = signal('');
-  protected readonly shown = computed(() => {
-    const words = this.text().toLowerCase().split(/\s+/).filter(Boolean);
-    return (this.data.hasValue() ? this.data.value() : []).filter((i) => words.every((w) => `${i.name} ${i.genericName} ${i.strength} ${i.form} ${i.category} ${i.barcode}`.toLowerCase().includes(w)));
-  });
+  protected readonly list = serverPages({ params: () => ({ text: this.text() }), load: (p, at) => this.api.items(p.text, at.offset) });
+  private timer?: ReturnType<typeof setTimeout>;
+  protected type(text: string): void {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.text.set(text.trim()), 250);
+  }
   protected readonly editing = signal<Item | null>(null);
   /** The entry of the platform's list this is; its code makes the allergy check work. */
   protected readonly linked = signal('');
@@ -126,6 +128,6 @@ export default class ItemsPage {
     if (!(await this.state.submit(() => this.api.saveItem(i?.id ?? null, i ? { ...data, version: i.version, archived } : data)))) return;
     this.dialog().close();
     this.notices.saved();
-    this.data.reload();
+    this.list.data.reload();
   }
 }

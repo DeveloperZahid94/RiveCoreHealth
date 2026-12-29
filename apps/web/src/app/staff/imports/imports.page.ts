@@ -3,8 +3,8 @@ import { ChangeDetectionStrategy, Component, computed, type ElementRef, inject, 
 import { FormBuilder } from '@angular/forms';
 import type { ImportBatch, ImportResult, ImportUndo } from '@rivecore/contracts';
 import { DATE_ORDERS, type DateOrder, dateOrder, IMPORT_COLUMNS, IMPORT_KINDS, type ImportKind, matchColumns, MAX_IMPORT_ROWS, parseCsv, readCell } from '@rivecore/domain';
-import { Alert, Dialog, Icon, LoadState, TableCards } from '@rivecore/ui';
-import { FormState, I18n, TranslatePipe } from '@rivecore/web-core';
+import { Alert, Dialog, Icon, LoadState, Pager, TableCards } from '@rivecore/ui';
+import { FormState, I18n, listPages, TranslatePipe } from '@rivecore/web-core';
 import { AdministrationApi } from '../administration-api';
 import { BranchStore } from '../branch.store';
 import { ClinicStore } from '../clinic.store';
@@ -20,7 +20,7 @@ const SHOWN = 100;
 /** Bringing a clinic in from spreadsheets (CS-10, docs 10.6): choose, match the columns, check, bring in, and take back. */
 @Component({
   selector: 'rc-imports-page',
-  imports: [Alert, DatePipe, Dialog, Icon, LoadState, TableCards, TranslatePipe],
+  imports: [Alert, DatePipe, Dialog, Icon, LoadState, Pager, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   templateUrl: './imports.page.html',
@@ -46,6 +46,7 @@ export default class ImportsPage {
   protected readonly kind = signal<ImportKind>('patients');
   protected readonly columns = computed(() => IMPORT_COLUMNS[this.kind()]);
   protected readonly done = resource({ loader: () => this.api.imports() });
+  protected readonly pages = listPages(() => (this.done.hasValue() ? this.done.value() : []));
 
   // ---- Where it goes
   private readonly options = resource({ params: () => this.kind() === 'stock' || undefined, loader: () => this.stock.options() });

@@ -9,7 +9,7 @@
       <thead><tr><th scope="col">{{ 'platform.field.fullName' | t }}</th><th scope="col">{{ 'platform.field.email' | t }}</th><th scope="col">{{ 'platform.field.role' | t }}</th><th scope="col">{{ 'platform.clinics.status' | t }}</th>
         <th scope="col">{{ 'platform.admins.twoStep' | t }}</th><th scope="col">{{ 'platform.admins.lastSignIn' | t }}</th><th scope="col">{{ 'platform.action' | t }}</th></tr></thead>
       <tbody>
-        @for (a of admins.value(); track a.id) {
+        @for (a of pages.rows(); track a.id) {
           <tr>
             <th scope="row">{{ a.fullName }}</th><td>{{ a.email }}</td><td>{{ roleLabel[a.role] | t }}</td><td><span class="rc-badge">{{ personLabel[a.status] | t }}</span></td>
             <td>{{ (a.twoStep ? 'platform.yes' : 'platform.no') | t }}</td><td>{{ a.lastSignInAt | date: 'd MMM y, HH:mm' }}</td>
@@ -19,7 +19,7 @@
         }
       </tbody>
     </table>
-  </div>
+  </div><rc-pager [of]="pages" />
 }
 
 <rc-dialog #inviteDialog [heading]="'platform.admins.invite' | t">

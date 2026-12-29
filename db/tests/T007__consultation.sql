@@ -99,11 +99,11 @@ BEGIN
     PERFORM sys.t_fails(format('SELECT app.template_save(%L, 1, ''{"name":"x","definition":{"sections":[]}}'')', b_tpl), 'not_found');
     PERFORM sys.t_fails(format('SELECT app.item_save(%L, 1, ''{"kind":"medicine","name":"x","prescriptionOnly":true}'')', b_item), 'not_found');
     PERFORM sys.t_fails(format('SELECT app.prescription_report_get(%L, %L, NULL, %L)', today, today, b_prac), 'not_found');
-    PERFORM sys.t_ok(app.item_list() = '[]', 'B''s items are not listed');
+    PERFORM sys.t_ok(app.item_list('', 0) -> 'rows' = '[]', 'B''s items are not listed');
     -- A's user in B's clinic, then nobody at all.
     PERFORM sys.t_as(a, doc);
     FOR f IN SELECT unnest(ARRAY[format('app.encounter_start(%L)', jsonb_build_object('patientId', bp, 'branchId', bb)), format('app.encounter_get(%L)', b_visit), format('app.encounter_save(%L, 1, %L)', b_visit, empty), format('app.encounter_sign(%L, 1)', b_visit),
-        format('app.patient_visits_get(%L)', bp), format('app.my_work_get(%L)', bb), format('app.vitals_save(%L, %L, ''{"pulse":70}'')', bp, bb), format('app.prescription_get(%L)', b_rx), 'app.template_list()', 'app.item_list()', 'app.rx_favourite_list()', format('app.allergy_check(%L, NULL, ''x'')', bp),
+        format('app.patient_visits_get(%L)', bp), format('app.my_work_get(%L)', bb), format('app.vitals_save(%L, %L, ''{"pulse":70}'')', bp, bb), format('app.prescription_get(%L)', b_rx), 'app.template_list()', 'app.item_list('''', 0)', 'app.rx_favourite_list()', format('app.allergy_check(%L, NULL, ''x'')', bp),
         'app.icd10_search(''head'')', 'app.medicine_search(''amox'')', 'app.my_signature_set(NULL)', format('app.signature_get(%L)', b_prac), format('app.prescription_report_get(%L, %L, NULL, NULL)', today, today)])
     LOOP
         FOR s IN SELECT unnest(ARRAY[b::text, '']) LOOP
@@ -275,7 +275,7 @@ BEGIN
     r := app.medicine_search('amox 500');
     PERFORM sys.t_ok(r #>> '{0,itemId}' = item::text AND r #>> '{0,name}' = 'Amoxil 500 mg capsule' AND r::text NOT LIKE '%"amoxicillin-500-mg-capsule", "name": "Amoxicillin 500%', 'the clinic''s own first, once: ' || r::text);
     PERFORM sys.t_ok(app.medicine_search('a') = '[]' AND app.icd10_search('j0') #>> '{0,code}' LIKE 'J0%' AND app.icd10_search('sinus acute') #>> '{0,code}' = 'J01', 'searching');
-    PERFORM sys.t_fails('SELECT app.item_list()', 'permission_denied');
+    PERFORM sys.t_fails('SELECT app.item_list('''', 0)', 'permission_denied');
     n := jsonb_array_length(app.rx_favourite_list());
     file := app.rx_favourite_save(amox || jsonb_build_object('itemId', item, 'overrideReason', 'x'));
     PERFORM sys.t_ok(app.rx_favourite_save(amox || jsonb_build_object('itemId', item)) = file, 'a favourite once');

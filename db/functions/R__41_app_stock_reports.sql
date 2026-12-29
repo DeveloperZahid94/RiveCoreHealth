@@ -21,7 +21,7 @@ LANGUAGE plpgsql STABLE
 SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
-    PERFORM core.assert_stock('inventory.view', false);
+    PERFORM core.assert_stock('report.stock', false);
     IF p_from > p_to OR p_to - p_from > 1100 THEN RAISE EXCEPTION 'Choose at most three years' USING ERRCODE = 'RC400', HINT = 'invalid_input'; END IF;
 END $$;
 
@@ -34,7 +34,7 @@ SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE v_t uuid := core.current_tenant(); v_b uuid[];
 BEGIN
-    PERFORM core.assert_stock('inventory.view', false);
+    PERFORM core.assert_stock('report.stock', false);
     v_b := core.report_branches(p_branch);
     RETURN (
         WITH s AS (SELECT b.name AS branch, i.kind, core.item_label(i) AS name, i.unit, x.quantity + x.expired AS quantity, round(x.value, 2) AS value, x.low
@@ -54,7 +54,7 @@ SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE v_t uuid := core.current_tenant(); v_b uuid[]; v_days int := (core.tenant_settings(core.current_tenant()) #>> '{inventory,expiryDays}')::int;
 BEGIN
-    PERFORM core.assert_stock('inventory.view', false);
+    PERFORM core.assert_stock('report.stock', false);
     v_b := core.report_branches(p_branch);
     RETURN (
         WITH s AS (SELECT br.name AS branch, l.name AS location, core.item_label(i) AS name, i.unit, b.number, b.expires_on, x.quantity, round(x.quantity * b.unit_cost, 2) AS value, b.expires_on < core.branch_today(l.branch_id) AS expired

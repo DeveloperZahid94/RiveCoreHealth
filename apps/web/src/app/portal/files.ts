@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { PortalDocument, PortalPrescription } from '@rivecore/contracts';
-import { Dialog, Icon } from '@rivecore/ui';
-import { I18n, TranslatePipe } from '@rivecore/web-core';
+import { Dialog, Icon, Pager } from '@rivecore/ui';
+import { I18n, listPages, TranslatePipe } from '@rivecore/web-core';
 import { PortalApi } from './portal-api';
 import { DayPipe, DOCUMENT_LABEL, fileName, RX_STATUS, saveFile, sizeText } from './portal-text';
 import { PortalStore } from './portal.store';
@@ -12,11 +12,11 @@ import type { Unlock } from './unlock';
 /** Prescriptions and released files, each one tap away from being looked at or kept (PP-6, PP-12). Newest first. */
 @Component({
   selector: 'rc-portal-files',
-  imports: [DayPipe, Dialog, Icon, RouterLink, TranslatePipe],
+  imports: [DayPipe, Dialog, Icon, Pager, RouterLink, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ul>
-      @for (f of rows(); track f.id) {
+      @for (f of pages.rows(); track f.id) {
         <li><span class="kind" [class.picture]="f.picture" aria-hidden="true"><rc-icon [name]="f.rx ? 'pill' : f.picture ? 'image' : 'file'" /></span>
           <div class="what"><strong>{{ f.name }}</strong><small>{{ f.label | t }}, {{ f.day | day: 'short' }}{{ f.extra }}@if (owners(); as o) {<br />{{ o.get(f.id) }}}</small></div>
           <span class="do">
@@ -25,7 +25,7 @@ import type { Unlock } from './unlock';
             <button type="button" class="rc-btn get" [disabled]="busy() === f.id" [attr.aria-busy]="busy() === f.id" [attr.aria-label]="'portal.records.download' | t: { name: f.rx ? (('portal.files.rx' | t) + ', ' + (f.day | day: 'short')) : f.name }" (click)="unlock().run(keep.bind(this, f.id))"><rc-icon name="download" /><span>{{ 'portal.files.download' | t }}</span></button>
           </span></li>
       }
-    </ul>
+    </ul><rc-pager [of]="pages" />
     <rc-dialog #dialog [heading]="shown()?.title ?? ''" (closed)="forget()">
       @if (shown(); as d) {<img [src]="d.url" [alt]="d.title" />}
       <ng-container rcDialogActions><button type="button" class="rc-btn" (click)="dialog.close()">{{ 'portal.files.close' | t }}</button>
@@ -54,13 +54,14 @@ export class PortalFiles {
   private readonly api = inject(PortalApi);
   private readonly paper = inject(RxDownload);
   private readonly i18n = inject(I18n);
-  protected readonly rows = computed(() => [
+  private readonly all = computed(() => [
     ...this.prescriptions().map((r) => ({
       id: r.id, rx: true, picture: false, day: r.day, label: 'portal.files.rx', extra: `, ${r.practitioner}, ${this.i18n.t(RX_STATUS[r.status])}`,
       name: r.items.length > 2 ? this.i18n.t('portal.files.andMore', { names: r.items.slice(0, 2).map((i) => i.name).join(', '), n: r.items.length - 2 }) : r.items.map((i) => i.name).join(', ') || r.number,
     })),
     ...this.documents().map((d) => ({ id: d.id, rx: false, picture: d.mime.startsWith('image/'), day: d.day, label: DOCUMENT_LABEL[d.category], extra: `, ${sizeText(d.sizeBytes)}`, name: d.title })),
   ].sort((a, b) => b.day.localeCompare(a.day)).slice(0, this.most()));
+  protected readonly pages = listPages(() => this.all());
 
   protected readonly busy = signal('');
   protected async keep(id: string): Promise<void> {

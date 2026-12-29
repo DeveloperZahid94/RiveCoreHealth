@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, resource } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Alert, EmptyState, LoadState, TableCards } from '@rivecore/ui';
-import { FormState, TranslatePipe } from '@rivecore/web-core';
+import { Alert, EmptyState, LoadState, Pager, TableCards } from '@rivecore/ui';
+import { FormState, listPages, TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BranchStore } from '../branch.store';
 import { onLiveChange } from '../live';
@@ -11,7 +11,7 @@ import { SchedulingApi } from '../scheduling-api';
 /** Whom no email reaches: call them (AP-8). */
 @Component({
   selector: 'rc-reminders-page',
-  imports: [Alert, DayPipe, EmptyState, LoadState, RouterLink, TableCards, TranslatePipe],
+  imports: [Alert, DayPipe, EmptyState, LoadState, Pager, RouterLink, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
@@ -25,7 +25,7 @@ import { SchedulingApi } from '../scheduling-api';
           <table class="rc-table">
             <thead><tr><th scope="col">{{ 'staff.sheet.patient' | t }}</th><th scope="col">{{ 'staff.field.phone' | t }}</th><th scope="col">{{ 'staff.visit.title' | t }}</th><th scope="col">{{ 'staff.reminders.why' | t }}</th><th scope="col">{{ 'staff.action' | t }}</th></tr></thead>
             <tbody>
-              @for (r of data.value(); track r.id) {
+              @for (r of pages.rows(); track r.id) {
                 <tr>
                   <th scope="row"><a routerLink="/appointments" [queryParams]="{ day: r.day, open: r.id }">{{ r.patient.fullName }}</a></th>
                   <td>@if (r.patient.phone) {<a [href]="'tel:' + r.patient.phone">{{ r.patient.phone }}</a>}</td>
@@ -37,7 +37,7 @@ import { SchedulingApi } from '../scheduling-api';
               }
             </tbody>
           </table>
-        </div>
+        </div><rc-pager [of]="pages" />
       } @else {<rc-empty-state icon="check" [heading]="'staff.reminders.noneTitle' | t" [text]="'staff.reminders.none' | t" />}
     }
   `,
@@ -48,6 +48,7 @@ export default class RemindersPage {
   protected readonly branch = inject(BranchStore);
   protected readonly state = new FormState(inject(FormBuilder).group({}));
   protected readonly data = resource({ params: () => this.branch.id(), loader: ({ params }) => this.api.reminders(params) });
+  protected readonly pages = listPages(() => (this.data.hasValue() ? this.data.value() : []));
   constructor() {
     onLiveChange(this.branch.id, ['appointment.changed'], () => this.data.reload());
   }

@@ -8,6 +8,7 @@ export function remindNow(connectionString: string, run: string): Promise<void>;
 /** A signed visit without an invoice, and the names of the two services on it. */
 export function addVisitToBill(connectionString: string, run: string, fullName: string): Promise<{ patientId: string; services: [string, string] }>;
 /** Two medicines in stock and an issued prescription for 21 capsules of Amoxil. */
+export function addPatients(connectionString: string, run: string, count: number): Promise<void>;
 export function addPrescription(connectionString: string, run: string, fullName: string): Promise<{ patientId: string }>;
 /** Opens the clinic's patient portal. Two services of half an hour can be booked; returns their names. */
 /** The doctor writes a prescription, today, for a patient who is there already. */

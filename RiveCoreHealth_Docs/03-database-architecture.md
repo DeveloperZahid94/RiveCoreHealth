@@ -78,6 +78,8 @@ Tables marked *(later)* are not built in v1.
 |---|---|
 | `users` | Staff. `tenant_id`, email (unique platform-wide), status. No credentials here |
 | `roles`, `permissions`, `role_permissions` | Seeded; fixed in v1 |
+| `modules`, `module_permissions` | Seeded: which permissions belong to a module, which open it, which come with it when it is added |
+| `user_modules` | How the modules of a person differ from what the roles bring |
 | `user_roles` | A user may hold several roles |
 | `user_branches` | Branches a user may work in |
 

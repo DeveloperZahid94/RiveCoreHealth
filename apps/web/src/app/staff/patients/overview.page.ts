@@ -2,8 +2,8 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, resource, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { type ConsentKind, HEALTH_KINDS, type HealthItem, type HealthKind, SEVERITIES, type Severity, type TimelineEntry } from '@rivecore/contracts';
-import { Alert, Dialog, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
-import { FormState, I18n, TranslatePipe } from '@rivecore/web-core';
+import { Alert, Dialog, Field, Icon, InputDirective, LoadState, Pager } from '@rivecore/ui';
+import { FormState, I18n, listPages, TranslatePipe } from '@rivecore/web-core';
 import { injectSaved, orNull } from '../forms';
 import { PatientApi } from '../patient-api';
 import { PortalBox } from './portal-box';
@@ -20,7 +20,7 @@ const EVENT: Record<TimelineEntry['kind'], string> = {
 
 @Component({
   selector: 'rc-patient-overview',
-  imports: [Alert, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, PortalBox, ReactiveFormsModule, TranslatePipe],
+  imports: [Alert, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, Pager, PortalBox, ReactiveFormsModule, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (store.patient(); as p) {
@@ -61,7 +61,7 @@ const EVENT: Record<TimelineEntry['kind'], string> = {
             <h2 id="o-time">{{ 'staff.timeline.title' | t }}</h2>
             <rc-load-state [of]="timeline" />
             @if (timeline.hasValue()) {
-              <ol>@for (e of timeline.value(); track $index) {<li><strong>{{ event(e) }}</strong><br /><span class="rc-muted">{{ e.at | date: 'd MMM y, HH:mm' }}@if (e.by) {, {{ e.by }}}</span></li>}</ol>
+              <ol>@for (e of events.rows(); track $index) {<li><strong>{{ event(e) }}</strong><br /><span class="rc-muted">{{ e.at | date: 'd MMM y, HH:mm' }}@if (e.by) {, {{ e.by }}}</span></li>}</ol><rc-pager [of]="events" />
             }
           </section>
         </div>
@@ -108,6 +108,7 @@ export default class OverviewPage {
   protected readonly severities = SEVERITIES;
   protected readonly detail = DETAIL;
   protected readonly timeline = resource({ params: () => this.store.patient() ?? undefined, loader: ({ params }) => this.api.timeline(params.id) });
+  protected readonly events = listPages(() => (this.timeline.hasValue() ? this.timeline.value() : []));
   protected readonly groups = computed(() => {
     const p = this.store.patient();
     return HEALTH_KINDS.filter((k) => p?.clinical || k === 'allergy' || k === 'alert').map((kind) => ({

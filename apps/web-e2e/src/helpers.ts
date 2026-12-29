@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { workspaceRoot } from '@nx/devkit';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { addPrescription, addTestClinic, addVisitToBill, closedLongAgo, giveModules, openTestClinic, openTestPortal, remindNow, writePrescription } from '../../../tools/db/test-data.mjs';
+import { addPatients, addPrescription, addTestClinic, addVisitToBill, closedLongAgo, giveModules, openTestClinic, openTestPortal, remindNow, writePrescription } from '../../../tools/db/test-data.mjs';
 
 export const PASSWORD = 'copper lantern drift';
 const MAIL = process.env['MAIL_URL'] ?? 'http://localhost:8027';
@@ -49,7 +49,7 @@ export async function linkMailedTo(email: string, subject: string): Promise<stri
 }
 /** On a phone the navigation is behind the menu button. */
 export const openFromMenu = async (page: Page, link: string) => {
-  const menu = page.getByRole('button', { name: 'Menu' });
+  const menu = page.getByRole('button', { name: 'Menu', exact: true });
   if (await menu.isVisible()) await menu.click();
   await page.getByRole('navigation').getByRole('link', { name: link }).click();
 };
@@ -100,6 +100,8 @@ export const openClinic = async (run: string) => `/set-password#${(await openCli
 export const sendReminder = (run: string) => remindNow(process.env['DATABASE_MIGRATION_URL'] as string, run);
 /** Somebody finished a visit and comes to pay. */
 export const visitToBill = (run: string, name: string) => addVisitToBill(process.env['DATABASE_MIGRATION_URL'] as string, run, name);
+/** Enough patients for a list with pages: Listed 001, Listed 002 and so on. */
+export const manyPatients = (run: string, count: number) => addPatients(process.env['DATABASE_MIGRATION_URL'] as string, run, count);
 /** Somebody comes to the pharmacy with a prescription. */
 export const prescriptionToDispense = (run: string, name: string) => addPrescription(process.env['DATABASE_MIGRATION_URL'] as string, run, name);
 /** A doctor prescribes something for a patient who is there already. */

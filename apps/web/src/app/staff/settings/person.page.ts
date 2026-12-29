@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, re
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, type ValidatorFn, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import type { FirstSignIn, Person, Role } from '@rivecore/contracts';
+import type { FirstSignIn, ModuleCode, Person, PersonModule, Role } from '@rivecore/contracts';
 import { Alert, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
 import { ApiError, FormState, I18n, protectUnsaved, TranslatePipe } from '@rivecore/web-core';
 import { type Access, ClinicApi } from '../clinic-api';
@@ -12,7 +12,7 @@ import { PICTURE_TYPES, PatientApi } from '../patient-api';
 import { PortalDeskApi } from '../portal-api';
 import { PrivateImage } from '../private-image';
 import { PersonEnd, type PersonStep } from './person-end';
-import { PERSON_LABEL } from './person-label';
+import { MODULE_LABEL, MODULE_TEXT, PERSON_LABEL } from './person-label';
 import { AMOUNT, injectNotices, orNull, refill, toggle } from './shared';
 import { TemporaryPasswordDialog } from './temporary-password';
 
@@ -30,7 +30,7 @@ const validPrices: ValidatorFn = (c) => ((c.value as Offer[]).some(wrongPrice) ?
   imports: [Alert, DatePipe, Field, Icon, InputDirective, LoadState, PersonEnd, PrivateImage, ReactiveFormsModule, RouterLink, TableCards, TemporaryPasswordDialog, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './person.page.html',
-  styles: `:host { display: block; max-inline-size: 60rem; } .back { margin-block-end: var(--rc-space-3); } .price { inline-size: 8rem; } .first label + label { margin-block-start: var(--rc-space-3); } .full { margin-block-end: var(--rc-space-4); }`,
+  styles: `:host { display: block; } .back { margin-block-end: var(--rc-space-3); } .price { inline-size: 8rem; } .modules { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: var(--rc-space-3) var(--rc-space-6); margin-block-start: var(--rc-space-3); } .first label + label { margin-block-start: var(--rc-space-3); } .full { margin-block-end: var(--rc-space-4); }`,
 })
 export default class PersonPage {
   /** Missing on the "new" page. */
@@ -58,7 +58,7 @@ export default class PersonPage {
   });
 
   protected readonly access = this.fb.group({
-    fullName: ['', Validators.required], email: ['', [Validators.required, Validators.email]], roles: [[] as Role[], Validators.required], branchIds: [[] as string[]],
+    fullName: ['', Validators.required], email: ['', [Validators.required, Validators.email]], roles: [[] as Role[], Validators.required], branchIds: [[] as string[]], modules: [[] as PersonModule[]],
   });
   /** Only asked for a new person. */
   protected readonly firstSignIn = signal<FirstSignIn>('invitation');
@@ -79,6 +79,37 @@ export default class PersonPage {
       : []);
   protected readonly everyBranch = computed(() => this.roles().some((r) => r.everyBranch && this.chosen().includes(r.code)));
 
+  // ---- Modules: what the roles bring, and what was chosen differently for this person.
+  protected readonly moduleLabel = MODULE_LABEL;
+  protected readonly moduleText = MODULE_TEXT;
+  private readonly differs = toSignal(this.access.controls.modules.valueChanges, { initialValue: [] as PersonModule[] });
+  protected readonly modules = computed(() => {
+    if (!this.data.hasValue() || !this.chosen().length || this.chosen().includes('owner')) return [];
+    const had = this.data.value().person?.modules ?? [];
+    return this.data.value().reference.modules.filter((m) => m.inPlan).map((m) => {
+      const byRole = m.roles.some((r) => this.chosen().includes(r)), on = this.differs().find((d) => d.code === m.code)?.on ?? byRole;
+      return { ...m, byRole, on, changed: on !== byRole, fixed: !on && !byRole && !m.mayAdd && !had.some((h) => h.code === m.code && h.on) };
+    });
+  });
+  protected readonly modulesChanged = computed(() => this.modules().some((m) => m.changed));
+  protected setModule(code: ModuleCode, on: boolean): void {
+    const all = this.modules(), wanted = new Map(this.access.controls.modules.value.map((d) => [d.code, d.on]));
+    wanted.set(code, on);
+    // Appointments, visits, billing and the pharmacy work with patients: they come and go together.
+    if (on && all.find((m) => m.code === code)?.needsPatients) wanted.set('patients', true);
+    if (!on && code === 'patients') all.filter((m) => m.needsPatients && m.on).forEach((m) => wanted.set(m.code, false));
+    this.setModules([...wanted].map(([c, value]) => ({ code: c, on: value })));
+  }
+  protected setModules(modules: PersonModule[]): void {
+    this.access.controls.modules.setValue(modules);
+    this.access.controls.modules.markAsDirty();
+  }
+  /** Only the differences are kept: after another role some of them say nothing any more. */
+  private moduleChoice(): PersonModule[] {
+    const roles = this.access.controls.roles.value, all = this.data.hasValue() ? this.data.value().reference.modules : [];
+    return roles.includes('owner') ? [] : this.access.controls.modules.value.filter((d) => d.on !== !!all.find((m) => m.code === d.code)?.roles.some((r) => roles.includes(r)));
+  }
+
   protected readonly practice = this.fb.group({
     active: [false], title: [''], registrationNo: [''], portalVisible: [true], about: ['', Validators.maxLength(600)], specialties: [[] as string[]], services: [[] as Offer[], validPrices],
   });
@@ -92,7 +123,7 @@ export default class PersonPage {
       if (!this.data.hasValue()) return;
       const { person, branches } = this.data.value();
       // The only branch is the obvious choice.
-      refill(this.access, person ?? { fullName: '', email: '', roles: [], branchIds: branches.length === 1 ? [branches[0].id] : [] });
+      refill(this.access, person ?? { fullName: '', email: '', roles: [], branchIds: branches.length === 1 ? [branches[0].id] : [], modules: [] });
       const p = person?.practitioner;
       refill(this.practice, {
         active: !!p?.active, title: p?.title ?? '', registrationNo: p?.registrationNo ?? '', portalVisible: p?.portalVisible ?? true, about: p?.about ?? '',
@@ -106,7 +137,7 @@ export default class PersonPage {
   protected async saveAccess(person: Person | null): Promise<void> {
     if (!this.everyBranch() && !this.access.controls.branchIds.value.length) this.access.controls.branchIds.setErrors({ required: true });
     else this.access.controls.branchIds.setErrors(null);
-    const { email, ...access } = this.access.getRawValue();
+    const { email, ...form } = this.access.getRawValue(), access = { ...form, modules: this.moduleChoice() };
     const data: Access = this.everyBranch() ? { ...access, branchIds: [] } : access;
     if (person) {
       if ((await this.accessState.submit(() => this.api.savePerson(person.id, person.version, data))) === undefined) return;

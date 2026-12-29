@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, effect, inject, input, resource, si
 import { Router } from '@angular/router';
 import type { RxReport } from '@rivecore/contracts';
 import { addDays } from '@rivecore/domain';
-import { Field, InputDirective, LoadState, TableCards } from '@rivecore/ui';
-import { I18n, TranslatePipe } from '@rivecore/web-core';
+import { Field, InputDirective, LoadState, Pager, TableCards } from '@rivecore/ui';
+import { I18n, listPages, TranslatePipe } from '@rivecore/web-core';
 import { ClinicStore } from '../clinic.store';
 import { ClinicalApi } from '../clinical-api';
 import { injectPeriod, ReportFrame, type Table } from '../report-frame';
@@ -11,7 +11,7 @@ import { injectPeriod, ReportFrame, type Table } from '../report-frame';
 /** What is prescribed, by medicine and by practitioner. Numbers only, no patients (RP-7). */
 @Component({
   selector: 'rc-prescription-report',
-  imports: [Field, InputDirective, LoadState, ReportFrame, TableCards, TranslatePipe],
+  imports: [Field, InputDirective, LoadState, Pager, ReportFrame, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <rc-report-frame [heading]="'staff.report.prescriptions' | t" kind="prescriptions" [period]="period()" [table]="table">
@@ -26,7 +26,7 @@ import { injectPeriod, ReportFrame, type Table } from '../report-frame';
       </dl>
       <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'staff.report.byMedicine' | t"><table class="rc-table">
         <thead><tr><th scope="col">{{ 'staff.report.medicine' | t }}</th><th scope="col" class="rc-num">{{ 'staff.report.times' | t }}</th><th scope="col" class="rc-num">{{ 'staff.report.quantity' | t }}</th><th scope="col" class="rc-num">{{ 'staff.report.overrides' | t }}</th></tr></thead>
-        <tbody>@for (m of r.byMedicine; track m.name) {<tr><th scope="row">{{ m.name }}</th><td class="rc-num">{{ m.times }}</td><td class="rc-num">{{ m.quantity }}</td><td class="rc-num">{{ m.overrides }}</td></tr>} @empty {<tr><td colspan="4">{{ 'staff.report.nothing' | t }}</td></tr>}</tbody></table></div>
+        <tbody>@for (m of pages.rows(); track m.name) {<tr><th scope="row">{{ m.name }}</th><td class="rc-num">{{ m.times }}</td><td class="rc-num">{{ m.quantity }}</td><td class="rc-num">{{ m.overrides }}</td></tr>} @empty {<tr><td colspan="4">{{ 'staff.report.nothing' | t }}</td></tr>}</tbody></table></div><rc-pager [of]="pages" />
       @if (r.byPractitioner.length > 1) {
         <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'staff.report.byPractitioner' | t"><table class="rc-table">
           <thead><tr><th scope="col">{{ 'staff.report.practitioner' | t }}</th><th scope="col" class="rc-num">{{ 'staff.report.issued' | t }}</th><th scope="col" class="rc-num">{{ 'staff.report.cancelled' | t }}</th><th scope="col" class="rc-num">{{ 'staff.report.lines' | t }}</th><th scope="col" class="rc-num">{{ 'staff.report.overrides' | t }}</th></tr></thead>
@@ -49,6 +49,7 @@ export default class PrescriptionReportPage {
   protected readonly store = inject(ClinicStore);
   protected readonly period = injectPeriod(this.from, this.to, this.branch, (last) => addDays(last, -29));
   protected readonly data = resource({ params: () => ({ ...this.period(), practitionerId: this.person() ?? '' }), loader: ({ params }) => this.api.report(params) });
+  protected readonly pages = listPages(() => (this.data.hasValue() ? this.data.value().byMedicine : []));
   /** Whoever appeared in a report of this visit to the page, so that choosing one does not empty the list. */
   protected readonly people = signal<{ id: string; name: string }[]>([]);
 

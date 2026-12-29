@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { optionalText } from './clinic';
+import { offset, optionalText, pageOf } from './clinic';
 import { APPOINTMENT_STATUSES, QUEUE_ACTIONS, TICKET_STATUSES } from './codes';
 import { patientLineSchema } from './patient';
 
@@ -86,12 +86,14 @@ const recallText = z.string().trim().min(1).max(200);
 export const recallInputSchema = z.object({ branchId: z.uuid(), patientId: z.uuid(), practitionerId: z.uuid().nullable(), reason: recallText, dueOn: day });
 export type RecallInput = z.input<typeof recallInputSchema>;
 export const recallUpdateSchema = z.object({ version, reason: recallText, dueOn: day, status: z.enum(['due', 'contacted', 'dismissed']) });
-export const recallQuerySchema = z.object({ days: z.coerce.number().int().min(0).max(366) });
+export const recallQuerySchema = z.object({ days: z.coerce.number().int().min(0).max(366), offset });
 export const recallSchema = z.object({
   id: z.uuid(), version: z.number().int(), patient: patientLineSchema, reason: z.string().nullable(), dueOn: z.string(), overdue: z.boolean(), status: z.enum(['due', 'contacted']), practitioner: z.string().nullable(),
   emailedOn: z.string().nullable(), /** Booked something already. */ nextVisit: z.string().nullable(),
 });
 export type Recall = z.infer<typeof recallSchema>;
+export const recallPageSchema = pageOf(recallSchema);
+export type RecallPage = z.infer<typeof recallPageSchema>;
 
 export const patientAppointmentsSchema = z.object({
   appointments: z.array(appointmentLineSchema.extend({ upcoming: z.boolean(), branch: z.string() })),

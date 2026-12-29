@@ -288,8 +288,8 @@ BEGIN
       FROM (SELECT d.*, i.number AS invoice, r.number AS rx FROM inv.dispensations d LEFT JOIN bill.invoices i ON i.tenant_id = v_t AND i.id = d.invoice_id LEFT JOIN emr.prescriptions r ON r.tenant_id = v_t AND r.id = d.prescription_id
               LEFT JOIN patient.patients p ON p.tenant_id = v_t AND p.id = d.patient_id
              WHERE d.tenant_id = v_t AND d.branch_id = p_branch AND (p_before IS NULL OR d.id < p_before) AND (v_like IS NULL OR i.number ILIKE v_like OR r.number ILIKE v_like OR p.full_name ILIKE v_like OR p.mrn ILIKE v_like)
-             ORDER BY d.id DESC LIMIT 51) q LEFT JOIN patient.patients p ON p.tenant_id = v_t AND p.id = q.patient_id;
-    RETURN jsonb_build_object('rows', CASE WHEN jsonb_array_length(v_rows) > 50 THEN v_rows - 50 ELSE v_rows END, 'more', jsonb_array_length(v_rows) > 50);
+             ORDER BY d.id DESC LIMIT 26) q LEFT JOIN patient.patients p ON p.tenant_id = v_t AND p.id = q.patient_id;
+    RETURN jsonb_build_object('rows', CASE WHEN jsonb_array_length(v_rows) > 25 THEN v_rows - 25 ELSE v_rows END, 'more', jsonb_array_length(v_rows) > 25);
 END $$;
 
 COMMIT;

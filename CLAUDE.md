@@ -21,9 +21,11 @@ Multi-tenant clinic management. `RiveCoreHealth_Docs/` is the reference: read `0
 - Do not import Zod schemas in code the web app loads first (`libs/web/core`, `libs/web/ui`, `app.*`): it triples the first load.
 - Clinic websites (docs 5.11): `apps/web/src/app/portal/site`. Templates are data (`core.site_templates`), designs and looks are code. three.js is imported only by `stage.ts`, lazily. `node tools/models/make-models.mjs`, `make-pictures.mjs`, `make-previews.mjs` make what is in `apps/web/public/c/site`.
 - UI: design tokens only (`libs/web/ui/src/styles/_tokens.scss`), text only from `en.json` files, WCAG 2.2 AA, 44 px targets. New shared component: add it to `/gallery`. Long pages: `rc-tabs`; a component with `.rc-table` imports `TableCards` (cards on phones).
+- Lists have pages of 25 (U-15): `serverPages()` for what grows (function takes `offset`, answers `{rows, total}`; or a cursor and `{rows, more}`), `listPages()` for short lists, `<rc-pager [of]="pages" />` right after the list. Pages use the full width: no `max-inline-size` on a page's `:host`.
 - What a person chose exists once (U-13): share one object (`ToothChoice`) or emit the tap; never `update()` a child's `model()` that others also set.
 - Team (schema `hr`): `core.team_days` alone says what a day was, `core.pay_calc` alone works out a salary; an approved month is locked (`core.assert_pay_open`). Pictures and places of a check-in are personal: never in lists, logs or events.
 - Paper and website pieces used by two areas: `libs/web/paper` (prescription designs) and `libs/web/site` (website editor).
+- What a person may do is `core.has_permission` (roles, less or plus the modules in `core.user_modules`), never a role name. A new permission goes into `core.module_permissions` too; `T004` checks that a role opens the module of each of its permissions.
 - Never `if (category === 'dental')`. Use feature codes and category packs.
 
 ## Commands

@@ -23,7 +23,7 @@ import { injectNotices, orNull, refill } from './shared';
       </form>
     }
   `,
-  styles: `:host { display: block; max-inline-size: 40rem; }`,
+  styles: `:host { display: block; }`,
 })
 export default class ClinicalSettingsPage {
   private readonly api = inject(ClinicApi);

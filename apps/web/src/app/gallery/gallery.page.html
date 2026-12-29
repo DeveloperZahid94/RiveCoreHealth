@@ -96,6 +96,10 @@
         </tbody>
       </table>
     </div>
+    <h3>Pages of a list</h3>
+    <ul>@for (n of pages.rows(); track n) {<li>Row {{ n }}</li>}</ul>
+    <rc-pager [of]="pages" />
+    <rc-pager [of]="uncounted" />
   </section>
 
   <section aria-labelledby="g-feedback">

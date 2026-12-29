@@ -370,6 +370,7 @@ Checks use permission codes, never role names. v1 ships fixed roles; custom role
 | `inventory.view` | ✓ | ✓ | ✓ | | | | ✓ | ✓ | | ✓ |
 | `inventory.manage` | ✓ | ✓ | | | | | ✓ | ✓ | | |
 | `inventory.adjust` | ✓ | ✓ | | | | | | ✓ | | |
+| `billing.view` | ✓ | ✓ | ✓ | | | ✓ | ✓ | | ✓ | ✓ |
 | `billing.create` | ✓ | ✓ | ✓ | | | ✓ | ✓ | | ✓ | |
 | `billing.collect` | ✓ | ✓ | ✓ | | | ✓ | ✓ | | ✓ | |
 | `billing.discount` | ✓ | ✓ | ✓ | | | | | | | |
@@ -380,9 +381,21 @@ Checks use permission codes, never role names. v1 ships fixed roles; custom role
 | `report.operations` | ✓ | ✓ | ✓ | | | | | | | |
 | `report.own` | | | | ✓ | | | | | | |
 | `report.finance` | ✓ | ✓ | branch | | | | | | | ✓ |
+| `report.stock` | ✓ | ✓ | ✓ | | | | ✓ | ✓ | | ✓ |
 | `audit.view` | ✓ | ✓ | | | | | | | | |
 
 "branch" means the permission counts only in the person's assigned branches. Everyone without `branch.all` is limited to those.
+
+### Modules of one person
+
+A role brings its modules. For a single person, the clinic can take one away or add one (Settings, Staff): patients, appointments, visits, billing, pharmacy, stock, expenses, reports, attendance, salaries, settings.
+
+- A module taken away also takes the permissions of the role in it. This holds in the database, not only in the menu, from the next click.
+- A module that is added brings its ordinary work, not the sensitive parts. Writing and signing visits, prescribing, merging patients, large discounts, refunds and stock corrections come only from a role.
+- Appointments, visits, billing and the pharmacy need Patients.
+- An owner always has everything the roles bring, so nobody can lock an owner out. Nobody changes their own modules.
+- Owner and Admin add any module; a branch manager only those they have themselves.
+- Only the differences are stored (`core.user_modules`), so a new role brings its own modules. Every change is in the activity log.
 
 Key privacy lines:
 

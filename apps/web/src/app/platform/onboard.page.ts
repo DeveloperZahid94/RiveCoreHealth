@@ -16,7 +16,7 @@ const slugOf = (name: string) =>
   imports: [Alert, Field, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './onboard.page.html',
-  styles: `form { max-inline-size: 52rem; }`,
+
 })
 export default class OnboardPage {
   protected readonly themes = THEMES;

@@ -263,6 +263,10 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 
 **Temporary passwords and places in the plan** (CS-5), 30 December 2026: migration V019. With it: inactive or deleted people, the clinic's own currency (CS-12, V020), and dialogs that fit without scrolling.
 
+**Pages in lists, a menu that closes, full width**, 30 December 2026: every list that can grow shows 25 rows at a time (U-15), the side navigation closes to its icons, and pages use the whole window. No migration; only functions changed.
+
+**Modules of one person**, 30 December 2026: migration V021. When adding or changing somebody, the clinic ticks what the person can see and use.
+
 ## 9.6 First ten working days
 
 1. Create the Nx workspace with the API and the one web app.

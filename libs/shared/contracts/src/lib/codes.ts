@@ -5,8 +5,8 @@ export const PERMISSIONS = [
   'appointment.manage', 'appointment.overbook',
   'emr.view', 'emr.vitals', 'emr.write', 'emr.sign', 'rx.write', 'rx.view',
   'pharmacy.dispense', 'inventory.view', 'inventory.manage', 'inventory.adjust',
-  'billing.create', 'billing.collect', 'billing.discount', 'billing.refund', 'expense.manage', 'attendance.manage', 'payroll.manage',
-  'report.operations', 'report.own', 'report.finance', 'audit.view',
+  'billing.view', 'billing.create', 'billing.collect', 'billing.discount', 'billing.refund', 'expense.manage', 'attendance.manage', 'payroll.manage',
+  'report.operations', 'report.own', 'report.finance', 'report.stock', 'audit.view',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -14,6 +14,10 @@ export const ROLES = [
   'owner', 'admin', 'branch_manager', 'doctor', 'nurse', 'receptionist', 'pharmacist', 'inventory_manager', 'cashier', 'accountant',
 ] as const;
 export type Role = (typeof ROLES)[number];
+
+/** What one person sees: a role brings its modules, the clinic takes one away or adds one. */
+export const MODULES = ['patients', 'appointments', 'visits', 'billing', 'pharmacy', 'stock', 'expenses', 'reports', 'attendance', 'payroll', 'settings'] as const;
+export type ModuleCode = (typeof MODULES)[number];
 
 export const ROOM_KINDS = ['consultation', 'dental_chair', 'procedure'] as const;
 export type RoomKind = (typeof ROOM_KINDS)[number];

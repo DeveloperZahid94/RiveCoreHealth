@@ -16,7 +16,7 @@ type Room = BranchDetail['rooms'][number];
   imports: [Alert, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TableCards, TabPage, TabPages, TranslatePipe, WeekHours],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './branch.page.html',
-  styles: `:host { display: block; max-inline-size: 60rem; } .back { margin-block-end: var(--rc-space-3); } .holiday { display: grid; grid-template-columns: 11rem minmax(0, 1fr) auto; gap: var(--rc-space-2); }`,
+  styles: `:host { display: block; } .back { margin-block-end: var(--rc-space-3); } .holiday { display: grid; grid-template-columns: 11rem minmax(0, 1fr) auto; gap: var(--rc-space-2); }`,
 })
 export default class BranchPage {
   readonly id = input.required<string>();

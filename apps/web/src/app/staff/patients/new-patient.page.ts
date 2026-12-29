@@ -51,7 +51,7 @@ import { AgePipe, SEX_LABEL } from './patient-text';
       </form>
     }
   `,
-  styles: `:host { display: block; max-inline-size: 48rem; } section { padding: var(--rc-space-4); border-radius: var(--rc-radius); background: var(--rc-warning-soft); } section h2 { font-size: var(--rc-text-md); } ul { margin: 0; padding-inline-start: var(--rc-space-6); } li a { display: inline-block; padding-block: var(--rc-space-3); } section .rc-muted { color: inherit; }`,
+  styles: `:host { display: block; } section { padding: var(--rc-space-4); border-radius: var(--rc-radius); background: var(--rc-warning-soft); } section h2 { font-size: var(--rc-text-md); } ul { margin: 0; padding-inline-start: var(--rc-space-6); } li a { display: inline-block; padding-block: var(--rc-space-3); } section .rc-muted { color: inherit; }`,
 })
 export default class NewPatientPage {
   /** Registered while booking: go on there, with the patient. */

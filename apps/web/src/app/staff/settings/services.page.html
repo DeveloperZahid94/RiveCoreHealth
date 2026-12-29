@@ -41,6 +41,7 @@
         }
       </table>
     </div>
+    <rc-pager [of]="pages" />
   </div>
 }
 
@@ -49,7 +50,7 @@
     @if (state.summary()) {<rc-alert [requestId]="state.requestId()">{{ state.summary() }}</rc-alert>}
     <rc-field [label]="'staff.service.name' | t" [error]="state.error('name')" [required]="true"><input rcInput formControlName="name" autocomplete="off" /></rc-field>
     <rc-field [label]="'staff.service.category' | t" [hint]="'staff.service.categoryHint' | t" [error]="state.error('category')" [required]="true"><input rcInput formControlName="category" list="service-categories" autocomplete="off" /></rc-field>
-    <datalist id="service-categories">@for (g of groups(); track g.name) {<option [value]="g.name"></option>}</datalist>
+    <datalist id="service-categories">@for (c of categories(); track c) {<option [value]="c"></option>}</datalist>
     <div class="rc-fields">
       <rc-field [label]="'staff.service.durationMinutes' | t" [error]="state.error('durationMin')" [required]="true"><input rcInput type="number" min="5" max="480" step="5" formControlName="durationMin" /></rc-field>
       <rc-field [label]="'staff.service.buffer' | t" [hint]="'staff.service.bufferHint' | t" [error]="state.error('bufferMin')"><input rcInput type="number" min="0" max="120" step="5" formControlName="bufferMin" /></rc-field>

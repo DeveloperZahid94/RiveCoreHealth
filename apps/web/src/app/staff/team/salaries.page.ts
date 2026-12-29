@@ -3,8 +3,8 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { RouterLink } from '@angular/router';
 import type { Payroll } from '@rivecore/contracts';
 import { localDay } from '@rivecore/domain';
-import { Alert, Avatar, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, Stat, TableCards } from '@rivecore/ui';
-import { FormState, I18n, TranslatePipe } from '@rivecore/web-core';
+import { Alert, Avatar, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, Pager, Stat, TableCards } from '@rivecore/ui';
+import { FormState, I18n, listPages, TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BillingApi } from '../billing-api';
 import { BranchPicker } from '../branch-picker';
@@ -23,7 +23,7 @@ import { addDays, addMonths, monthName, PAY_KIND } from './team-text';
 /** Salaries of a month, worked out from attendance: check, approve, pay (PY-2 to PY-6). */
 @Component({
   selector: 'rc-salaries',
-  imports: [Alert, Avatar, BranchPicker, DayPipe, Dialog, EmptyState, ExtraForm, Field, Icon, InputDirective, LoadState, MoneyPipe, PayForm, PayLines, ReactiveFormsModule, RouterLink, Stat, StepPicker, TableCards, TranslatePipe],
+  imports: [Alert, Avatar, BranchPicker, DayPipe, Dialog, EmptyState, ExtraForm, Field, Icon, InputDirective, LoadState, MoneyPipe, Pager, PayForm, PayLines, ReactiveFormsModule, RouterLink, Stat, StepPicker, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
@@ -45,14 +45,14 @@ import { addDays, addMonths, monthName, PAY_KIND } from './team-text';
       @if (d.people.length) {
         <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'staff.pay.title' | t"><table class="rc-table">
           <thead><tr><th scope="col">{{ 'staff.team.person' | t }}</th><th scope="col" class="rc-num">{{ 'staff.team.daysWorked' | t }}</th><th scope="col" class="rc-num">{{ 'staff.team.daysLeave' | t }}</th><th scope="col" class="rc-num">{{ 'staff.team.day.absent' | t }}</th><th scope="col" class="rc-num">{{ 'staff.pay.gross' | t }}</th><th scope="col" class="rc-num">{{ 'staff.pay.net' | t }}</th><th scope="col">{{ 'staff.action' | t }}</th></tr></thead>
-          <tbody>@for (p of d.people; track p.userId) {<tr><th scope="row"><span class="who"><rc-avatar [name]="p.name" />{{ p.name }}</span></th><td class="rc-num">{{ p.days.worked + p.days.extra }} / {{ p.days.due }}</td><td class="rc-num">{{ p.days.leavePaid + p.days.leaveUnpaid }}</td><td class="rc-num">{{ p.days.absent }}</td><td class="rc-num">{{ p.gross | money }}</td><td class="rc-num"><strong>{{ p.net | money }}</strong></td>
-            <td><button type="button" class="rc-btn" [attr.aria-label]="'staff.openLabel' | t: { name: p.name }" (click)="show(p.userId)">{{ 'staff.open' | t }}</button></td></tr>}</tbody></table></div>
+          <tbody>@for (p of pages.rows(); track p.userId) {<tr><th scope="row"><span class="who"><rc-avatar [name]="p.name" />{{ p.name }}</span></th><td class="rc-num">{{ p.days.worked + p.days.extra }} / {{ p.days.due }}</td><td class="rc-num">{{ p.days.leavePaid + p.days.leaveUnpaid }}</td><td class="rc-num">{{ p.days.absent }}</td><td class="rc-num">{{ p.gross | money }}</td><td class="rc-num"><strong>{{ p.net | money }}</strong></td>
+            <td><button type="button" class="rc-btn" [attr.aria-label]="'staff.openLabel' | t: { name: p.name }" (click)="show(p.userId)">{{ 'staff.open' | t }}</button></td></tr>}</tbody></table></div><rc-pager [of]="pages" />
         <div><button type="button" class="rc-btn" [disabled]="busy()" (click)="save()">{{ 'staff.frame.csv' | t }}</button></div>
       } @else {<rc-empty-state icon="money" [heading]="'staff.pay.nobody' | t" [text]="'staff.pay.nobodyText' | t" />}
       <section class="rc-stack" aria-labelledby="rates"><h2 id="rates">{{ 'staff.pay.rates' | t }}</h2>
         <div class="rc-table-wrap" tabindex="0" role="region" aria-labelledby="rates"><table class="rc-table"><thead><tr><th scope="col">{{ 'staff.team.person' | t }}</th><th scope="col">{{ 'staff.pay.paidBy' | t }}</th><th scope="col" class="rc-num">{{ 'staff.pay.rate' | t }}</th><th scope="col">{{ 'staff.action' | t }}</th></tr></thead>
-          <tbody>@for (p of d.team; track p.id) {<tr><th scope="row">{{ p.name }}</th><td>@if (p.pay) {{{ kinds[p.pay.kind] | t }}} @else {<span class="rc-badge rc-badge-warning"><rc-icon name="alert" />{{ 'staff.pay.notSet' | t }}</span>}</td><td class="rc-num">@if (p.pay) {{{ p.pay.rate | money }}}</td>
-            <td>@if (!clinic.readOnly()) {<button type="button" class="rc-btn" [attr.aria-label]="('staff.pay.set' | t) + ': ' + p.name" (click)="form().open(p)">{{ 'staff.pay.set' | t }}</button>}</td></tr>} @empty {<tr><td colspan="4">{{ 'staff.pay.noTeam' | t }}</td></tr>}</tbody></table></div></section>
+          <tbody>@for (p of team.rows(); track p.id) {<tr><th scope="row">{{ p.name }}</th><td>@if (p.pay) {{{ kinds[p.pay.kind] | t }}} @else {<span class="rc-badge rc-badge-warning"><rc-icon name="alert" />{{ 'staff.pay.notSet' | t }}</span>}</td><td class="rc-num">@if (p.pay) {{{ p.pay.rate | money }}}</td>
+            <td>@if (!clinic.readOnly()) {<button type="button" class="rc-btn" [attr.aria-label]="('staff.pay.set' | t) + ': ' + p.name" (click)="form().open(p)">{{ 'staff.pay.set' | t }}</button>}</td></tr>} @empty {<tr><td colspan="4">{{ 'staff.pay.noTeam' | t }}</td></tr>}</tbody></table></div><rc-pager [of]="team" /></section>
       <rc-pay-form (saved)="data.reload()" /><rc-extra-form [month]="month()" [today]="d.today" [methods]="d.methods" (saved)="data.reload()" />
     }
     <rc-dialog #one [heading]="picked()?.name ?? ''">
@@ -100,6 +100,8 @@ export default class SalariesPage {
   protected readonly name = monthName;
   protected readonly month = linkedSignal(() => localDay(new Date(), this.branch.branch()?.timezone ?? 'UTC').slice(0, 7));
   protected readonly data = resource({ params: () => { const branch = this.branch.id(); return branch ? { branch, month: this.month() } : undefined; }, loader: ({ params: p }) => this.api.payroll(p.branch, p.month) });
+  protected readonly pages = listPages(() => (this.data.hasValue() ? this.data.value().people : []));
+  protected readonly team = listPages(() => (this.data.hasValue() ? this.data.value().team : []));
   protected readonly draft = computed(() => this.data.value()?.status === 'draft');
   protected readonly steps = computed(() => {
     const at = ['draft', 'approved', 'paid'].indexOf(this.data.value()?.status ?? 'draft');

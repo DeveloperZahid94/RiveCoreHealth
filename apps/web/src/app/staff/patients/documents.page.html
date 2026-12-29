@@ -13,13 +13,13 @@
             <table class="rc-table">
               <thead><tr><th scope="col">{{ 'staff.documents.name' | t }}</th><th scope="col">{{ 'staff.documents.category' | t }}</th><th scope="col">{{ 'staff.documents.dated' | t }}</th><th scope="col">{{ 'staff.documents.addedBy' | t }}</th>@if (store.online()) {<th scope="col">{{ 'staff.documents.released' | t }}</th>}<th scope="col">{{ 'staff.action' | t }}</th></tr></thead>
               <tbody>
-                @for (d of documents.value(); track d.id) {
+                @for (d of pages.rows(); track d.id) {
                   <tr><th scope="row">{{ d.title }}</th><td>{{ categoryLabel[d.category] | t }}</td><td>{{ d.dated | date: 'd MMM y' }}</td><td>{{ d.addedBy }}</td>@if (store.online()) {<td><label class="rc-check"><input type="checkbox" [checked]="d.released" [disabled]="!store.manages()" [attr.aria-label]="'staff.documents.releaseLabel' | t: { name: d.title }" (change)="release(d, $any($event.target))" />{{ (d.released ? 'staff.documents.seen' : 'staff.documents.notSeen') | t }}</label></td>}
                     <td><button type="button" class="rc-btn" [attr.aria-label]="'staff.openLabel' | t: { name: d.title }" (click)="view(d)">{{ 'staff.open' | t }}</button></td></tr>
                 }
               </tbody>
             </table>
-          </div>
+          </div><rc-pager [of]="pages" />
         } @else {<p class="rc-muted">{{ 'staff.documents.none' | t }}</p>}
       }
     </section>

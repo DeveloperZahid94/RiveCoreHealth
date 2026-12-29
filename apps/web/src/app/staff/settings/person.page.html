@@ -37,6 +37,20 @@
             @if (accessState.error('branchIds')) {<rc-alert>{{ 'staff.person.chooseBranch' | t }}</rc-alert>}
           </fieldset>
         }
+        @if (modules().length) {
+          <fieldset class="rc-group" [disabled]="locked()">
+            <legend>{{ 'staff.module.title' | t }}</legend>
+            <p class="rc-muted">{{ 'staff.module.text' | t }}</p>
+            <div class="modules">
+              @for (m of modules(); track m.code) {
+                <label class="rc-check"><input type="checkbox" [checked]="m.on" [disabled]="m.fixed" (change)="setModule(m.code, $any($event.target).checked)" />
+                  <span>{{ moduleLabel[m.code] | t }}@if (m.changed) {&ngsp;<span class="rc-badge" [class.rc-badge-info]="m.on" [class.rc-badge-warning]="!m.on">{{ (m.on ? 'staff.module.added' : 'staff.module.removed') | t }}</span>}
+                    <br /><span class="rc-muted">{{ moduleText[m.code] | t }}</span></span></label>
+              }
+            </div>
+            @if (modulesChanged() && !locked()) {<div><button type="button" class="rc-btn" (click)="setModules([])">{{ 'staff.module.reset' | t }}</button></div>}
+          </fieldset>
+        } @else if (access.controls.roles.value.includes('owner')) {<p class="rc-muted">{{ 'staff.module.owner' | t }}</p>}
         @if (!p) {
           <fieldset class="rc-group first">
             <legend>{{ 'staff.person.first' | t }}</legend>

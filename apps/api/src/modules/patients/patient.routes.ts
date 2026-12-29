@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import express, { type Request, type RequestHandler, Router } from 'express';
 import {
   consentInputSchema, documentInputSchema, documentSchema, fileRefSchema, fileSchema, healthItemInputSchema, healthItemUpdateSchema, mergeSchema, noAllergiesSchema,
-  patientCreateSchema, patientDuplicateSchema, patientLineSchema, patientSchema, patientSearchSchema, patientUpdateSchema, restrictSchema, savedSchema, timelineSchema,
+  patientCreateSchema, patientDuplicateSchema, patientLineSchema, patientPageSchema, patientSchema, patientSearchSchema, patientUpdateSchema, restrictSchema, savedSchema, timelineSchema,
 } from '@rivecore/contracts';
 import { AppError } from '../../common/errors';
 import { idParam } from '../../common/http';
@@ -45,8 +45,8 @@ export function patientRoutes(db: Database, files: FileStore) {
 
   // ---- Finding and registering
   router.post('/patients/search', async (req, res) => {
-    const { text } = patientSearchSchema.parse(req.body);
-    res.json(patientLineSchema.array().parse(await run(req, (call) => call('app.patient_search', text))));
+    const { text, offset } = patientSearchSchema.parse(req.body);
+    res.json(patientPageSchema.parse(await run(req, (call) => call('app.patient_search', text, offset))));
   });
   router.post('/patients/duplicates', async (req, res) => {
     const input = patientDuplicateSchema.parse(req.body);

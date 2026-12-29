@@ -109,7 +109,7 @@ async function load() {
     const owner = i % 10 === 0, get = (name, path) => ask(name, i + 1, owner ? saved.ownerAccess : saved.deskAccess, 'GET', path), post = (name, path, body, key) => ask(name, i + 1, saved.deskAccess, 'POST', path, body, key);
     await new Promise((r) => setTimeout(r, Math.random() * PAUSE));
     while (Date.now() < until) {
-      const found = await post('search', 'staff/patients/search', { text: any(names) });
+      const found = (await post('search', 'staff/patients/search', { text: any(names) }))?.rows;
       const calendar = await get('calendar, one day', `staff/branches/${branch}/calendar?from=${day(Math.floor(Math.random() * 30))}&days=1`);
       if (owner) {
         await get('dashboard', `staff/branches/${branch}/dashboard`);

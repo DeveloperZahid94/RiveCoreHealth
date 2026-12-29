@@ -17,6 +17,13 @@
   margin-inline: auto;
   padding: var(--rc-space-8) var(--rc-space-4);
 }
+// A page uses the whole window. One field in it does not: a line of 200 characters is hard to fill in and to read.
+main rc-field {
+  max-inline-size: 44rem;
+}
+main p {
+  max-inline-size: 100ch;
+}
 // Page heading with its main action.
 .rc-page-head {
   display: flex;
