@@ -6,6 +6,8 @@
   box-sizing: border-box;
 }
 html {
+  // What gets the focus is never under the bar on top or the one at the bottom (WCAG 2.4.11).
+  scroll-padding-block: var(--rc-top, 0px) var(--rc-dock, 0px);
   text-size-adjust: 100%;
 }
 body {
@@ -29,6 +31,7 @@ h2,
 h3 {
   line-height: 1.25;
   font-weight: 650;
+  letter-spacing: -0.012em;
 }
 a {
   color: var(--rc-brand);

@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, input, resource, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { Copy, PatientLine } from '@rivecore/contracts';
-import { Alert, Dialog, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
+import { Alert, Dialog, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
 import { FormState, I18n, TranslatePipe } from '@rivecore/web-core';
 import { AdministrationApi } from '../administration-api';
 import { injectSaved } from '../forms';
@@ -14,7 +14,7 @@ const STATUS: Record<Copy['status'], string> = { queued: 'staff.copies.queued', 
 /** An owner takes a copy of the data along (CS-11): everything, or the record of one patient who asks for it. */
 @Component({
   selector: 'rc-copies',
-  imports: [Alert, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, PatientFinder, ReactiveFormsModule, TranslatePipe],
+  imports: [Alert, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, PatientFinder, ReactiveFormsModule, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `

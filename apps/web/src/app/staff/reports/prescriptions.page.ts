@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, effect, inject, input, resource, si
 import { Router } from '@angular/router';
 import type { RxReport } from '@rivecore/contracts';
 import { addDays } from '@rivecore/domain';
-import { Field, InputDirective, LoadState } from '@rivecore/ui';
+import { Field, InputDirective, LoadState, TableCards } from '@rivecore/ui';
 import { I18n, TranslatePipe } from '@rivecore/web-core';
 import { ClinicStore } from '../clinic.store';
 import { ClinicalApi } from '../clinical-api';
@@ -11,7 +11,7 @@ import { injectPeriod, ReportFrame, type Table } from '../report-frame';
 /** What is prescribed, by medicine and by practitioner. Numbers only, no patients (RP-7). */
 @Component({
   selector: 'rc-prescription-report',
-  imports: [Field, InputDirective, LoadState, ReportFrame, TranslatePipe],
+  imports: [Field, InputDirective, LoadState, ReportFrame, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <rc-report-frame [heading]="'staff.report.prescriptions' | t" kind="prescriptions" [period]="period()" [table]="table">

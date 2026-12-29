@@ -89,7 +89,7 @@ interface Line { rx: RxLine; left: string; options: { item: StockItem; prescribe
   `,
   styles: `
     p { margin: 0; } h1 { font-size: var(--rc-text-lg); overflow-wrap: anywhere; } h2 { overflow-wrap: anywhere; }
-    .banner { position: sticky; inset-block-start: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: var(--rc-space-2) var(--rc-space-6); padding: var(--rc-space-4); } .banner > div { flex: 1 1 14rem; min-inline-size: 0; } .banner .rc-badge { white-space: normal; }
+    .banner { position: sticky; inset-block-start: var(--rc-head); z-index: 5; display: flex; flex-wrap: wrap; gap: var(--rc-space-2) var(--rc-space-6); padding: var(--rc-space-4); } .banner > div { flex: 1 1 14rem; min-inline-size: 0; } .banner .rc-badge { white-space: normal; }
     details[open] > summary { margin-block-end: var(--rc-space-3); } summary { list-style: none; } p > a { display: inline-flex; align-items: center; min-block-size: var(--rc-target); }
     .end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--rc-space-3) var(--rc-space-6); padding: var(--rc-space-4); } .end strong { font-size: var(--rc-text-xl); }
     @media (max-width: 600px) { .banner { position: static; } }

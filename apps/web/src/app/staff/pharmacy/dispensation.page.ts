@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, resource, 
 import { type AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { fromMinor, toMinor } from '@rivecore/domain';
-import { Alert, Dialog, Field, InputDirective, LoadState } from '@rivecore/ui';
+import { Alert, Dialog, Field, InputDirective, LoadState, TableCards } from '@rivecore/ui';
 import { FormState, TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { ClinicStore } from '../clinic.store';
@@ -12,7 +12,7 @@ import { StockApi } from '../stock-api';
 /** What was handed out in one go: labels, invoice, and what comes back (PH-8, PH-9). */
 @Component({
   selector: 'rc-dispensation-page',
-  imports: [Alert, DayPipe, Dialog, Field, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TranslatePipe],
+  imports: [Alert, DayPipe, Dialog, Field, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `

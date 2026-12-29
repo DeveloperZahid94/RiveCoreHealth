@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, resource } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { LoadState } from '@rivecore/ui';
+import { LoadState, TableCards } from '@rivecore/ui';
 import { TranslatePipe } from '@rivecore/web-core';
 import { StatusBadge } from './labels';
 import { PlatformApi } from './platform-api';
@@ -9,7 +9,7 @@ import { PlatformApi } from './platform-api';
 /** How much each clinic uses, against its limits. Numbers only, nothing about patients. */
 @Component({
   selector: 'rc-usage-page',
-  imports: [DatePipe, LoadState, RouterLink, StatusBadge, TranslatePipe],
+  imports: [DatePipe, LoadState, RouterLink, StatusBadge, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1 class="rc-page-title">{{ 'platform.usage.title' | t }}</h1>

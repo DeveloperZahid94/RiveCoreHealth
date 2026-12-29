@@ -13,15 +13,15 @@ const managesSomething = (s: ClinicStore) => s.can('settings.manage') || s.can('
 function navigation() {
   const store = inject(ClinicStore);
   return computed((): NavItem[] => [
-    { label: 'staff.nav.today', link: '/', icon: 'calendar', exact: true },
-    ...(store.schedules() ? [{ label: 'staff.nav.appointments', link: '/appointments', icon: 'clock' } as const] : []),
-    ...(store.can('patient.view') ? [{ label: 'staff.nav.patients', link: '/patients', icon: 'user' } as const] : []),
-    ...(store.bills() ? [{ label: 'staff.nav.billing', link: '/billing', icon: 'money' } as const] : []),
-    ...(store.dispenses() ? [{ label: 'staff.nav.pharmacy', link: '/pharmacy', icon: 'pill' } as const] : []),
-    ...(store.items() ? [{ label: store.stocks() ? 'staff.nav.stock' : 'staff.nav.medicines', link: '/inventory', icon: 'layers' } as const] : []),
-    ...(store.reports() ? [{ label: 'staff.nav.reports', link: '/reports', icon: 'chart' } as const] : []),
-    ...(managesSomething(store) ? [{ label: 'staff.nav.settings', link: '/settings', icon: 'settings' } as const] : []),
-    { label: 'staff.nav.help', link: '/help', icon: 'info' },
+    { label: 'staff.nav.today', link: '/', icon: 'home', thumb: true, exact: true },
+    ...(store.schedules() ? [{ label: 'staff.nav.appointments', link: '/appointments', icon: 'calendar', group: 'staff.nav.group.day', thumb: true } as const] : []),
+    ...(store.can('patient.view') ? [{ label: 'staff.nav.patients', link: '/patients', icon: 'users', group: 'staff.nav.group.day', thumb: true } as const] : []),
+    ...(store.bills() ? [{ label: 'staff.nav.billing', link: '/billing', icon: 'money', group: 'staff.nav.group.business', thumb: true } as const] : []),
+    ...(store.dispenses() ? [{ label: 'staff.nav.pharmacy', link: '/pharmacy', icon: 'pill', group: 'staff.nav.group.business', thumb: true } as const] : []),
+    ...(store.items() ? [{ label: store.stocks() ? 'staff.nav.stock' : 'staff.nav.medicines', link: '/inventory', icon: 'box', group: 'staff.nav.group.business', thumb: true } as const] : []),
+    ...(store.reports() ? [{ label: 'staff.nav.reports', link: '/reports', icon: 'chart', group: 'staff.nav.group.business' } as const] : []),
+    ...(managesSomething(store) ? [{ label: 'staff.nav.settings', link: '/settings', icon: 'settings', group: 'staff.nav.group.manage' } as const] : []),
+    { label: 'staff.nav.help', link: '/help', icon: 'help', group: 'staff.nav.group.manage' },
   ]);
 }
 

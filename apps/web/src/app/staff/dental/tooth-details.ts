@@ -12,6 +12,7 @@ import { injectSaved } from '../forms';
 import { FILE_TYPES, MAX_FILE_MB, PatientApi } from '../patient-api';
 import { today } from '../patients/patient-text';
 import { PatientStore } from '../patients/patient.store';
+import { PortalDeskApi } from '../portal-api';
 import { PrivateImage } from '../private-image';
 import { toothName } from './dental-text';
 
@@ -62,6 +63,7 @@ import { toothName } from './dental-text';
         <rc-field [label]="'staff.dental.file' | t" [hint]="'staff.dental.fileHint' | t: { mb: maxMb }" [error]="imageState.error('file')" [required]="true"><input rcInput #file type="file" [accept]="fileTypes" (change)="image.controls.file.setValue(file.files?.[0]?.name ?? '')" /></rc-field>
         <rc-field [label]="'staff.dental.imageName' | t" [error]="imageState.error('title')" [required]="true"><input rcInput formControlName="title" maxlength="160" autocomplete="off" /></rc-field>
         <rc-field [label]="'staff.dental.taken' | t" [error]="imageState.error('dated')" [required]="true"><input rcInput type="date" formControlName="dated" /></rc-field>
+        @if (store.online()) {<label class="rc-check"><input type="checkbox" formControlName="share" />{{ 'staff.documents.share' | t }}</label>}
       </form>
       <button rcDialogActions type="button" class="rc-btn" (click)="imageDialog.close()">{{ 'staff.cancel' | t }}</button>
       <button rcDialogActions type="submit" form="tooth-image" class="rc-btn rc-btn-primary" [disabled]="imageState.busy()" [attr.aria-busy]="imageState.busy()">{{ 'staff.save' | t }}</button>
@@ -87,6 +89,7 @@ export class ToothDetails {
   private readonly i18n = inject(I18n);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly notices = injectSaved();
+  private readonly portal = inject(PortalDeskApi);
   protected readonly fileTypes = FILE_TYPES;
   protected readonly maxMb = MAX_FILE_MB;
 
@@ -124,7 +127,7 @@ export class ToothDetails {
   }
 
   private readonly imageDialog = viewChild.required<Dialog>('imageDialog');
-  protected readonly image = this.fb.group({ file: ['', Validators.required], title: ['', Validators.required], dated: ['', Validators.required] });
+  protected readonly image = this.fb.group({ file: ['', Validators.required], title: ['', Validators.required], dated: ['', Validators.required], share: [false] });
   protected readonly imageState = new FormState(this.image);
   protected startImage(file: HTMLInputElement): void {
     file.value = '';
@@ -133,9 +136,11 @@ export class ToothDetails {
     this.imageDialog().open();
   }
   protected async addImage(file: File | undefined): Promise<void> {
-    const { title, dated } = this.image.getRawValue(), teeth = [this.tooth()];
-    if (!(await this.imageState.submit(async () => this.files.addDocument(this.store.id(), { fileId: await this.files.upload(file as File), title, dated, category: 'imaging', teeth })))) return;
+    const { title, dated, share } = this.image.getRawValue(), teeth = [this.tooth()];
+    const saved = await this.imageState.submit(async () => this.files.addDocument(this.store.id(), { fileId: await this.files.upload(file as File), title, dated, category: 'imaging', teeth }));
+    if (!saved) return;
     this.imageDialog().close();
+    if (share) await this.portal.release(saved.id, true).catch(this.notices.failed);
     this.done();
   }
   private done(): void {

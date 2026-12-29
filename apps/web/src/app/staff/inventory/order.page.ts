@@ -3,7 +3,7 @@ import { FormBuilder } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { OrderAction } from '@rivecore/contracts';
 import { fromMinor, toMinor } from '@rivecore/domain';
-import { Alert, Dialog, Icon, LoadState } from '@rivecore/ui';
+import { Alert, Dialog, Icon, LoadState, TableCards } from '@rivecore/ui';
 import { FormState, TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { ClinicStore } from '../clinic.store';
@@ -16,7 +16,7 @@ import { ORDER_STATUS } from './stock-text';
 /** One order, from draft to delivery. Printed, it is what the supplier gets. */
 @Component({
   selector: 'rc-order-page',
-  imports: [Alert, DayPipe, Dialog, Icon, LoadState, MoneyPipe, PrivateImage, RouterLink, TranslatePipe],
+  imports: [Alert, DayPipe, Dialog, Icon, LoadState, MoneyPipe, PrivateImage, RouterLink, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `

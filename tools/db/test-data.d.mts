@@ -10,4 +10,6 @@ export function addVisitToBill(connectionString: string, run: string, fullName: 
 /** Two medicines in stock and an issued prescription for 21 capsules of Amoxil. */
 export function addPrescription(connectionString: string, run: string, fullName: string): Promise<{ patientId: string }>;
 /** Opens the clinic's patient portal. Two services of half an hour can be booked; returns their names. */
+/** The doctor writes a prescription, today, for a patient who is there already. */
+export function writePrescription(connectionString: string, run: string, fullName: string): Promise<void>;
 export function openTestPortal(connectionString: string, run: string, settings?: { approval?: boolean; prices?: boolean; cancelHours?: number; dailyLimit?: number }): Promise<{ slug: string; services: [string, string] }>;

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, resource, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { type NumberKind, PAYMENT_KINDS, type PaymentKind, type Settings } from '@rivecore/contracts';
-import { Alert, Dialog, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
+import { Alert, Dialog, Field, Icon, InputDirective, LoadState, TableCards, TabPage, TabPages } from '@rivecore/ui';
 import { FormState, TranslatePipe } from '@rivecore/web-core';
 import { BillingRules } from './billing-rules';
 import { ClinicApi } from '../clinic-api';
@@ -15,7 +15,7 @@ const NUMBER_LABEL: Record<NumberKind, string> = { patient: 'staff.number.patien
 /** Taxes, ways to pay, and how documents are numbered. */
 @Component({
   selector: 'rc-billing-settings-page',
-  imports: [Alert, BillingRules, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, TranslatePipe],
+  imports: [Alert, BillingRules, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, TableCards, TabPage, TabPages, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './billing.page.html',
   styles: `:host { display: block; max-inline-size: 60rem; }`,

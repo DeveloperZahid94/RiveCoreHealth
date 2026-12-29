@@ -2,14 +2,14 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, resource, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { type ClinicList, TENANT_STATUSES } from '@rivecore/contracts';
-import { EmptyState, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
+import { EmptyState, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
 import { ToastService, TranslatePipe } from '@rivecore/web-core';
 import { STATUS_LABEL, StatusBadge } from './labels';
 import { PlatformApi } from './platform-api';
 
 @Component({
   selector: 'rc-clinics-page',
-  imports: [DatePipe, EmptyState, Field, Icon, InputDirective, LoadState, RouterLink, StatusBadge, TranslatePipe],
+  imports: [DatePipe, EmptyState, Field, Icon, InputDirective, LoadState, RouterLink, StatusBadge, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="rc-page-head">

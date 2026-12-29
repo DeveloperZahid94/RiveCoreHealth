@@ -10,7 +10,7 @@ import { Icon } from './icon';
   host: { '[class]': 'kind()', '[attr.role]': "kind() === 'info' || kind() === 'success' ? 'status' : 'alert'" },
   template: `<rc-icon [name]="icon()" /><div><ng-content />@if (requestId(); as id) {<small>{{ 'error.reference' | t: { id } }}</small>}</div>`,
   styles: `
-    :host { display: flex; gap: var(--rc-space-3); padding: var(--rc-space-3) var(--rc-space-4); border: 1px solid currentcolor; border-radius: var(--rc-radius); overflow-wrap: anywhere; }
+    :host { display: flex; gap: var(--rc-space-3); padding: var(--rc-space-3) var(--rc-space-4); border: 1px solid color-mix(in srgb, currentcolor 28%, transparent); border-radius: calc(var(--rc-radius) + 2px); overflow-wrap: anywhere; }
     div { flex: 1; min-inline-size: 0; }
     small { display: block; margin-block-start: var(--rc-space-1); font-size: var(--rc-text-xs); }
     :host(.danger) { background: var(--rc-danger-soft); color: var(--rc-danger); }

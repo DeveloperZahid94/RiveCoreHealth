@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, resource, 
 import { FormBuilder, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { SupportGrant, SupportScope } from '@rivecore/contracts';
-import { Alert, Dialog, Field, InputDirective, LoadState } from '@rivecore/ui';
+import { Alert, Dialog, Field, InputDirective, LoadState, TableCards } from '@rivecore/ui';
 import { FormState, TranslatePipe } from '@rivecore/web-core';
 import { PlatformApi } from './platform-api';
 
@@ -14,7 +14,7 @@ const STATUS: Record<SupportGrant['status'], { label: string; badge: string }> =
 /** Requests to look into a clinic (docs 6.6): of one clinic, where a new one can be made, or of all. */
 @Component({
   selector: 'rc-support-list',
-  imports: [Alert, DatePipe, Dialog, Field, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TranslatePipe],
+  imports: [Alert, DatePipe, Dialog, Field, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `

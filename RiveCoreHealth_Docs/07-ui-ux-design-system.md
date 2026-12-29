@@ -44,7 +44,7 @@ There is one Angular app. Its three areas live on different routes and share the
 
 ### Staff area (`/`)
 
-Left navigation, grouped by the working day. Items appear only if the role and plan allow them.
+Left navigation in three groups: patients and visits, business, manage. Items appear only if the role and plan allow them.
 
 ```text
 Today            dashboard for the role
@@ -58,7 +58,9 @@ Reports
 Settings         clinic · branches · staff · services · schedules · templates · billing · portal · audit
 ```
 
-Top bar: branch switcher, global search (`Ctrl+K`), "New" button (patient, appointment, walk-in, sale), notifications, user menu with lock.
+Top bar, always in sight: the clinic's name, find a patient (`Ctrl+K`), "New" (patient, appointment, walk-in, invoice, sale), my account, sign out.
+
+Sections with a few pages (Appointments, Billing, Pharmacy, Stock, one patient) show them as a row of links. Settings and Reports have too many for a row: their pages stand in groups beside the page (`rc-section`), and on a small screen behind one button that says where you are.
 
 ### Patient workspace
 
@@ -75,7 +77,7 @@ Overview | Visits | Dental chart | Prescriptions | Documents | Billing | Appoint
 
 ```text
 Overview        clinics, trials ending, what happens next, failing jobs, support that waits
-Clinics         list · usage · onboard (also a demo) · clinic detail (profile, plan, payments, support access, status, deletion)
+Clinics         list · usage · onboard (also a demo) · clinic detail in tabs (overview with access and deletion · profile and website · plan and payments · support access · history)
 Support access  who asked, who can look in now
 Plans           plans and limits
 Catalogue       kinds of clinic with their services · medicines
@@ -176,6 +178,8 @@ The staff app answers the portal under Appointments, Online: requests to accept 
 
 ### Dashboards
 
+Today is in tabs for people who have several jobs: Front desk, Money, Stock (for the pharmacy "Pharmacy and stock", and first). Somebody with one job sees no tabs. A clinician's own list stands above them. Figures are tiles that open where they come from; what waits for a call or an answer is one card beside the list, not a pile of notices.
+
 - Reception: today's appointments, arrivals, unconfirmed, outstanding balances arriving today.
 - Doctor: my queue, unsigned visits, follow-ups due.
 - Pharmacist: to dispense, low stock, near expiry.
@@ -191,6 +195,7 @@ All styling reads tokens from `libs/web/ui/src/styles/_tokens.scss`. No hard-cod
 |---|---|
 | `--rc-brand`, `--rc-brand-strong`, `--rc-brand-soft` | Primary actions, selection, links |
 | `--rc-surface`, `--rc-surface-raised`, `--rc-surface-sunken` | Page, cards, wells |
+| `--rc-side`, `--rc-side-raised`, `--rc-side-text`, `--rc-side-strong`, `--rc-side-accent` | The side navigation: deep in every theme, so the page itself stays light |
 | `--rc-text`, `--rc-text-muted`, `--rc-text-on-brand` | Text |
 | `--rc-border`, `--rc-border-strong` | Dividers, inputs |
 | `--rc-success`, `--rc-warning`, `--rc-danger`, `--rc-info` | Status, each with a `-soft` background |
@@ -213,7 +218,7 @@ The clinics' websites have looks of their own ([05](05-patient-portal.md) sectio
 |---|---|
 | Type | One sans-serif family with tabular numbers. Sizes 12, 14 (base in the staff app), 16 (base in the portal), 20, 24, 32 |
 | Space | 4 px scale: 4, 8, 12, 16, 24, 32, 48 |
-| Radius | 6 px controls, 10 px cards, full for pills |
+| Radius | 8 px controls, 14 px cards, full for pills |
 | Elevation | Three levels; used sparingly |
 | Density | `comfortable` (default) and `compact` (tables in inventory and the console) |
 | Motion | 120–200 ms, ease-out; honours `prefers-reduced-motion` |
@@ -223,9 +228,9 @@ The clinics' websites have looks of their own ([05](05-patient-portal.md) sectio
 
 | Group | Components |
 |---|---|
-| Layout | App shell, side navigation, top bar, page header, split pane, side panel, tabs |
+| Layout | App shell with side navigation, tablet rail, phone drawer and thumb bar; section menu (`rc-section`); tabs of one page (`rc-tabs`, `rc-tab-page`); page header, two columns (`rc-split`), side panel |
 | Inputs | Text, number, money, quantity with unit, date, time, date-of-birth with age, phone, select, combobox with type-ahead, segmented control, checkbox, radio, switch, file upload |
-| Data | Table (sort, sticky header, row actions, density), pager, list, description list, timeline, stat tile, chart wrappers |
+| Data | Table (sort, sticky header, row actions, density), pager, list, description list, timeline, stat tile (`rc-stat` in `ul.rc-stats`), avatar with initials (`rc-avatar`), chart wrappers |
 | Feedback | Toast, inline alert, banner, confirm dialog, typed-confirmation dialog for destructive actions, skeleton, empty state, autosave indicator |
 | Clinical | Patient banner, allergy chip, vitals strip, prescription line editor, tooth chart, treatment plan table, visit summary |
 | Operations | Calendar, queue board, barcode input, batch picker, stock badge, invoice lines editor, payment panel |
@@ -237,6 +242,9 @@ Every component ships with keyboard support, focus styles, a loading state and a
 
 | Pattern | Rule |
 |---|---|
+| Long pages | Parts that are not read together are tabs. The open tab is in the address, the others keep what was typed. Never split one thing people compare, and never hide a warning in a tab |
+| Dialogs | To add or change one thing without leaving the list. Anything longer than a screen is a page. On a phone a dialog comes from below with its buttons under the thumb |
+| Filters | A few choices that exclude each other are one control (`.rc-segment`), not loose buttons |
 | Forms | Labels above fields. Required fields marked. Validate on blur and on submit; errors next to the field and summarised at the top. Never clear a form on error |
 | Autosave | Clinical drafts save 2 seconds after typing stops, at the latest every 10 seconds, on blur and when leaving. Unsaved text lives in memory only (P-10). The indicator says "Saving…", "Saved 10:42" or "Not saved — retry" |
 | Conflicts | If someone else changed the record, show what changed and let the user reload or overwrite their own fields. Never silently discard |
@@ -244,7 +252,7 @@ Every component ships with keyboard support, focus styles, a loading state and a
 | Loading | Skeletons for pages; spinners only inside buttons |
 | Errors | What happened, what to do, and a request ID in small text for support |
 | Destructive actions | Confirm with the consequence in words. The most serious (delete clinic, void invoice) need a typed confirmation or password |
-| Tables | Default sort is the most useful, not the ID. Filters are remembered per user |
+| Tables | Tables with three columns or more become cards on a phone: the first cell is the title, each value has its column's name (`TableCards`, imported wherever `.rc-table` is used). Default sort is the most useful, not the ID. Filters are remembered per user |
 | Search | Global search finds patients by name, phone and MRN; results show age and phone to tell namesakes apart |
 | Money | Always with currency, right-aligned, tabular numbers |
 | Dates | Relative for today and tomorrow, otherwise a short unambiguous format ("14 Jan 2027"). Never a bare numeric date |
@@ -269,9 +277,9 @@ Shortcuts are off while typing in a field, except those with `Ctrl`.
 
 | Width | Staff app | Portal |
 |---|---|---|
-| Under 600 px | Navigation in a drawer; single column; calendar shows an agenda list | Primary design target |
-| 600–1024 px | Collapsed icon navigation; two columns; dental chart full width | Centred column |
-| Over 1024 px | Full navigation; three-column consultation workspace | Centred column, maximum 720 px |
+| Up to 600 px | Bar under the thumb with the five most used pages, the rest in a drawer; single column; tables as cards; calendar shows an agenda list. A page with a bar of its own (a visit) hides the thumb bar | Primary design target |
+| 601–1024 px | Narrow navigation, icon above its name; two columns; dental chart full width | Centred column |
+| Over 1024 px | Full navigation; section menus beside the page from 1180 px; three-column consultation workspace | Centred column, maximum 720 px |
 
 ## 7.11 Accessibility
 

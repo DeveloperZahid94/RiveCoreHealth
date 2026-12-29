@@ -2,14 +2,14 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, resource } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { Person } from '@rivecore/contracts';
-import { Icon, LoadState } from '@rivecore/ui';
+import { Icon, LoadState, TableCards } from '@rivecore/ui';
 import { TranslatePipe } from '@rivecore/web-core';
 import { ClinicApi } from '../clinic-api';
 import { PERSON_LABEL } from './person-label';
 
 @Component({
   selector: 'rc-staff-page',
-  imports: [DatePipe, Icon, LoadState, RouterLink, TranslatePipe],
+  imports: [DatePipe, Icon, LoadState, RouterLink, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="rc-page-head">

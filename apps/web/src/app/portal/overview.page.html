@@ -1,0 +1,56 @@
+<header class="hello"><div><h1>{{ name() ? ('portal.overview.hello' | t: { name: name() }) : ('portal.nav.overview' | t) }}</h1><p class="rc-muted">{{ (next() ? 'portal.overview.leadNext' : 'portal.overview.lead') | t }}</p></div></header>
+<rc-load-state [of]="visits" />
+<div class="board">
+  @if (visits.hasValue()) {
+    @if (next(); as v) {
+      @let label = labelOf(v); @let days = until(v);
+      <section class="next" aria-labelledby="next-visit">
+        <div class="top"><h2 id="next-visit">{{ 'portal.overview.next' | t }}</h2><span class="soon">{{ (days <= 0 ? 'portal.overview.today' : days === 1 ? 'portal.overview.tomorrow' : 'portal.overview.inDays') | t: { n: days } }}</span></div>
+        <div class="main">
+          <p class="date" aria-hidden="true"><span>{{ part(v.day, 'week') }}</span><strong>{{ +v.day.slice(8) }}</strong><span>{{ part(v.day, 'month') }}</span></p>
+          <div><p class="when">{{ v.day | day }}, {{ v.from }}</p><p class="service">{{ v.service }}</p>
+            <p class="who">@if (photos().has(v.practitionerId)) {<img [src]="store.photo(v.practitionerId)" alt="" />}<span>{{ v.practitioner }}<br />{{ v.patient }}, {{ v.branch }}</span></p>
+            <p class="status"><rc-icon [name]="label.icon" />{{ label.label | t }}</p></div>
+        </div>
+        <rc-visit-tools [visit]="v" />
+        <p class="links"><a [routerLink]="store.base() + '/visits/' + v.id">{{ 'portal.overview.change' | t }}</a>@if (more()) {<a [routerLink]="store.base() + '/visits'">{{ 'portal.overview.allVisits' | t: { n: more() + 1 } }}</a>}</p>
+      </section>
+    } @else {
+      <section class="next empty" aria-labelledby="next-visit"><h2 id="next-visit">{{ 'portal.visits.none' | t }}</h2><p>{{ 'portal.visits.noneText' | t }}</p>
+        @if (store.clinic()?.booking) {<p><a class="gold" [routerLink]="store.base() + '/book'">{{ 'portal.book' | t }}<span aria-hidden="true">→</span></a></p>}</section>
+    }
+  }
+
+  <nav class="ways" [attr.aria-label]="'portal.overview.ways' | t">
+    @if (next() && store.clinic()?.booking) {<a [routerLink]="store.base() + '/book'"><span><rc-icon name="plus" /></span>{{ 'portal.book' | t }}</a>}
+    <a [routerLink]="store.base() + '/records'"><span><rc-icon name="pill" /></span>{{ 'portal.overview.files' | t }}</a>
+    <a [routerLink]="store.base() + '/records'" fragment="bills"><span><rc-icon name="money" /></span>{{ 'portal.records.bills' | t }}</a>
+    @if (store.clinic()?.phone; as phone) {<a [href]="'tel:' + phone"><span><rc-icon name="phone" /></span>{{ 'portal.call' | t: { phone } }}</a>}
+    @else {<a [routerLink]="store.base() + '/me'"><span><rc-icon name="user" /></span>{{ 'portal.nav.me' | t }}</a>}
+  </nav>
+
+  @if (open().length) {
+    <section class="rc-card files" aria-labelledby="latest">
+      <div class="top"><h2 id="latest">{{ 'portal.overview.files' | t }}</h2><a [routerLink]="store.base() + '/records'">{{ 'portal.overview.all' | t }}</a></div>
+      <rc-unlock #unlock [of]="records" [quiet]="true" />
+      @if (records.hasValue()) {
+        @let r = records.value();
+        @if (r.prescriptions.length + r.documents.length) {<rc-portal-files [hidden]="unlock.needed()" [prescriptions]="r.prescriptions" [documents]="r.documents" [owners]="open().length > 1 ? r.owners : null" [unlock]="unlock" [most]="4" />}
+        @else {<p class="rc-muted">{{ 'portal.overview.noFiles' | t }}</p>}
+      }
+    </section>
+  }
+
+  <div class="side">
+    @if (money.hasValue()) {
+      @for (m of money.value(); track m.id) {
+        @if (m.due) {<a class="rc-card pay" [routerLink]="store.base() + '/records'" fragment="bills"><span>{{ 'portal.bill.balance' | t }}</span><strong>{{ m.balance | money }}</strong><small>{{ m.name }}</small></a>}
+        @if (m.plans) {<a class="rc-card pay" [routerLink]="store.base() + '/records'" fragment="bills"><span><rc-icon name="list" /> {{ 'portal.overview.plan' | t }}</span><small>{{ m.name }}</small></a>}
+      }
+    }
+    @if (past().length) {
+      <section class="rc-card" aria-labelledby="recent"><div class="top"><h2 id="recent">{{ 'portal.overview.recent' | t }}</h2><a [routerLink]="store.base() + '/visits'">{{ 'portal.overview.all' | t }}</a></div>
+        <rc-past-visits [visits]="past()" /></section>
+    }
+  </div>
+</div>

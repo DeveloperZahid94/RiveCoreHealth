@@ -63,6 +63,28 @@
     <nav class="rc-tabs" aria-label="Sample section"><a class="active" aria-current="page" href="/gallery">Clinic</a><a href="/gallery">Branches</a><a href="/gallery">Staff</a></nav>
   </section>
 
+  <section aria-labelledby="g-parts">
+    <h2 id="g-parts">Parts of one page</h2>
+    <rc-tabs label="Sample clinic">
+      <rc-tab-page key="day" label="Front desk"><p>What is typed in one part stays while another is open.</p></rc-tab-page>
+      <rc-tab-page key="money" label="Money" [count]="3"><p>Three invoices wait.</p></rc-tab-page>
+    </rc-tabs>
+    <div class="rc-segment" role="group" aria-label="Sample view"><button type="button" class="rc-btn" aria-pressed="true">Day</button><button type="button" class="rc-btn" aria-pressed="false">Week</button></div>
+  </section>
+
+  <section aria-labelledby="g-figures">
+    <h2 id="g-figures">Figures and people</h2>
+    <ul class="rc-stats">
+      <li><rc-stat icon="calendar" tone="brand" [value]="8" label="Appointments" link="/gallery" /></li>
+      <li><rc-stat icon="check" tone="success" [value]="2" label="Arrived" /></li>
+      <li><rc-stat icon="money" tone="warning" value="$1,250.00" label="Still to be paid" /></li>
+      <li><rc-stat icon="alert" tone="danger" [value]="1" label="Expired" /></li>
+      <li><rc-stat icon="clock" tone="info" [value]="3" label="Waiting" /></li>
+      <li><rc-stat icon="box" [value]="0" label="Low" /></li>
+    </ul>
+    <div class="row"><rc-avatar name="Ada Stone" /><span>Ada Stone</span></div>
+  </section>
+
   <section aria-labelledby="g-table">
     <h2 id="g-table">Table</h2>
     <div class="rc-table-wrap" tabindex="0" role="region" aria-label="Sample stock table">

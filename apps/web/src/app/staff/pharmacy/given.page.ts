@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, linkedSignal, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Field, InputDirective, LoadState } from '@rivecore/ui';
+import { Field, InputDirective, LoadState, TableCards } from '@rivecore/ui';
 import { TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BranchPicker } from '../branch-picker';
@@ -12,7 +12,7 @@ import { StockApi } from '../stock-api';
 /** What was handed out and sold, to look something up or take it back. */
 @Component({
   selector: 'rc-given-page',
-  imports: [BranchPicker, DayPipe, Field, InputDirective, LoadState, RouterLink, TranslatePipe],
+  imports: [BranchPicker, DayPipe, Field, InputDirective, LoadState, RouterLink, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `

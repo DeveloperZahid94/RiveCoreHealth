@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { type Browser, type BrowserContextOptions, expect, type Page, test } from '@playwright/test';
-import { accessible, codeMailedTo, heading, joinAs, newClinic, noSideScroll, openClinicFor, openPortal, saved, sound } from './helpers';
+import { accessible, codeMailedTo, heading, joinAs, newClinic, noSideScroll, openClinicFor, openPortal, prescribe, saved, sound } from './helpers';
 
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const TIME = /^\d\d:\d\d$/;
 /** Choose the last one: the first can pass while the test is on its way to it. */
 const times = (page: Page) => page.getByRole('button', { name: TIME });
@@ -143,6 +145,62 @@ test('somebody books for a child, and a lost time loses nothing else', async ({ 
   await p.getByRole('button', { name: 'Book now' }).click();
   await heading(p, 'Your appointment is booked');
   await expect(p.getByText('Lilo Portal')).toBeVisible();
+});
+
+test('a patient keeps the prescription and X-ray of a visit', async ({ page, browser }) => {
+  test.slow();
+  const { run, slug, services, patient: p, email, people } = await start(page, browser);
+  await chooseService(p, slug, services[0]);
+  await times(p).last().click();
+  await enterCode(p, email);
+  await fillIn(p, 'Nora Portal');
+  await p.getByRole('button', { name: 'Book now' }).click();
+  await heading(p, 'Your appointment is booked');
+  await prescribe(run, 'Nora Portal');
+
+  // Reception adds two files, one of them for the clinic only.
+  const desk = await joinAs(browser, page, people.receptionist), box = desk.getByRole('dialog');
+  await desk.goto('/patients');
+  await desk.getByRole('searchbox').first().fill('Nora');
+  await desk.getByRole('link', { name: /Nora Portal/ }).first().click();
+  await desk.getByRole('link', { name: 'Documents' }).click();
+  for (const [name, share] of [['Plan for the insurance', true], ['Only for the clinic', false]] as const) {
+    await desk.getByRole('button', { name: 'Add document' }).click();
+    await box.getByLabel('File').setInputFiles({ name: `${name}.png`, mimeType: 'image/png', buffer: PNG });
+    await box.getByLabel('Category').selectOption('insurance');
+    if (share) await box.getByLabel('The patient can see and download it online').check();
+    await sound(desk);
+    await box.getByRole('button', { name: 'Save' }).click();
+    await saved(desk);
+  }
+
+  // Right on "My page", because the code is still fresh.
+  await p.goto(`/c/${slug}/overview`);
+  await heading(p, 'Hello Nora');
+  await expect(p.getByText('Paracetamol 500 mg')).toBeVisible();
+  await expect(p.getByText('Plan for the insurance')).toBeVisible();
+  await expect(p.getByText('Only for the clinic')).toHaveCount(0);
+  await sound(p);
+  const keep = async (name: RegExp) => (await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name }).click()]))[0];
+  const rx = await keep(/^Download Prescription/);
+  expect(rx.suggestedFilename()).toMatch(/^Prescription RX-\d+\.pdf$/);
+  expect(readFileSync(await rx.path()).subarray(0, 8).toString()).toBe('%PDF-1.4');
+  expect((await keep(/^Download Plan/)).suggestedFilename()).toBe('Plan for the insurance.png');
+  await p.getByRole('button', { name: 'View Plan for the insurance' }).click();
+  await expect(p.getByRole('img', { name: 'Plan for the insurance' })).toBeVisible();
+  await sound(p);
+  await p.getByRole('button', { name: 'Close' }).click();
+
+  // The visit has a page of its own.
+  await p.getByRole('link', { name: 'Details and changes' }).click();
+  await heading(p, services[0]);
+  await expect(p.getByRole('heading', { name: 'From this visit' })).toBeVisible();
+  await sound(p);
+  await p.getByRole('link', { name: 'Records' }).click();
+  await p.getByRole('link', { name: /^View the prescription/ }).click();
+  await heading(p, 'Prescription RX-00001');
+  await sound(p);
+  expect((await keep(/^Download$/)).suggestedFilename()).toBe('Prescription RX-00001.pdf');
 });
 
 test('the clinic answers a request and opens the record', async ({ page, browser }) => {

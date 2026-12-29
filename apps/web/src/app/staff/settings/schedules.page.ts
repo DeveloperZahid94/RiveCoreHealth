@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, resource, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Alert, DAY_LABEL, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, type Period, validWeek, WeekHours } from '@rivecore/ui';
+import { Alert, DAY_LABEL, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, type Period, TableCards, validWeek, WeekHours } from '@rivecore/ui';
 import { FormState, protectUnsaved, TranslatePipe, UpdateService } from '@rivecore/web-core';
 import { ClinicApi } from '../clinic-api';
 import { ClinicStore } from '../clinic.store';
@@ -11,7 +11,7 @@ import { injectNotices, orNull, refill } from './shared';
 /** A person's normal week in one branch, and the days that differ. The address says whose week is shown. */
 @Component({
   selector: 'rc-schedules-page',
-  imports: [Alert, DatePipe, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TranslatePipe, WeekHours],
+  imports: [Alert, DatePipe, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TableCards, TranslatePipe, WeekHours],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './schedules.page.html',
   styles: `:host { display: block; max-inline-size: 60rem; } ul { margin: 0; padding-inline-start: var(--rc-space-6); } tbody th { white-space: nowrap; }`,

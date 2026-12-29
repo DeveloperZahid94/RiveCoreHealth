@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { InvoiceLine } from '@rivecore/contracts';
-import { Icon } from '@rivecore/ui';
+import { Icon, TableCards } from '@rivecore/ui';
 import { TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { MoneyPipe } from '../money';
@@ -10,7 +10,7 @@ import { INVOICE_STATUS } from './billing-text';
 /** A list of invoices. */
 @Component({
   selector: 'rc-invoice-table',
-  imports: [DayPipe, Icon, MoneyPipe, RouterLink, TranslatePipe],
+  imports: [DayPipe, Icon, MoneyPipe, RouterLink, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'staff.bill.invoices' | t"><table class="rc-table">

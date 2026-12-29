@@ -7,16 +7,16 @@ import en from './en.json';
 import { meLoaded, PlatformApi } from './platform-api';
 
 const nav: NavItem[] = [
-  { label: 'platform.nav.overview', link: '/platform', icon: 'chart', exact: true },
-  { label: 'platform.nav.clinics', link: '/platform/clinics', icon: 'building' },
-  { label: 'platform.support.title', link: '/platform/support', icon: 'user' },
-  { label: 'platform.nav.plans', link: '/platform/plans', icon: 'layers' },
-  { label: 'platform.nav.catalogue', link: '/platform/catalogue', icon: 'pill' },
-  { label: 'platform.sites.title', link: '/platform/templates', icon: 'globe' },
-  { label: 'platform.news.title', link: '/platform/news', icon: 'file' },
-  { label: 'platform.nav.admins', link: '/platform/admins', icon: 'users' },
-  { label: 'platform.nav.audit', link: '/platform/audit', icon: 'list' },
-  { label: 'platform.ops.title', link: '/platform/operations', icon: 'settings' },
+  { label: 'platform.nav.overview', link: '/platform', icon: 'home', thumb: true, exact: true },
+  { label: 'platform.nav.clinics', link: '/platform/clinics', icon: 'building', group: 'platform.nav.group.customers', thumb: true },
+  { label: 'platform.support.title', link: '/platform/support', icon: 'help', group: 'platform.nav.group.customers' },
+  { label: 'platform.nav.plans', link: '/platform/plans', icon: 'layers', group: 'platform.nav.group.offer', thumb: true },
+  { label: 'platform.nav.catalogue', link: '/platform/catalogue', icon: 'pill', group: 'platform.nav.group.offer' },
+  { label: 'platform.sites.title', link: '/platform/templates', icon: 'globe', group: 'platform.nav.group.offer' },
+  { label: 'platform.news.title', link: '/platform/news', icon: 'file', group: 'platform.nav.group.offer' },
+  { label: 'platform.nav.admins', link: '/platform/admins', icon: 'users', group: 'platform.nav.group.system' },
+  { label: 'platform.nav.audit', link: '/platform/audit', icon: 'list', group: 'platform.nav.group.system' },
+  { label: 'platform.ops.title', link: '/platform/operations', icon: 'settings', group: 'platform.nav.group.system', thumb: true },
 ];
 const superAdmin: CanActivateFn = () => inject(PlatformApi).isSuperAdmin() || inject(Router).createUrlTree(['/platform']);
 

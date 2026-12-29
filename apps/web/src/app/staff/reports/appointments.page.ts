@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, resource } from '@angular/core';
 import type { AppointmentsReport } from '@rivecore/contracts';
 import { addDays } from '@rivecore/domain';
-import { Alert, LoadState } from '@rivecore/ui';
+import { Alert, LoadState, TableCards } from '@rivecore/ui';
 import { I18n, TranslatePipe } from '@rivecore/web-core';
 import { BillingApi } from '../billing-api';
 import { ColumnChart } from '../column-chart';
@@ -11,7 +11,7 @@ import { percent, weekdayName } from './figures';
 /** How many appointments, who did not come, how full the working hours were (RP-2). */
 @Component({
   selector: 'rc-appointments-report',
-  imports: [Alert, ColumnChart, LoadState, ReportFrame, TranslatePipe],
+  imports: [Alert, ColumnChart, LoadState, ReportFrame, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <rc-report-frame [heading]="'staff.report.appointments' | t" kind="appointments" [period]="period()" [table]="table">

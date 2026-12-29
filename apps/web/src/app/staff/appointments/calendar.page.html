@@ -10,7 +10,7 @@
     <button type="button" class="rc-btn rc-btn-icon next" [attr.aria-label]="'staff.calendar.next' | t" (click)="move(1)"><rc-icon name="back" /></button>
     <input class="rc-input date" type="date" [attr.aria-label]="'staff.calendar.goTo' | t" [value]="date()" (change)="$any($event.target).value && show({ day: $any($event.target).value })" />
   </div>
-  <div class="rc-row" role="group" [attr.aria-label]="'staff.calendar.view' | t">
+  <div class="rc-segment" role="group" [attr.aria-label]="'staff.calendar.view' | t">
     @for (v of views; track v.id) {<button type="button" class="rc-btn" [attr.aria-pressed]="shown() === v.id" (click)="show({ view: v.id })">{{ v.label | t }}</button>}
   </div>
   @if (calendar(); as c) {

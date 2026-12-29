@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import type { TreatmentPlan } from '@rivecore/contracts';
-import { Icon } from '@rivecore/ui';
+import { Icon, TableCards } from '@rivecore/ui';
 import { TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { MoneyPipe } from '../money';
@@ -8,7 +8,7 @@ import { MoneyPipe } from '../money';
 /** The treatments of a plan with prices, phase by phase. On the screen and on paper. */
 @Component({
   selector: 'rc-plan-items',
-  imports: [DayPipe, Icon, MoneyPipe, TranslatePipe],
+  imports: [DayPipe, Icon, MoneyPipe, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let p = plan();

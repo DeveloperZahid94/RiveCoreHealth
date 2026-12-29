@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DOCUMENT, effect, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { Alert, Combobox, Dialog, EmptyState, Field, Icon, InputDirective, type Period, SiteWords, siteWordsForm, ToothChart, type ToothMark, WeekHours } from '@rivecore/ui';
+import { Alert, Avatar, Combobox, Dialog, EmptyState, Field, Icon, InputDirective, type Period, SiteWords, siteWordsForm, Stat, TableCards, TabPage, TabPages, ToothChart, type ToothMark, WeekHours } from '@rivecore/ui';
 import { ToastService } from '@rivecore/web-core';
 
 /**
@@ -9,7 +9,7 @@ import { ToastService } from '@rivecore/web-core';
  */
 @Component({
   selector: 'rc-gallery-page',
-  imports: [Alert, Combobox, Dialog, EmptyState, Field, Icon, InputDirective, ReactiveFormsModule, SiteWords, ToothChart, WeekHours],
+  imports: [Alert, Avatar, Combobox, Dialog, EmptyState, Field, Icon, InputDirective, ReactiveFormsModule, SiteWords, Stat, TableCards, TabPage, TabPages, ToothChart, WeekHours],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './gallery.page.html',
   styles: `

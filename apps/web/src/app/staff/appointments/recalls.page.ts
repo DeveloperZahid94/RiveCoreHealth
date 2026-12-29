@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, resource, signal, viewChild
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { Recall } from '@rivecore/contracts';
-import { Alert, Dialog, EmptyState, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
+import { Alert, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
 import { FormState, TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BranchStore } from '../branch.store';
@@ -12,7 +12,7 @@ import { SchedulingApi } from '../scheduling-api';
 /** Who should come again, and when: check-ups, cleanings, follow-ups (AP-10). Planned on the patient's record. */
 @Component({
   selector: 'rc-recalls-page',
-  imports: [Alert, DayPipe, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TranslatePipe],
+  imports: [Alert, DayPipe, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `

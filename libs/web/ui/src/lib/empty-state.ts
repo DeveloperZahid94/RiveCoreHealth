@@ -13,8 +13,8 @@ import { Icon, type IconName } from './icon';
     <ng-content />
   `,
   styles: `
-    :host { display: grid; justify-items: center; gap: var(--rc-space-3); padding: var(--rc-space-12) var(--rc-space-4); text-align: center; background: var(--rc-surface-raised); border: 1px dashed var(--rc-border-strong); border-radius: var(--rc-radius-card); }
-    rc-icon { font-size: var(--rc-text-2xl); color: var(--rc-brand); }
+    :host { display: grid; justify-items: center; gap: var(--rc-space-3); padding: var(--rc-space-12) var(--rc-space-4); text-align: center; background: var(--rc-surface-raised); border: 1px solid var(--rc-border); border-radius: var(--rc-radius-card); }
+    rc-icon { box-sizing: content-box; padding: var(--rc-space-3); border-radius: 50%; background: var(--rc-brand-soft); font-size: var(--rc-text-lg); color: var(--rc-brand-strong); }
     h1, h2 { font-size: var(--rc-text-lg); }
     p { max-inline-size: 52ch; color: var(--rc-text-muted); }
   `,

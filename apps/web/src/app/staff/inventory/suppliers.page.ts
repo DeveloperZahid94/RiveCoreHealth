@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { type InventoryOptions, LOCATION_KINDS, type LocationKind } from '@rivecore/contracts';
-import { Alert, Dialog, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
+import { Alert, Dialog, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
 import { FormState, TranslatePipe } from '@rivecore/web-core';
 import { BranchStore } from '../branch.store';
 import { ClinicStore } from '../clinic.store';
@@ -15,7 +15,7 @@ type Place = InventoryOptions['locations'][number];
 /** From whom the clinic buys, and where it keeps things (IN-2, IN-3). */
 @Component({
   selector: 'rc-suppliers-page',
-  imports: [Alert, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, TranslatePipe],
+  imports: [Alert, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `

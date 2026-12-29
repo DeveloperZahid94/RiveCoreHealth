@@ -74,6 +74,7 @@ export const portalAppointmentSchema = z.object({
   id: z.uuid(), version: z.number().int(), patientId: z.uuid(), patient: z.string(), branchId: z.uuid(), branch: z.string(), address: z.string().nullable(), phone: z.string().nullable(), timezone: z.string(),
   serviceId: z.uuid(), service: z.string(), practitionerId: z.uuid(), practitioner: z.string(), day: z.string(), from: z.string(), to: z.string(), startsAt: z.string(), endsAt: z.string(),
   status: z.enum(APPOINTMENT_STATUSES), needsApproval: z.boolean(), upcoming: z.boolean(), canCancel: z.boolean(), canMove: z.boolean(),
+  /** How many prescriptions and files belong to it. Only the list knows. */ files: z.number().int().default(0),
 });
 export type PortalAppointment = z.infer<typeof portalAppointmentSchema>;
 export const portalBookSchema = z.object({ hold: holdToken, patientId: z.uuid(), note: optionalText(300) });
@@ -84,7 +85,7 @@ export type PortalMoveInput = z.input<typeof portalMoveSchema>;
 
 // ---- Records
 export const portalPrescriptionSchema = z.object({
-  id: z.uuid(), number: z.string(), status: z.enum(PRESCRIPTION_STATUSES), day: z.string(), validUntil: z.string(), note: z.string().nullable(), practitioner: z.string(),
+  id: z.uuid(), number: z.string(), status: z.enum(PRESCRIPTION_STATUSES), day: z.string(), validUntil: z.string(), note: z.string().nullable(), practitioner: z.string(), /** The visit it belongs to, when that was an appointment. */ appointmentId: z.uuid().nullable(),
   items: z.array(z.object({ name: z.string(), dose: z.string().nullable(), route: z.enum(ROUTES).nullable(), frequency: z.enum(FREQUENCIES).nullable(), durationDays: z.number().int().nullable(), quantity: z.string().nullable(), instructions: z.string().nullable() })),
 });
 export type PortalPrescription = z.infer<typeof portalPrescriptionSchema>;
@@ -95,8 +96,9 @@ export const portalPrescriptionDetailSchema = portalPrescriptionSchema.extend({
 export type PortalPrescriptionDetail = z.infer<typeof portalPrescriptionDetailSchema>;
 export const portalRecordsSchema = z.object({
   prescriptions: z.array(portalPrescriptionSchema),
-  documents: z.array(z.object({ id: z.uuid(), title: z.string(), category: z.enum(DOCUMENT_CATEGORIES), day: z.string(), mime: z.string(), sizeBytes: z.number().int() })),
+  documents: z.array(z.object({ id: z.uuid(), title: z.string(), category: z.enum(DOCUMENT_CATEGORIES), day: z.string(), mime: z.string(), sizeBytes: z.number().int(), appointmentId: z.uuid().nullable() })),
 });
+export type PortalDocument = PortalRecords['documents'][number];
 export type PortalRecords = z.infer<typeof portalRecordsSchema>;
 
 export const portalBillsSchema = z.object({

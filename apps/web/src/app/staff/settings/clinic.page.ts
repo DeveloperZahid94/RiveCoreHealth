@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, resource, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { type Role, type Settings, type Theme, THEMES } from '@rivecore/contracts';
-import { Alert, Field, InputDirective, LoadState } from '@rivecore/ui';
+import { Alert, Field, InputDirective, LoadState, TabPage, TabPages } from '@rivecore/ui';
 import { FormState, protectUnsaved, TranslatePipe } from '@rivecore/web-core';
 import { ClinicApi } from '../clinic-api';
 import { ClinicStore } from '../clinic.store';
@@ -13,7 +13,7 @@ const THEME_LABEL: Record<Theme, string> = { teal: 'staff.theme.teal', indigo: '
 
 @Component({
   selector: 'rc-clinic-settings-page',
-  imports: [Alert, Field, InputDirective, LoadState, PrivateImage, ReactiveFormsModule, TranslatePipe],
+  imports: [Alert, Field, InputDirective, LoadState, PrivateImage, ReactiveFormsModule, TabPage, TabPages, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './clinic.page.html',
   styles: `:host { display: block; max-inline-size: 60rem; }`,

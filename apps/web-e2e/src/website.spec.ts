@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { heading, newAdmin, newClinic, openClinicFor, openPortal, saved, sound } from './helpers';
+import { heading, newAdmin, newClinic, openClinicFor, openPortal, openTab, saved, sound } from './helpers';
 
 /** The website of a dental clinic (docs 5.11): what visitors see, what the clinic chooses, what the platform offers. */
 test('visitors find their way on the website', async ({ page, browser }) => {
@@ -61,7 +61,10 @@ test('the clinic chooses a template and writes its own words', async ({ page, br
   await expect(page.getByRole('radio', { name: /Signature Dental/ })).toBeChecked();
   await sound(page);
   await page.getByRole('radio', { name: /Midnight Dental/ }).check();
+  await openTab(page, 'Your own words');
   await page.getByLabel('Headline').fill('Smile, Springfield');
+  await sound(page);
+  await openTab(page, 'Design and colours');
   await page.getByLabel('Show our team').uncheck();
   await page.getByRole('button', { name: 'Save' }).click();
   await saved(page);
@@ -110,6 +113,7 @@ test('the platform makes a template and gives it to a clinic', async ({ page, br
   await admin.goto('/platform/clinics');
   await admin.getByLabel('Search by name').fill(run);
   await admin.getByRole('link', { name: `Test ${run}` }).click();
+  await openTab(admin, 'Profile and website');
   await admin.getByLabel('Template', { exact: true }).selectOption(code);
   await admin.getByRole('button', { name: 'Give this template' }).click();
   await saved(admin);

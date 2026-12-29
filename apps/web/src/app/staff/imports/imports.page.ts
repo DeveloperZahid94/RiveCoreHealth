@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, type ElementRef, inject, 
 import { FormBuilder } from '@angular/forms';
 import type { ImportBatch, ImportResult, ImportUndo } from '@rivecore/contracts';
 import { DATE_ORDERS, type DateOrder, dateOrder, IMPORT_COLUMNS, IMPORT_KINDS, type ImportKind, matchColumns, MAX_IMPORT_ROWS, parseCsv, readCell } from '@rivecore/domain';
-import { Alert, Dialog, Icon, LoadState } from '@rivecore/ui';
+import { Alert, Dialog, Icon, LoadState, TableCards } from '@rivecore/ui';
 import { FormState, I18n, TranslatePipe } from '@rivecore/web-core';
 import { AdministrationApi } from '../administration-api';
 import { BranchStore } from '../branch.store';
@@ -20,7 +20,7 @@ const SHOWN = 100;
 /** Bringing a clinic in from spreadsheets (CS-10, docs 10.6): choose, match the columns, check, bring in, and take back. */
 @Component({
   selector: 'rc-imports-page',
-  imports: [Alert, DatePipe, Dialog, Icon, LoadState, TranslatePipe],
+  imports: [Alert, DatePipe, Dialog, Icon, LoadState, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   templateUrl: './imports.page.html',

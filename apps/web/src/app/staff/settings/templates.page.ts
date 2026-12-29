@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, resource, signal } from '@angular/core';
 import { FIELD_TYPES, type FieldType, type Template, type TemplateDefinition, type TemplateField } from '@rivecore/contracts';
 import { FormBuilder } from '@angular/forms';
-import { Alert, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
+import { Alert, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
 import { FormState, I18n, protectUnsaved, TranslatePipe } from '@rivecore/web-core';
 import { ClinicalApi } from '../clinical-api';
 import { injectNotices } from './shared';
@@ -14,7 +14,7 @@ interface Editing { template: Template | null; name: string; definition: Templat
 /** What is asked in a visit. A signed visit keeps the form it was written with. */
 @Component({
   selector: 'rc-templates-page',
-  imports: [Alert, Field, Icon, InputDirective, LoadState, TranslatePipe],
+  imports: [Alert, Field, Icon, InputDirective, LoadState, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './templates.page.html',
   styles: `

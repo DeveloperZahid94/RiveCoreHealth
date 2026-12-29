@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { heading, newAdmin, newClinic, openClinicFor, openFromMenu, PASSWORD, saved, sound, visitToBill, waitAMonth } from './helpers';
+import { heading, newAdmin, newClinic, openClinicFor, openFromMenu, openPage, openTab, pageIsMarked, PASSWORD, saved, sound, visitToBill, waitAMonth } from './helpers';
 
 // Phase 10: who may look in, what a clinic can take along, what the console does.
 test('an owner lets support look in, sees it in the log, and ends it', async ({ page, browser }) => {
@@ -16,6 +16,7 @@ test('an owner lets support look in, sees it in the log, and ends it', async ({ 
   await admin.getByLabel('Search by name').fill(`Test ${run}`);
   await admin.getByRole('link', { name: `Test ${run}` }).click();
   await heading(admin, `Test ${run}`);
+  await openTab(admin, 'Plan and payments');
   await admin.getByRole('button', { name: 'Record a payment' }).click();
   const pay = admin.getByRole('dialog', { name: 'Record a payment' });
   await pay.getByLabel('Amount').fill('49.00');
@@ -23,6 +24,8 @@ test('an owner lets support look in, sees it in the log, and ends it', async ({ 
   await pay.getByRole('button', { name: 'Save' }).click();
   await expect(admin.getByText(/^Paid until \d/)).toBeVisible();
   await expect(admin.getByRole('cell', { name: '49.00 USD' })).toBeVisible();
+  await sound(admin);
+  await openTab(admin, 'Support access');
   await admin.getByRole('button', { name: 'Ask to look in' }).click();
   const ask = admin.getByRole('dialog', { name: 'Ask to look in' });
   await ask.getByLabel('Reason').fill('To find why the reminder was not sent');
@@ -60,7 +63,7 @@ test('an owner lets support look in, sees it in the log, and ends it', async ({ 
   await expect(guest.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await page.goto('/settings/activity');
   await heading(page, 'Activity');
-  await expect(page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Activity' })).toBeInViewport({ ratio: 1 });
+  await pageIsMarked(page, 'Settings', 'Activity');
   await page.getByLabel('About').selectOption({ label: 'Account, support and copies' });
   for (const what of ['Support asked to look in', 'Support access given', 'Support looked in', 'Support access ended', 'Subscription payment recorded']) await expect(page.getByRole('cell', { name: what })).toBeVisible();
   await sound(page);
@@ -101,7 +104,7 @@ test('an owner takes a copy, reads the new reports and the news', async ({ page 
   // ---- Reports.
   await openFromMenu(page, 'Reports');
   for (const [link, title] of [['Appointments', 'Appointments'], ['Patients', 'Patients'], ['Trends', 'Trends'], ['Branches', 'Branches']]) {
-    await page.getByRole('navigation', { name: 'Reports' }).getByRole('link', { name: link, exact: true }).click();
+    await openPage(page, 'Reports', link);
     await heading(page, title);
     await expect(page.getByRole('table').first()).toBeVisible();
     await sound(page);
@@ -152,6 +155,7 @@ test('the console looks after the platform, and a clinic is deleted only with a 
   await sound(admin);
   await openFromMenu(admin, 'Operations');
   await heading(admin, 'Operations');
+  await openTab(admin, 'Database versions');
   await expect(admin.getByRole('row', { name: /V012/ }).or(admin.getByRole('row', { name: /^0*12 / }))).toBeVisible();
   await sound(admin);
 
@@ -208,6 +212,7 @@ test('the console looks after the platform, and a clinic is deleted only with a 
   await last.getByRole('button', { name: 'Delete for good' }).click();
   await heading(admin, 'Clinics');
   await openFromMenu(admin, 'Operations');
+  await openTab(admin, 'Deleted clinics');
   await expect(admin.getByRole('row', { name: new RegExp(`Test ${run}.*They left`) })).toBeVisible();
   await sound(admin);
 });

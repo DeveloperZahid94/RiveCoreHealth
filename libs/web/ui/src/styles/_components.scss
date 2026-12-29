@@ -2,6 +2,7 @@
 
 .rc-page-title {
   font-size: var(--rc-text-xl);
+  font-weight: 700;
   margin-block-end: var(--rc-space-6);
 }
 .rc-portal {
@@ -33,8 +34,16 @@
   --rc-dock: 5rem;
 }
 @media (max-width: 600px) {
+  :root:has(.rc-thumb-bar) {
+    --rc-dock: 4.5rem;
+    --rc-thumb: 4.5rem;
+  }
   :root:has(.rc-dock) {
     --rc-dock: 8rem;
+    --rc-thumb: 0px;
+    .rc-thumb-bar {
+      display: none; // the page's own bar has the place; the menu button on top is still there
+    }
   }
 }
 // Vertical rhythm for pages, cards and forms.
@@ -105,8 +114,116 @@
   border: 1px solid var(--rc-border);
   border-radius: var(--rc-radius-card);
   padding: var(--rc-space-6);
+  box-shadow: var(--rc-shadow-1);
   h2 {
-    font-size: var(--rc-text-lg);
+    font-size: 1.125rem;
+  }
+}
+@media (max-width: 600px) {
+  .rc-card {
+    padding: var(--rc-space-4);
+  }
+}
+// A card's heading with its action.
+.rc-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rc-space-2) var(--rc-space-4);
+}
+// Main column and a narrower one beside it; one below the other when there is no room.
+.rc-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--rc-space-4);
+}
+@media (min-width: 1100px) {
+  .rc-split {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
+    gap: var(--rc-space-6);
+  }
+}
+// The figures at the top of a page: a list of <rc-stat>.
+.rc-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: var(--rc-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (max-width: 600px) {
+  .rc-stats {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    li:last-child:nth-child(odd) {
+      grid-column: 1 / -1; // no gap beside the last one
+    }
+  }
+}
+// One of a few: buttons with aria-pressed that belong together.
+.rc-segment {
+  justify-self: start;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: calc(var(--rc-radius) + 3px);
+  background: var(--rc-surface-sunken);
+  .rc-btn {
+    min-block-size: calc(var(--rc-target) - 4px);
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+    color: var(--rc-text-muted);
+    &:hover {
+      color: var(--rc-text);
+    }
+    &[aria-pressed='true'] {
+      background: var(--rc-surface-raised);
+      color: var(--rc-brand-strong);
+      box-shadow: var(--rc-shadow-1), inset 0 0 0 1px var(--rc-brand);
+    }
+  }
+}
+// The tabs of <rc-tabs>: parts of one page.
+.rc-tablist {
+  display: flex;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  gap: var(--rc-space-1);
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-block-end: var(--rc-space-4);
+  padding: 4px;
+  border-radius: calc(var(--rc-radius) + 4px);
+  background: var(--rc-surface-sunken);
+  button {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--rc-space-2);
+    min-block-size: var(--rc-target);
+    padding-inline: var(--rc-space-4);
+    border: 0;
+    border-radius: var(--rc-radius);
+    background: none;
+    color: var(--rc-text-muted);
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    &:hover {
+      color: var(--rc-text);
+    }
+    &:focus-visible {
+      outline-offset: -3px;
+    }
+    &[aria-selected='true'] {
+      background: var(--rc-surface-raised);
+      color: var(--rc-brand-strong);
+      box-shadow: var(--rc-shadow-1);
+    }
   }
 }
 
@@ -115,6 +232,7 @@
   display: flex;
   gap: var(--rc-space-1);
   overflow-x: auto;
+  scrollbar-width: none;
   margin-block-end: var(--rc-space-6);
   border-block-end: 1px solid var(--rc-border);
   a {
@@ -141,6 +259,10 @@
 }
 
 // Buttons. One .rc-btn-primary per screen.
+// A link that looks like a button has a button's colour, not a link's.
+:where(a).rc-btn {
+  color: var(--rc-text);
+}
 .rc-btn {
   display: inline-flex;
   align-items: center;
@@ -148,9 +270,10 @@
   gap: var(--rc-space-2);
   min-block-size: var(--rc-target);
   padding-inline: var(--rc-space-4);
-  border: 1px solid var(--rc-border-strong);
+  border: 1px solid color-mix(in srgb, var(--rc-border-strong) 45%, var(--rc-border));
   border-radius: var(--rc-radius);
   background: var(--rc-surface-raised);
+  box-shadow: var(--rc-shadow-1);
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
@@ -198,6 +321,7 @@
 .rc-btn-quiet {
   background: none;
   border-color: transparent;
+  box-shadow: none;
 }
 .rc-btn-icon {
   inline-size: var(--rc-target);
@@ -216,6 +340,10 @@
   background: var(--rc-surface-raised);
   border: 1px solid var(--rc-border-strong);
   border-radius: var(--rc-radius);
+  transition: border-color var(--rc-duration) var(--rc-ease);
+  &:hover:not(:disabled) {
+    border-color: var(--rc-text-muted);
+  }
   &[aria-invalid='true'] {
     border-color: var(--rc-danger);
     box-shadow: inset 0 0 0 1px var(--rc-danger);
@@ -228,6 +356,7 @@
 // Tables. Wrap in .rc-table-wrap with tabindex="0" and a label, so wide tables scroll by keyboard.
 .rc-table-wrap {
   overflow-x: auto;
+  box-shadow: var(--rc-shadow-1);
   background: var(--rc-surface-raised);
   border: 1px solid var(--rc-border);
   border-radius: var(--rc-radius-card);
@@ -245,7 +374,7 @@
   thead th {
     position: sticky;
     inset-block-start: 0;
-    background: var(--rc-surface-raised);
+    background: var(--rc-surface);
     color: var(--rc-text-muted);
     font-size: var(--rc-text-xs);
     font-weight: 600;
@@ -256,6 +385,15 @@
   }
   tbody tr:hover {
     background: var(--rc-surface);
+  }
+  // The name of a row opens it: no line under every row.
+  :is(th, td) > a:not(.rc-btn, .rc-badge) {
+    color: var(--rc-brand-strong);
+    font-weight: 600;
+    text-decoration: none;
+    &:hover {
+      text-decoration: underline;
+    }
   }
   .rc-date {
     white-space: nowrap;
@@ -270,12 +408,86 @@
   padding-block: var(--rc-space-1);
 }
 
+// On a phone each row becomes a small card: the first cell is its title, the others carry their column's name
+// (written by TableCards, which every table with this class has). Screen readers still hear a table.
+@media screen and (max-width: 600px) {
+  .rc-table-cards {
+    &,
+    tbody,
+    tfoot,
+    tr {
+      display: block;
+    }
+    thead {
+      position: absolute;
+      overflow: hidden;
+      inline-size: 1px;
+      block-size: 1px;
+      clip-path: inset(50%);
+    }
+    tbody tr,
+    tfoot tr {
+      padding: var(--rc-space-3) var(--rc-space-4);
+      border-block-end: 1px solid var(--rc-border);
+    }
+    tbody:last-child tr:last-child {
+      border-block-end: 0;
+    }
+    :is(tbody, tfoot) :is(th, td) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0 var(--rc-space-2);
+      inline-size: auto;
+      block-size: auto;
+      min-block-size: 1.75rem;
+      padding: 2px 0;
+      border: 0;
+      text-align: end;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    :is(th, td)[data-label]::before {
+      content: attr(data-label);
+      content: attr(data-label) / ''; // to see only: the table itself tells a screen reader the column
+      color: var(--rc-text-muted);
+      font-size: var(--rc-text-xs);
+      margin-inline-end: auto;
+      font-weight: 500;
+      text-align: start;
+    }
+    :is(th, td):not([data-label]) {
+      justify-content: flex-start;
+      text-align: start;
+    }
+    [data-actions] {
+      gap: var(--rc-space-2);
+      padding-block-start: var(--rc-space-2);
+    }
+    // A heading between the rows.
+    tbody tr:has(> [colspan]:only-child) {
+      padding-block: var(--rc-space-2);
+      background: var(--rc-surface);
+      > * {
+        background: none;
+      }
+    }
+    tr > :first-child {
+      font-weight: 600;
+    }
+    [data-empty] {
+      display: none;
+    }
+  }
+}
+
 // Status: always an icon or a word as well as the colour (U-5).
 .rc-badge {
   display: inline-flex;
   align-items: center;
   gap: var(--rc-space-1);
-  padding: 2px var(--rc-space-2);
+  padding: 3px 0.625rem;
   border-radius: var(--rc-radius-pill);
   background: var(--rc-surface-sunken);
   font-size: var(--rc-text-xs);

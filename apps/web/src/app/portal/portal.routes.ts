@@ -29,6 +29,7 @@ const routes: Routes = [
             children: [
               { path: 'overview', loadComponent: () => import('./overview.page') },
               { path: 'visits', loadComponent: () => import('./visits.page') },
+              { path: 'visits/:id', loadComponent: () => import('./visit.page') },
               { path: 'visits/:id/move', loadComponent: () => import('./booking/move.page') },
               { path: 'records', loadComponent: () => import('./records.page') },
               { path: 'records/rx/:id', loadComponent: () => import('./prescription.page') },

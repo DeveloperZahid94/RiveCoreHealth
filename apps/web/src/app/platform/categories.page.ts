@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, resource, signal, viewChild
 import { type AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { Category, Feature } from '@rivecore/contracts';
-import { Alert, Dialog, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
+import { Alert, Dialog, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
 import { FormState, I18n, ToastService, TranslatePipe } from '@rivecore/web-core';
 import { PlatformApi } from './platform-api';
 
@@ -17,7 +17,7 @@ const readable = (c: AbstractControl<string>) => (toServices(c.value).every((s) 
 /** The kinds of clinic and what a new one starts with (docs 10.8). Clinics that work already are offered what is new. */
 @Component({
   selector: 'rc-categories-page',
-  imports: [Alert, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TranslatePipe],
+  imports: [Alert, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="rc-page-head"><h1 class="rc-page-title">{{ 'platform.kinds.title' | t }}</h1><div class="rc-row"><a class="rc-btn" routerLink="/platform/catalogue/medicines">{{ 'platform.medicines.title' | t }}</a>

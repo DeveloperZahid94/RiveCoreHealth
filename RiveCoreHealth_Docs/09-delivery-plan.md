@@ -253,7 +253,9 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 
 ## 9.5 After Phase 11
 
-**Websites for clinics** (PP-11, SA-16), built 28 December 2026: templates in the console, the choice in the clinic's settings, a 3D design for dental clinics in three looks, "My page" for patients. Next: designs for other kinds of clinic; photos of the clinic; the clinic's own domain.
+**Websites for clinics** (PP-11, SA-16), built 28 December 2026: templates in the console, the choice in the clinic's settings, a 3D design for dental clinics in three looks, "My page" for patients. Then the patient's own pages again (PP-12): a page for each visit, prescriptions as PDF files, X-rays and documents to look at and download. Next: designs for other kinds of clinic; photos of the clinic; the clinic's own domain.
+
+**Staff area and console, new look**, 28 December 2026: grouped side navigation with a rail for tablets and a thumb bar for phones, section menus for Settings and Reports, tabs on Today, one clinic, one branch, clinic, billing and website settings and Operations, tiles for figures, tables as cards on phones, dialogs from below on phones. No function or permission changed. Described in [07](07-ui-ux-design-system.md) 7.4 to 7.10.
 
 ## 9.6 First ten working days
 

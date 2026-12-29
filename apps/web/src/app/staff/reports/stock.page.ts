@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, resource } from '@angular/core';
 import type { ControlledReport, ExpiryReport, MovementReport, PharmacyReport, PurchasesReport, StockReport } from '@rivecore/contracts';
-import { LoadState } from '@rivecore/ui';
+import { LoadState, TableCards } from '@rivecore/ui';
 import { I18n, TranslatePipe } from '@rivecore/web-core';
 import { dayText } from '../appointment-text';
 import { ITEM_KIND_LABEL, MOVE_LABEL, REASON_LABEL } from '../inventory/stock-text';
@@ -22,7 +22,7 @@ const ITEM: Column = ['staff.stock.item', 'text'], QUANTITY: Column = ['staff.st
 /** The six reports about stock and pharmacy. They differ only in their columns, on the screen and in the file (RP-5). */
 @Component({
   selector: 'rc-stock-report',
-  imports: [LoadState, ReportFrame, TranslatePipe],
+  imports: [LoadState, ReportFrame, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <rc-report-frame [heading]="heading[kind()] | t" [kind]="kind()" [period]="period()" [table]="$any(table)" [dates]="kind() !== 'stock' && kind() !== 'expiry'">

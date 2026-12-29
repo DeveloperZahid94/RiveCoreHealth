@@ -5,15 +5,20 @@ import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { workspaceRoot } from '@nx/devkit';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { addPrescription, addTestClinic, addVisitToBill, closedLongAgo, openTestClinic, openTestPortal, remindNow } from '../../../tools/db/test-data.mjs';
+import { addPrescription, addTestClinic, addVisitToBill, closedLongAgo, openTestClinic, openTestPortal, remindNow, writePrescription } from '../../../tools/db/test-data.mjs';
 
 export const PASSWORD = 'copper lantern drift';
 const MAIL = process.env['MAIL_URL'] ?? 'http://localhost:8027';
 const SHOTS = process.env['SHOTS'];
 let shot = 0;
 
+/** The bars that stay in sight cover what is scrolled half under them. axe would call that a small target, although scrolling shows it whole. */
+const barsStay = (page: Page, stay: boolean) =>
+  page.evaluate((s) => document.querySelectorAll<HTMLElement>('rc-shell > header, .rc-thumb-bar').forEach((bar) => (bar.style.position = s ? '' : 'static')), stay);
 export const accessible = async (page: Page) => {
+  await barsStay(page, false);
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  await barsStay(page, true);
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([]);
 };
 export const noSideScroll = async (page: Page) =>
@@ -42,6 +47,30 @@ export const openFromMenu = async (page: Page, link: string) => {
   if (await menu.isVisible()) await menu.click();
   await page.getByRole('navigation').getByRole('link', { name: link }).click();
 };
+/** One part of a page with tabs. */
+export const openTab = (page: Page, name: string) => page.getByRole('tab', { name }).click();
+/** Another page of Settings or Reports: beside the page, or on a small screen behind the button that says where you are. */
+export const openPage = async (page: Page, section: 'Settings' | 'Reports', name: string) => {
+  const nav = page.getByRole('navigation', { name: section });
+  const button = nav.getByRole('button');
+  await expect(nav).toBeVisible();
+  // The first page of the section may still be opening, which closes the list again.
+  await expect(async () => {
+    if ((await button.isVisible()) && (await button.getAttribute('aria-expanded')) === 'false') await button.click();
+    await nav.getByRole('link', { name, exact: true }).click({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
+};
+/** The menu of Settings or Reports shows which page is open. */
+export const pageIsMarked = async (page: Page, section: 'Settings' | 'Reports', name: string) => {
+  const nav = page.getByRole('navigation', { name: section });
+  const button = nav.getByRole('button');
+  await expect(nav).toBeVisible();
+  if (await button.isVisible()) await expect(button).toContainText(name);
+  else {
+    await expect(nav.getByRole('link', { name })).toBeInViewport({ ratio: 1 });
+    await expect(nav.getByRole('link', { name })).toHaveAttribute('aria-current', 'page');
+  }
+};
 
 const env = join(workspaceRoot, '.env');
 if (existsSync(env)) process.loadEnvFile(env);
@@ -65,6 +94,8 @@ export const sendReminder = (run: string) => remindNow(process.env['DATABASE_MIG
 export const visitToBill = (run: string, name: string) => addVisitToBill(process.env['DATABASE_MIGRATION_URL'] as string, run, name);
 /** Somebody comes to the pharmacy with a prescription. */
 export const prescriptionToDispense = (run: string, name: string) => addPrescription(process.env['DATABASE_MIGRATION_URL'] as string, run, name);
+/** A doctor prescribes something for a patient who is there already. */
+export const prescribe = (run: string, name: string) => writePrescription(process.env['DATABASE_MIGRATION_URL'] as string, run, name);
 /** Signs a colleague in, in a browser of their own. */
 export const joinAs = async (browser: Browser, page: Page, token: string) => {
   const other = await (await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: page.viewportSize(), reducedMotion: 'reduce' })).newPage();

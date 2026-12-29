@@ -4,6 +4,7 @@
   "app.menu": "Menu",
   "app.closeMenu": "Close menu",
   "app.mainNav": "Main navigation",
+  "app.quickNav": "Most used pages",
   "app.dismiss": "Dismiss",
   "app.notifications": "Notifications",
   "app.account": "My account: {name}",

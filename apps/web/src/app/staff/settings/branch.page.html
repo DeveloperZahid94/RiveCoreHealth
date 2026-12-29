@@ -3,7 +3,8 @@
 @if (branch.hasValue()) {
   @let b = branch.value();
   <h1 class="rc-page-title">{{ b.name }}</h1>
-  <div class="rc-stack">
+  <rc-tabs [label]="'staff.branch.parts' | t">
+    <rc-tab-page key="hours" [label]="'staff.branch.hours' | t">
     <section class="rc-card" aria-labelledby="b-hours">
       <form class="rc-stack" [formGroup]="times" (ngSubmit)="saveTimes(b)" novalidate>
         <h2 id="b-hours">{{ 'staff.branch.hours' | t }}</h2>
@@ -27,6 +28,8 @@
       </form>
     </section>
 
+    </rc-tab-page>
+    <rc-tab-page key="rooms" [label]="'staff.branch.rooms' | t">
     <section class="rc-card rc-stack" aria-labelledby="b-rooms">
       <h2 id="b-rooms">{{ 'staff.branch.rooms' | t }}</h2>
       @if (b.rooms.length) {
@@ -42,6 +45,8 @@
       <div><button type="button" class="rc-btn" (click)="editRoom(null)"><rc-icon name="plus" />{{ 'staff.branch.addRoom' | t }}</button></div>
     </section>
 
+    </rc-tab-page>
+    <rc-tab-page key="details" [label]="'staff.branch.details' | t">
     <section class="rc-card" aria-labelledby="b-details">
       <form class="rc-stack" [formGroup]="details" (ngSubmit)="saveDetails(b)" novalidate>
         <h2 id="b-details">{{ 'staff.branch.details' | t }}</h2>
@@ -61,7 +66,8 @@
         </div>
       </form>
     </section>
-  </div>
+    </rc-tab-page>
+  </rc-tabs>
 
   <rc-dialog #roomDialog [heading]="(room() ? 'staff.branch.editRoom' : 'staff.branch.addRoom') | t">
     <form id="room-form" class="rc-stack" [formGroup]="roomForm" (ngSubmit)="saveRoom(b)" novalidate>

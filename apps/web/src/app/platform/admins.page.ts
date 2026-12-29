@@ -2,14 +2,14 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, resource, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { type Admin, PLATFORM_ROLES, type PlatformRole } from '@rivecore/contracts';
-import { Alert, Dialog, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
+import { Alert, Dialog, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
 import { FormState, I18n, ToastService, TranslatePipe } from '@rivecore/web-core';
 import { PERSON_LABEL, ROLE_LABEL } from './labels';
 import { PlatformApi } from './platform-api';
 
 @Component({
   selector: 'rc-admins-page',
-  imports: [Alert, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, TranslatePipe],
+  imports: [Alert, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './admins.page.html',
 })

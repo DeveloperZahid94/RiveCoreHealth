@@ -1,5 +1,5 @@
 import { inject, Pipe, type PipeTransform } from '@angular/core';
-import type { AppointmentStatus, Frequency, InvoiceStatus, PortalAppointment, PortalRelation, PrescriptionStatus, PublicBranch, Route } from '@rivecore/contracts';
+import type { AppointmentStatus, DocumentCategory, Frequency, InvoiceStatus, PortalAppointment, PortalRelation, PrescriptionStatus, PublicBranch, Route } from '@rivecore/contracts';
 import { formatMoney } from '@rivecore/domain';
 import type { IconName } from '@rivecore/ui';
 import { PortalStore } from './portal.store';
@@ -37,6 +37,24 @@ export const BILL_STATUS: Record<InvoiceStatus, { label: string; badge: string }
   draft: { label: 'portal.bill.open', badge: '' }, void: { label: 'portal.bill.credited', badge: '' }, issued: { label: 'portal.bill.open', badge: 'rc-badge-warning' },
   partly_paid: { label: 'portal.bill.partly', badge: 'rc-badge-warning' }, paid: { label: 'portal.bill.paid', badge: 'rc-badge-success' }, credited: { label: 'portal.bill.credited', badge: '' },
 };
+
+export const DOCUMENT_LABEL: Record<DocumentCategory, string> = {
+  clinical: 'portal.document.clinical', lab_result: 'portal.document.labResult', imaging: 'portal.document.imaging', referral: 'portal.document.referral', consent: 'portal.document.consent',
+  identification: 'portal.document.identification', insurance: 'portal.document.insurance', other: 'portal.document.other',
+};
+/** A name that every phone and computer accepts, with the ending that opens it. */
+export const fileName = (title: string, mime: string) => `${title.replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').trim() || 'file'}.${mime.split('/')[1]?.replace('jpeg', 'jpg') ?? 'bin'}`;
+export const sizeText = (bytes: number) => (bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} kB` : `${(bytes / 1_000_000).toFixed(1)} MB`);
+/** Gives the browser a file to keep. */
+export function saveFile(file: Blob, name: string): void {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
+/** How far away a day is, on the clock of the branch: 0 is today. */
+export const daysUntil = (day: string, timeZone: string, now = new Date()) => Math.round((Date.parse(day) - Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now))) / 86_400_000);
 
 /** A day is a day, whatever the time zone of this phone. */
 const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' });

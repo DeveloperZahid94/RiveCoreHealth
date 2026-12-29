@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, linkedSignal, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Icon, LoadState } from '@rivecore/ui';
+import { Icon, LoadState, TableCards } from '@rivecore/ui';
 import { TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BranchPicker } from '../branch-picker';
@@ -15,13 +15,13 @@ import { ORDER_STATUS } from './stock-text';
 /** What was ordered from suppliers (IN-10). */
 @Component({
   selector: 'rc-orders-page',
-  imports: [BranchPicker, DayPipe, Icon, LoadState, MoneyPipe, RouterLink, TranslatePipe],
+  imports: [BranchPicker, DayPipe, Icon, LoadState, MoneyPipe, RouterLink, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
     <div class="rc-page-head"><h1 class="rc-page-title">{{ 'staff.order.title' | t }}</h1>
       <div class="rc-row"><rc-branch-picker />@if (store.movesStock()) {<a class="rc-btn rc-btn-primary" routerLink="/inventory/orders/new"><rc-icon name="plus" />{{ 'staff.order.new' | t }}</a>}</div></div>
-    <div role="group" class="rc-row" [attr.aria-label]="'staff.stock.show' | t">
+    <div role="group" class="rc-segment" [attr.aria-label]="'staff.stock.show' | t">
       <button type="button" class="rc-btn" [attr.aria-pressed]="open()" (click)="open.set(true)">{{ 'staff.order.open' | t }}</button>
       <button type="button" class="rc-btn" [attr.aria-pressed]="!open()" (click)="open.set(false)">{{ 'staff.stock.all' | t }}</button>
     </div>

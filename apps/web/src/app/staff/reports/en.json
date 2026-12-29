@@ -1,4 +1,8 @@
 {
+  "staff.report.groupMoney": "Money",
+  "staff.report.groupPeople": "Patients and visits",
+  "staff.report.groupStock": "Stock",
+  "staff.report.groupMedicine": "Medicines",
   "staff.report.notCollected": "Never collected",
   "staff.report.substitutions": "Handed out as something else",
   "staff.report.stock": "Stock value",

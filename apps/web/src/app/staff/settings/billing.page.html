@@ -2,8 +2,11 @@
 <rc-load-state [of]="settings" />
 @if (settings.hasValue()) {
   @let s = settings.value();
-  <div class="rc-stack">
+  <rc-tabs [label]="'staff.billing.title' | t">
+    <rc-tab-page key="prices" [label]="'staff.billing.rules' | t">
     <rc-billing-rules [settings]="s" (saved)="settings.reload()" />
+    </rc-tab-page>
+    <rc-tab-page key="taxes" [label]="'staff.billing.taxes' | t">
     <section class="rc-card rc-stack" aria-labelledby="m-tax">
       <h2 id="m-tax">{{ 'staff.billing.taxes' | t }}</h2>
       <p class="rc-muted">{{ 'staff.billing.taxesText' | t }}</p>
@@ -16,6 +19,8 @@
       <div><button type="button" class="rc-btn" (click)="editTax(null)"><rc-icon name="plus" />{{ 'staff.billing.addTax' | t }}</button></div>
     </section>
 
+    </rc-tab-page>
+    <rc-tab-page key="methods" [label]="'staff.billing.methods' | t">
     <section class="rc-card rc-stack" aria-labelledby="m-pay">
       <h2 id="m-pay">{{ 'staff.billing.methods' | t }}</h2>
       <div class="rc-table-wrap" tabindex="0" role="region" aria-labelledby="m-pay"><table class="rc-table">
@@ -25,6 +30,8 @@
       <div><button type="button" class="rc-btn" (click)="editMethod(null)"><rc-icon name="plus" />{{ 'staff.billing.addMethod' | t }}</button></div>
     </section>
 
+    </rc-tab-page>
+    <rc-tab-page key="numbers" [label]="'staff.billing.numbers' | t">
     <section class="rc-card rc-stack" aria-labelledby="m-numbers">
       <h2 id="m-numbers">{{ 'staff.billing.numbers' | t }}</h2>
       <p class="rc-muted">{{ 'staff.billing.numbersText' | t }}</p>
@@ -36,7 +43,8 @@
         }</tbody>
       </table></div>
     </section>
-  </div>
+    </rc-tab-page>
+  </rc-tabs>
 }
 
 <rc-dialog #taxDialog [heading]="(tax() ? 'staff.billing.editTax' : 'staff.billing.addTax') | t">

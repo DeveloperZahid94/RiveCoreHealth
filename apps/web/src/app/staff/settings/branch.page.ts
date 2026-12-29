@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, re
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { type BranchDetail, ROOM_KINDS, type RoomKind } from '@rivecore/contracts';
-import { Alert, Dialog, Field, Icon, InputDirective, LoadState, type Period, validWeek, WeekHours } from '@rivecore/ui';
+import { Alert, Dialog, Field, Icon, InputDirective, LoadState, type Period, TableCards, TabPage, TabPages, validWeek, WeekHours } from '@rivecore/ui';
 import { FormState, protectUnsaved, TranslatePipe } from '@rivecore/web-core';
 import { ClinicApi } from '../clinic-api';
 import { ClinicStore } from '../clinic.store';
@@ -13,7 +13,7 @@ type Room = BranchDetail['rooms'][number];
 /** One branch: contact details, opening hours, holidays, rooms. */
 @Component({
   selector: 'rc-branch-page',
-  imports: [Alert, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TranslatePipe, WeekHours],
+  imports: [Alert, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TableCards, TabPage, TabPages, TranslatePipe, WeekHours],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './branch.page.html',
   styles: `:host { display: block; max-inline-size: 60rem; } .back { margin-block-end: var(--rc-space-3); } .holiday { display: grid; grid-template-columns: 11rem minmax(0, 1fr) auto; gap: var(--rc-space-2); }`,

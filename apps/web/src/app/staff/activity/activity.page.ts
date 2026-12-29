@@ -3,7 +3,7 @@ import { FormBuilder } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { AccessEntry, ChangeEntry, LogKind, PatientLine } from '@rivecore/contracts';
 import { addDays, localDay } from '@rivecore/domain';
-import { Alert, Dialog, Field, Icon, InputDirective } from '@rivecore/ui';
+import { Alert, Dialog, Field, Icon, InputDirective, TableCards } from '@rivecore/ui';
 import { FormState, I18n, TranslatePipe } from '@rivecore/web-core';
 import { AdministrationApi, type LogFilter } from '../administration-api';
 import { BranchStore } from '../branch.store';
@@ -16,7 +16,7 @@ import en from './en.json';
 /** Who changed what, and who opened which patient (NA-3 to NA-5). */
 @Component({
   selector: 'rc-activity-page',
-  imports: [Alert, Dialog, Field, Icon, InputDirective, PatientFinder, RouterLink, TranslatePipe],
+  imports: [Alert, Dialog, Field, Icon, InputDirective, PatientFinder, RouterLink, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `

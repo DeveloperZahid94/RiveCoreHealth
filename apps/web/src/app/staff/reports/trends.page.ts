@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, resource, signal } from '@angular/core';
 import type { TrendsReport } from '@rivecore/contracts';
 import { formatMoney } from '@rivecore/domain';
-import { Field, InputDirective, LoadState } from '@rivecore/ui';
+import { Field, InputDirective, LoadState, TableCards } from '@rivecore/ui';
 import { I18n, TranslatePipe } from '@rivecore/web-core';
 import { BillingApi } from '../billing-api';
 import { ClinicStore } from '../clinic.store';
@@ -13,7 +13,7 @@ import { monthLong, monthShort, shownFigures, yearOfMonths } from './figures';
 /** Month by month: one measure drawn, all of them in the table (RP-9). */
 @Component({
   selector: 'rc-trends-report',
-  imports: [ColumnChart, Field, InputDirective, LoadState, MoneyPipe, ReportFrame, TranslatePipe],
+  imports: [ColumnChart, Field, InputDirective, LoadState, MoneyPipe, ReportFrame, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <rc-report-frame [heading]="'staff.report.trends' | t" kind="trends" [period]="period()" [table]="table">

@@ -207,11 +207,26 @@ BEGIN
 END $$;
 
 -- What a patient reads of a prescription: not why a warning was set aside.
+-- The appointment that a prescription or file belongs to: the one its consultation came from; without one, the patient's only appointment of that day.
+CREATE OR REPLACE FUNCTION core.portal_visit_of(p_patient uuid, p_encounter uuid, p_day date) RETURNS uuid
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+    SELECT coalesce(
+        (SELECT q.appointment_id FROM emr.encounters e JOIN sched.queue_tickets q ON q.tenant_id = e.tenant_id AND q.id = e.ticket_id WHERE e.tenant_id = core.current_tenant() AND e.id = p_encounter),
+        (SELECT (array_agg(a.id))[1] FROM sched.appointments a JOIN core.branches b ON b.tenant_id = a.tenant_id AND b.id = a.branch_id
+          WHERE a.tenant_id = core.current_tenant() AND a.patient_id = p_patient AND a.status NOT IN ('held', 'cancelled', 'no_show')
+            AND (a.starts_at AT TIME ZONE b.timezone)::date = coalesce((SELECT (e.visit_at AT TIME ZONE x.timezone)::date FROM emr.encounters e JOIN core.branches x ON x.tenant_id = e.tenant_id AND x.id = e.branch_id
+                                                                         WHERE e.tenant_id = a.tenant_id AND e.id = p_encounter), p_day)
+         HAVING count(*) = 1))
+$$;
+
 CREATE OR REPLACE FUNCTION core.portal_prescription(r emr.prescriptions) RETURNS jsonb
 LANGUAGE sql STABLE
 SET search_path = pg_catalog, pg_temp
 AS $$
     SELECT jsonb_build_object('id', r.id, 'number', x.l ->> 'number', 'status', x.l ->> 'status', 'day', x.l ->> 'day', 'validUntil', x.l ->> 'validUntil', 'note', x.l ->> 'note', 'practitioner', x.l ->> 'practitioner',
+        'appointmentId', core.portal_visit_of(r.patient_id, r.encounter_id, (x.l ->> 'day')::date),
         'items', (SELECT coalesce(jsonb_agg(jsonb_build_object('name', i -> 'name', 'dose', i -> 'dose', 'route', i -> 'route', 'frequency', i -> 'frequency', 'durationDays', i -> 'durationDays', 'quantity', i -> 'quantity', 'instructions', i -> 'instructions') ORDER BY n), '[]')
                     FROM jsonb_array_elements(x.l -> 'items') WITH ORDINALITY AS e (i, n)))
       FROM (SELECT core.prescription_line(r) AS l) x
@@ -499,13 +514,19 @@ BEGIN
     RETURN core.portal_appointment(a);
 END $$;
 
+-- With how many prescriptions and files each visit has: only the number, and only for people whose record the account may see. What they are needs a fresh code.
 CREATE OR REPLACE FUNCTION portal.appointment_list() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
     PERFORM core.assert_portal(false);
-    RETURN (SELECT coalesce(jsonb_agg(core.portal_appointment(a) ORDER BY a.starts_at DESC), '[]')
+    RETURN (WITH mine AS (SELECT l.patient_id FROM core.portal_links() l WHERE l.verified_at IS NOT NULL),
+            files AS (SELECT visit, count(*) AS n FROM (
+                SELECT core.portal_visit_of(r.patient_id, r.encounter_id, NULL) FROM emr.prescriptions r WHERE r.tenant_id = core.current_tenant() AND r.patient_id IN (SELECT patient_id FROM mine) AND r.status NOT IN ('draft', 'cancelled')
+                UNION ALL SELECT core.portal_visit_of(d.patient_id, d.encounter_id, d.dated) FROM patient.documents d WHERE d.tenant_id = core.current_tenant() AND d.patient_id IN (SELECT patient_id FROM mine) AND d.archived_at IS NULL AND d.released_at IS NOT NULL) x (visit)
+             WHERE visit IS NOT NULL GROUP BY visit)
+            SELECT coalesce(jsonb_agg(core.portal_appointment(a) || jsonb_build_object('files', coalesce((SELECT n FROM files WHERE visit = a.id), 0)) ORDER BY a.starts_at DESC), '[]')
               FROM (SELECT x.id FROM sched.appointments x WHERE x.tenant_id = core.current_tenant() AND x.patient_id IN (SELECT patient_id FROM core.portal_links()) ORDER BY x.starts_at DESC LIMIT 100) i
               JOIN sched.appointments a ON a.tenant_id = core.current_tenant() AND a.id = i.id);
 END $$;
@@ -581,7 +602,8 @@ BEGIN
     PERFORM core.assert_fresh_code();
     RETURN jsonb_build_object(
         'prescriptions', (SELECT coalesce(jsonb_agg(core.portal_prescription(r) ORDER BY r.issued_at DESC), '[]') FROM emr.prescriptions r WHERE r.tenant_id = v_t AND r.patient_id = p_patient AND r.status NOT IN ('draft', 'cancelled')),
-        'documents', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'title', d.title, 'category', d.category, 'day', d.dated, 'mime', f.mime, 'sizeBytes', f.size_bytes) ORDER BY d.dated DESC, d.id DESC), '[]')
+        'documents', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'title', d.title, 'category', d.category, 'day', d.dated, 'mime', f.mime, 'sizeBytes', f.size_bytes,
+                                 'appointmentId', core.portal_visit_of(d.patient_id, d.encounter_id, d.dated)) ORDER BY d.dated DESC, d.id DESC), '[]')
                         FROM patient.documents d JOIN core.media_files f ON f.tenant_id = d.tenant_id AND f.id = d.file_id WHERE d.tenant_id = v_t AND d.patient_id = p_patient AND d.archived_at IS NULL AND d.released_at IS NOT NULL));
 END $$;
 

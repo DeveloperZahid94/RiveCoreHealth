@@ -7,8 +7,8 @@ import { filter, skip } from 'rxjs';
 import { PortalStore } from './portal.store';
 
 const PAGES: { path: string; label: string; icon: IconName }[] = [
-  { path: '', label: 'portal.nav.clinic', icon: 'building' }, { path: '/overview', label: 'portal.nav.overview', icon: 'layers' }, { path: '/visits', label: 'portal.nav.visits', icon: 'calendar' },
-  { path: '/records', label: 'portal.nav.records', icon: 'file' }, { path: '/me', label: 'portal.nav.me', icon: 'user' },
+  { path: '/overview', label: 'portal.nav.overview', icon: 'layers' }, { path: '/visits', label: 'portal.nav.visits', icon: 'calendar' },
+  { path: '/records', label: 'portal.nav.records', icon: 'file' }, { path: '/me', label: 'portal.nav.me', icon: 'user' }, { path: '', label: 'portal.nav.clinic', icon: 'building' },
 ];
 
 /** Around every page of the portal: the clinic's name on top; for patients who are signed in a bar at the thumb. */
@@ -19,6 +19,7 @@ const PAGES: { path: string; label: string; icon: IconName }[] = [
   host: { '[class.rc-dock]': '!!auth.session()', '[class.site]': 'website()', '[attr.data-look]': "store.clinic()?.site?.design === 'simple' ? null : store.clinic()?.site?.look" },
   template: `
     <a class="skip" href="#main" (click)="skip($event)">{{ 'app.skip' | t }}</a>
+    <div class="bar" [class.in]="auth.session()">
     @if (!website() && store.clinic(); as c) {
       <header>
         <a class="clinic" [routerLink]="store.base()">@if (c.hasLogo) {<img [src]="store.url('/logo')" alt="" />}<strong>{{ c.name }}</strong></a>
@@ -32,7 +33,8 @@ const PAGES: { path: string; label: string; icon: IconName }[] = [
         }
       </nav>
     }
-    <main #main id="main" tabindex="-1" [class.rc-portal]="!website()"><router-outlet /></main>
+    </div>
+    <main #main id="main" tabindex="-1" [class.rc-portal]="!website()" [class.wide]="wide()"><router-outlet /></main>
   `,
   styleUrl: './site/looks.scss',
   styles: `
@@ -41,11 +43,15 @@ const PAGES: { path: string; label: string; icon: IconName }[] = [
     .clinic { display: flex; align-items: center; gap: var(--rc-space-3); min-inline-size: 0; min-block-size: var(--rc-target); color: var(--rc-text); font-size: var(--rc-text-md); text-decoration: none; }
     .clinic strong { overflow: hidden; text-overflow: ellipsis; } .clinic img { flex: none; max-inline-size: 5rem; block-size: 36px; object-fit: contain; }
     header .rc-btn { flex: none; }
-    main { outline: none; }
+    main { outline: none; } main.wide { max-inline-size: 1120px; }
     nav { display: flex; justify-content: center; background: var(--rc-surface-raised); border-block-end: 1px solid var(--rc-border); }
     nav a { display: flex; align-items: center; justify-content: center; gap: var(--rc-space-2); min-block-size: var(--rc-target); padding: var(--rc-space-1) var(--rc-space-4); border-block-end: 3px solid transparent; color: var(--rc-text-muted); font-weight: 600; text-decoration: none; }
     nav a.active { border-color: var(--rc-brand); color: var(--rc-brand-strong); }
     nav a:focus-visible { outline-offset: -3px; }
+    @media (min-width: 861px) {
+      .bar.in { position: sticky; z-index: 15; inset-block-start: 0; display: flex; justify-content: space-between; gap: var(--rc-space-6); padding-inline: calc(max(0px, (100vw - 1120px) / 2) + var(--rc-space-4)); border-block-end: 1px solid var(--rc-border); background: color-mix(in srgb, var(--rc-surface-raised) 90%, transparent); backdrop-filter: blur(16px); } :host(.site) .bar { display: none; }
+      .bar.in :is(header, nav) { min-block-size: 68px; padding: 0; border: 0; background: none; } .bar.in header { min-inline-size: 0; } .bar.in nav { align-items: center; gap: var(--rc-space-1); } .bar.in nav a { border: 0; border-radius: var(--rc-radius-pill); font-size: var(--rc-text-sm); white-space: nowrap; } .bar.in nav a:hover { background: var(--rc-surface-sunken); } .bar.in nav a.active { background: var(--rc-brand); color: var(--rc-text-on-brand); }
+    }
     .skip { position: absolute; inset-inline-start: var(--rc-space-4); inset-block-start: -100px; z-index: 50; padding: var(--rc-space-3); background: var(--rc-surface-raised); } .skip:focus { inset-block-start: var(--rc-space-2); }
     @media (max-width: 600px) {
       :host(.site) nav { display: flex; } :host(.site.rc-dock) { --dock: 56px; } :host(.site.rc-dock) main { padding-block-end: calc(56px + env(safe-area-inset-bottom)); }
@@ -53,7 +59,7 @@ const PAGES: { path: string; label: string; icon: IconName }[] = [
       nav a { flex: 1; flex-direction: column; gap: 0; min-block-size: 56px; padding-inline: 0; border-block: 3px solid transparent; border-block-end: 0; font-size: var(--rc-text-xs); }
       :host(.rc-dock:not(.site)) main { padding-block-end: calc(56px + var(--rc-space-8) + env(safe-area-inset-bottom)); }
     }
-    @media print { header, nav, .skip { display: none; } main { max-inline-size: none; padding: 0; } }
+    @media print { header, nav, .bar, .skip { display: none; } main { max-inline-size: none; padding: 0; } }
   `,
 })
 export default class PortalFrame {
@@ -64,6 +70,8 @@ export default class PortalFrame {
   private readonly path = signal(location.pathname);
   /** The website brings its own bar and the full width; every other page has the portal's. */
   protected readonly website = computed(() => this.store.clinic()?.site.design === 'smile' && this.path().replace(/\/$/, '') === this.store.base());
+  /** Pages with more to show than a form. */
+  protected readonly wide = computed(() => /\/(overview|visits(\/[^/]+)?|records)\/?$/.test(this.path()));
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
 
   constructor() {

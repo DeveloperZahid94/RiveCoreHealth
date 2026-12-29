@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
-import { heading, joinAs, newClinic, openClinicFor, openFromMenu, saved, sound, visitToBill } from './helpers';
+import { heading, joinAs, newClinic, openClinicFor, openFromMenu, openPage, openTab, saved, sound, visitToBill } from './helpers';
 
 test.use({ actionTimeout: 15_000 });
 const issue = async (page: Page) => {
@@ -19,6 +19,7 @@ test('from the visit to the last payment', async ({ page, browser }) => {
   const run = await newClinic(page), links = await openClinicFor(run);
   const { services: [exam, second] } = await visitToBill(run, 'Maria Lopez');
   const rosa = await joinAs(browser, page, links.receptionist);
+  await openTab(rosa, 'Money');
   await expect(rosa.getByRole('link', { name: /Waiting for an invoice/ })).toContainText('1');
   await expect(rosa.getByText('Collected today')).toHaveCount(0); // the totals are not for reception
   await sound(rosa);
@@ -184,13 +185,14 @@ test('the owner corrects, records expenses and reads the reports', async ({ page
   await sound(page);
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save as CSV' }).click()]);
   expect(await readFile(await file.path(), 'utf8')).toContain('Revenue,,80.00');
-  await page.getByRole('link', { name: 'Outstanding' }).click();
+  await openPage(page, 'Reports', 'Outstanding');
   await expect(page.getByRole('row', { name: /Bo Noble/ })).toContainText('$85.00');
   await sound(page);
-  await page.getByRole('link', { name: 'Estimated profit' }).click();
+  await openPage(page, 'Reports', 'Estimated profit');
   await expect(page.getByRole('row', { name: /^Total/ })).toContainText('$59.50');
   await sound(page);
   await page.goto('/');
+  await openTab(page, 'Money');
   await expect(page.getByRole('link', { name: /Revenue today/ })).toContainText('$80.00');
   await expect(page.getByRole('link', { name: /Still to be paid/ })).toContainText('$85.00');
   await sound(page);

@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, type ElementRef, inject, 
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AREA_AUTH, TranslatePipe } from '@rivecore/web-core';
+import { Avatar } from './avatar';
 import { Icon, type IconName } from './icon';
 import { IdleDialog } from './idle-dialog';
 
@@ -11,6 +12,10 @@ export interface NavItem {
   label: string;
   link: string;
   icon: IconName;
+  /** Heading above the first item of a group. */
+  group?: string;
+  /** Also in the bar under the thumb on a phone, where up to five fit. */
+  thumb?: boolean;
   /** Highlight only on this very address (the area's home page). */
   exact?: boolean;
 }
@@ -19,67 +24,99 @@ export interface NavItem {
 type Live<T> = T | (() => T);
 const now = <T>(v: Live<T>): T => (typeof v === 'function' ? (v as () => T)() : v);
 
-/** Frame of the staff and platform areas: side navigation, a drawer on small screens. Inputs come from route data. */
+/** Frame of the staff and platform areas: side navigation; on a tablet a narrow one, on a phone a drawer and a bar under the thumb. Inputs come from route data. */
 @Component({
   selector: 'rc-shell',
-  imports: [Icon, IdleDialog, NgComponentOutlet, RouterLink, RouterLinkActive, RouterOutlet, TranslatePipe],
+  imports: [Avatar, Icon, IdleDialog, NgComponentOutlet, RouterLink, RouterLinkActive, RouterOutlet, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(keydown.escape)': 'closeMenu()' },
   template: `
     <a class="skip" href="#main" (click)="skip($event)">{{ 'app.skip' | t }}</a>
     <header>
-      <button #menu type="button" class="rc-btn rc-btn-quiet rc-btn-icon" aria-controls="rc-nav" [attr.aria-expanded]="open()"
+      <button #menu type="button" class="rc-btn rc-btn-quiet rc-btn-icon menu" aria-controls="rc-nav" [attr.aria-expanded]="open()"
               [attr.aria-label]="(open() ? 'app.closeMenu' : 'app.menu') | t" (click)="open.set(!open())">
         <rc-icon [name]="open() ? 'close' : 'menu'" />
       </button>
-      <strong>{{ 'app.name' | t }}</strong><span class="area">{{ areaNow() | t }}</span>
+      <span class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" /><path d="M6 17h5l3-8 5 14 3-6h4" /></svg><strong>{{ 'app.name' | t }}</strong></span>
+      <span class="area">{{ areaNow() | t }}</span>
       @if (tools(); as t) {<div class="tools"><ng-container *ngComponentOutlet="t" /></div>}
       @if (auth && auth.session(); as s) {
         <a class="rc-btn rc-btn-quiet person" [routerLink]="auth.base + '/account'" [attr.aria-label]="'app.account' | t: { name: s.user.fullName }">
-          <rc-icon name="user" /><span>{{ s.user.fullName }}</span></a>
-        <button type="button" class="rc-btn rc-btn-quiet" (click)="auth.signOut()"><rc-icon name="signOut" /><span>{{ 'app.signOut' | t }}</span></button>
+          <rc-avatar [name]="s.user.fullName" /><span>{{ s.user.fullName }}</span></a>
+        <button type="button" class="rc-btn rc-btn-quiet rc-btn-icon out" [title]="'app.signOut' | t" (click)="auth.signOut()"><rc-icon name="signOut" /><span class="rc-spoken">{{ 'app.signOut' | t }}</span></button>
       }
     </header>
+    <!-- A tap beside the menu closes it; so do Escape and the button. -->
+    <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+    @if (open()) {<div class="scrim" (click)="open.set(false)"></div>}
     <nav id="rc-nav" [class.open]="open()" [attr.aria-label]="'app.mainNav' | t">
       @for (item of navNow(); track item.link) {
+        @if (item.group && item.group !== navNow()[$index - 1]?.group) {<p>{{ item.group | t }}</p>}
         <a [routerLink]="item.link" routerLinkActive="active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: !!item.exact }">
-          <rc-icon [name]="item.icon" />{{ item.label | t }}
+          <rc-icon [name]="item.icon" /><span>{{ item.label | t }}</span>
         </a>
       }
     </nav>
     <main #main id="main" tabindex="-1">@if (notices(); as n) {<ng-container *ngComponentOutlet="n" />}<router-outlet /></main>
+    @if (!open() && thumb().length > 1) {
+      <nav class="rc-thumb-bar" [attr.aria-label]="'app.quickNav' | t">
+        @for (item of thumb(); track item.link) {
+          <a [routerLink]="item.link" routerLinkActive="active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: !!item.exact }"><rc-icon [name]="item.icon" /><span>{{ item.label | t }}</span></a>
+        }
+      </nav>
+    }
     <rc-idle-dialog />
   `,
   styles: `
-    :host { display: grid; grid-template: 'head head' auto 'nav main' 1fr / var(--rc-nav-width) minmax(0, 1fr); min-block-size: 100dvh; }
-    header { grid-area: head; display: flex; align-items: center; gap: var(--rc-space-3); min-block-size: 56px; padding-inline: var(--rc-space-4); background: var(--rc-surface-raised); border-block-end: 1px solid var(--rc-border); }
-    .area { overflow: hidden; color: var(--rc-text-muted); text-overflow: ellipsis; white-space: nowrap; }
+    :host { --rc-top: var(--rc-head); display: grid; grid-template: 'head head' var(--rc-head) 'nav main' 1fr / var(--rc-nav-width) minmax(0, 1fr); min-block-size: 100dvh; }
+    header { grid-area: head; position: sticky; z-index: 20; inset-block-start: 0; display: flex; align-items: center; gap: var(--rc-space-3); padding-inline-end: var(--rc-space-4); background: var(--rc-surface-raised); border-block-end: 1px solid var(--rc-border); }
+    .brand { display: flex; flex: none; align-items: center; align-self: stretch; gap: var(--rc-space-3); box-sizing: border-box; inline-size: var(--rc-nav-width); margin-block-end: -1px; padding-inline: 1.25rem; background: var(--rc-side); color: var(--rc-side-strong); font-size: var(--rc-text-md); letter-spacing: -0.01em; }
+    .brand svg { flex: none; inline-size: 2rem; block-size: 2rem; } rect { fill: var(--rc-side-raised); } path { fill: none; stroke: var(--rc-side-accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+    .area { overflow: hidden; margin-inline-start: var(--rc-space-3); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
     .tools { flex: none; margin-inline-start: auto; }
-    .person { margin-inline-start: auto; min-inline-size: 0; }
+    .person { gap: var(--rc-space-2); min-inline-size: 0; margin-inline-start: auto; padding-inline: var(--rc-space-2); }
     .tools + .person { margin-inline-start: 0; }
     .person span { overflow: hidden; max-inline-size: 16ch; text-overflow: ellipsis; white-space: nowrap; }
-    header .rc-btn-icon { display: none; }
-    nav { grid-area: nav; display: grid; align-content: start; gap: var(--rc-space-1); padding: var(--rc-space-3); background: var(--rc-surface-raised); border-inline-end: 1px solid var(--rc-border); }
-    nav a { display: flex; align-items: center; gap: var(--rc-space-3); min-block-size: var(--rc-target); padding-inline: var(--rc-space-3); border-radius: var(--rc-radius); color: var(--rc-text); font-weight: 550; text-decoration: none; }
-    nav a:hover { background: var(--rc-surface-sunken); }
-    nav a.active { background: var(--rc-brand-soft); color: var(--rc-brand-strong); }
-    main { grid-area: main; padding: var(--rc-space-6); outline: none; }
+    .out { flex: none; color: var(--rc-text-muted); }
+    .menu, .scrim, .rc-thumb-bar { display: none; }
+    #rc-nav { grid-area: nav; position: sticky; inset-block-start: var(--rc-head); display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; block-size: calc(100dvh - var(--rc-head)); overflow-y: auto; padding: var(--rc-space-3); background: var(--rc-side); }
+    p { margin: var(--rc-space-4) 0 var(--rc-space-1); padding-inline: var(--rc-space-3); color: var(--rc-side-text); font-size: var(--rc-text-xs); font-weight: 600; }
+    #rc-nav a { display: flex; flex: none; align-items: center; gap: var(--rc-space-3); min-block-size: var(--rc-target); padding-inline: var(--rc-space-3); border-radius: var(--rc-radius); color: var(--rc-side-text); font-weight: 550; text-decoration: none; }
+    #rc-nav a:hover { background: color-mix(in srgb, var(--rc-side-raised) 55%, var(--rc-side)); color: var(--rc-side-strong); }
+    #rc-nav a.active { background: var(--rc-side-raised); color: var(--rc-side-strong); box-shadow: inset 3px 0 0 var(--rc-side-accent); }
+    #rc-nav a.active rc-icon { color: var(--rc-side-accent); }
+    #rc-nav a:focus-visible { outline-color: var(--rc-side-accent); outline-offset: -3px; }
+    main { grid-area: main; box-sizing: border-box; inline-size: 100%; max-inline-size: 100rem; margin-inline: auto; padding: var(--rc-space-6) var(--rc-space-8) var(--rc-space-12); outline: none; }
     .skip { position: absolute; inset-inline-start: var(--rc-space-4); inset-block-start: -100px; z-index: 50; padding: var(--rc-space-3); background: var(--rc-surface-raised); }
     .skip:focus { inset-block-start: var(--rc-space-2); }
-    @media print { :host { display: block; } header, nav, .skip { display: none; } main { padding: 0; } }
     @media (max-width: 1024px) {
-      :host { grid-template: 'head' auto 'main' 1fr / minmax(0, 1fr); position: relative; }
-      header .rc-btn-icon { display: inline-flex; }
-      nav { display: none; position: absolute; z-index: 20; inset-block: 56px 0; inset-inline-start: 0; inline-size: var(--rc-nav-width); box-shadow: var(--rc-shadow-3); }
-      nav.open { display: grid; }
-      main { padding: var(--rc-space-4); }
+      :host { grid-template-columns: var(--rc-rail-width) minmax(0, 1fr); }
+      .brand { justify-content: center; inline-size: var(--rc-rail-width); padding: 0; }
+      .brand strong { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; clip-path: inset(50%); }
+      main { padding: var(--rc-space-6) var(--rc-space-4); }
+    }
+    @media (min-width: 601px) and (max-width: 1024px) {
+      #rc-nav { padding-inline: 6px; }
+      #rc-nav a { flex-direction: column; justify-content: center; gap: 2px; min-block-size: 56px; padding: 6px 0; font-size: var(--rc-text-xs); letter-spacing: -0.02em; line-height: 1.2; text-align: center; }
+      p { overflow: hidden; block-size: 1px; margin: var(--rc-space-2) var(--rc-space-3); padding: 0; background: var(--rc-side-raised); color: transparent; }
     }
     @media (max-width: 600px) {
-      header { gap: 0; padding-inline: var(--rc-space-2); }
-      .area { display: none; }
-      header .rc-btn:not(.rc-btn-icon) { inline-size: var(--rc-target); padding: 0; }
-      header .rc-btn span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+      :host { --rc-head: 56px; display: block; }
+      header { block-size: var(--rc-head); gap: var(--rc-space-1); padding-inline: var(--rc-space-1); }
+      .menu { display: inline-flex; flex: none; }
+      .brand { inline-size: auto; margin: 0; background: none; } .brand svg { inline-size: 1.875rem; block-size: 1.875rem; } rect { fill: var(--rc-side); }
+      .area { flex: 1; margin-inline-start: var(--rc-space-1); }
+      .person { flex: none; inline-size: var(--rc-target); padding: 0; } .person rc-avatar { inline-size: 2rem; block-size: 2rem; } .person span { position: absolute; inline-size: 1px; block-size: 1px; clip-path: inset(50%); }
+      .scrim { display: block; position: fixed; z-index: 18; inset: 0; background: var(--rc-scrim); }
+      #rc-nav { display: none; position: fixed; z-index: 19; inset-block: var(--rc-head) 0; inset-inline-start: 0; inline-size: min(19rem, 84vw); block-size: auto; padding-block: var(--rc-space-4); box-shadow: var(--rc-shadow-3); }
+      #rc-nav.open { display: flex; }
+      main { padding: var(--rc-space-4) var(--rc-space-4) calc(var(--rc-space-6) + var(--rc-thumb, 0px) + env(safe-area-inset-bottom)); }
+      .rc-thumb-bar { display: flex; position: fixed; z-index: 15; inset-inline: 0; inset-block-end: 0; padding: 4px 2px calc(4px + env(safe-area-inset-bottom)); background: var(--rc-surface-raised); border-block-start: 1px solid var(--rc-border); box-shadow: 0 -4px 16px rgb(23 33 43 / 0.06); }
+      .rc-thumb-bar a { display: grid; flex: 1 1 auto; justify-items: center; align-content: center; gap: 2px; min-inline-size: 0; min-block-size: 52px; padding-inline: 3px; border-radius: var(--rc-radius); color: var(--rc-text-muted); font-size: var(--rc-text-xs); font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; text-align: center; text-decoration: none; }
+      .rc-thumb-bar a.active { color: var(--rc-brand-strong); } .rc-thumb-bar rc-icon { box-sizing: content-box; padding: 2px var(--rc-space-3); border-radius: var(--rc-radius-pill); font-size: var(--rc-text-md); } .rc-thumb-bar a.active rc-icon { background: var(--rc-brand-soft); }
+      .rc-thumb-bar a:focus-visible { outline-offset: -3px; }
     }
+    @media print { :host { display: block; } header, #rc-nav, .rc-thumb-bar, .skip { display: none; } main { max-inline-size: none; padding: 0; } }
   `,
 })
 export class Shell {
@@ -92,6 +129,7 @@ export class Shell {
   readonly notices = input<Type<unknown>>();
   protected readonly areaNow = computed(() => now(this.area()) ?? '');
   protected readonly navNow = computed(() => now(this.nav()));
+  protected readonly thumb = computed(() => this.navNow().filter((n) => n.thumb).slice(0, 5));
   protected readonly auth = inject(AREA_AUTH, { optional: true });
   protected readonly open = signal(false);
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');

@@ -1,4 +1,11 @@
 {
+  "staff.branch.parts": "Parts of the branch",
+  "staff.website.partDesign": "Design and colours",
+  "staff.settings.groupClinic": "Clinic and team",
+  "staff.settings.groupCare": "Care",
+  "staff.settings.groupOnline": "Online",
+  "staff.settings.groupMoney": "Money and stock",
+  "staff.settings.groupData": "Data and safety",
   "staff.stockRules.title": "Stock",
   "staff.stockRules.days": "Warn this many days before something expires",
   "staff.stockRules.digest": "Email in the morning when something is low or out of date",

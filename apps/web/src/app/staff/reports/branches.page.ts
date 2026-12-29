@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, resource } from '@angular/core';
 import type { BranchesReport } from '@rivecore/contracts';
-import { LoadState } from '@rivecore/ui';
+import { LoadState, TableCards } from '@rivecore/ui';
 import { I18n, TranslatePipe } from '@rivecore/web-core';
 import { BillingApi } from '../billing-api';
 import { MoneyPipe } from '../money';
@@ -10,7 +10,7 @@ import { shownFigures } from './figures';
 /** The branches side by side (RP-9). */
 @Component({
   selector: 'rc-branches-report',
-  imports: [LoadState, MoneyPipe, ReportFrame, TranslatePipe],
+  imports: [LoadState, MoneyPipe, ReportFrame, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <rc-report-frame [heading]="'staff.report.branches' | t" kind="branches" [period]="period()" [table]="table" [byBranch]="false">

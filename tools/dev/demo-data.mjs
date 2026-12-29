@@ -4,11 +4,12 @@
  * The sign-in page offers these accounts in development. Run it again to repair their sign-in;
  * clinic data that is already there is left alone. Local databases only: the password is public.
  */
-import { randomBytes, randomUUID } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import argon2 from 'argon2';
 import pg from 'pg';
+import sharp from 'sharp';
 
 const root = resolve(import.meta.dirname, '..', '..');
 if (existsSync(join(root, '.env'))) process.loadEnvFile(join(root, '.env'));
@@ -216,6 +217,58 @@ async function openPortal() {
   await call('app.settings_update', version, 'portal', { ...portal, open: true, prices: true, policy: 'Please come ten minutes early and bring an identity document.' });
 }
 
+/** An invented X-ray: three of the website's drawn teeth, as light on black. */
+async function xray() {
+  const tooth = async (width, light) => sharp(join(root, 'apps/web/public/c/site/tooth.webp')).resize({ width }).greyscale().linear(light, -40).blur(1.6).ensureAlpha(0.8).png().toBuffer();
+  const [a, b] = [await tooth(330, 0.62), await tooth(380, 0.72)];
+  const bone = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><defs><linearGradient id="g" x2="0" y2="1"><stop offset=".25" stop-color="#050505"/><stop offset=".6" stop-color="#4a4a4a"/><stop offset="1" stop-color="#262626"/></linearGradient><filter id="n"><feTurbulence baseFrequency=".035" numOctaves="4"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope=".22"/></feComponentTransfer></filter></defs><rect width="1200" height="800" fill="url(#g)"/><rect y="330" width="1200" height="470" filter="url(#n)"/></svg>');
+  const filling = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><path d="M560 250q40 24 92 0l10 50q-56 28-108 2Z" fill="#f6f6f6"/><text x="40" y="60" font-family="sans-serif" font-size="26" fill="#ddd">DEMO</text></svg>');
+  return sharp(bone).composite([{ input: a, left: 60, top: 220, blend: 'screen' }, { input: b, left: 410, top: 170, blend: 'screen' }, { input: a, left: 800, top: 220, blend: 'screen' }, { input: filling }]).blur(0.8).jpeg({ quality: 82 }).toBuffer();
+}
+/** One page with a few lines of plain letters. */
+function letter(lines) {
+  const text = `BT /F 13 Tf 60 770 Td 22 TL ${lines.map((l) => `(${l}) '`).join(' ')} ET`;
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Count 1 /Kids [3 0 R] >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F 5 0 R >> >> >>', `<< /Length ${text.length} >>\nstream\n${text}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  let pdf = '%PDF-1.4\n';
+  const starts = objects.map((o, i) => { const at = pdf.length; pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; return at; }), table = pdf.length;
+  return Buffer.from(`${pdf}xref\n0 6\n0000000000 65535 f \n${starts.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${table}\n%%EOF\n`, 'latin1');
+}
+/** What a patient finds after signing in: a finished visit of Maria Lopez with a prescription, an X-ray and a report. Added once. */
+async function addPatientFiles() {
+  const tenant = await one(`SELECT id FROM core.tenants WHERE slug = 'demo'`), maria = await one(`SELECT id FROM patient.patients WHERE tenant_id = $1 AND full_name = 'Maria Lopez' AND merged_into IS NULL LIMIT 1`, [tenant]);
+  if (!maria || (await one('SELECT id FROM patient.documents WHERE tenant_id = $1 AND patient_id = $2 LIMIT 1', [tenant, maria]))) return 0;
+  await as('app.tenant_id', tenant);
+  const user = (email) => one('SELECT id FROM core.users WHERE tenant_id = $1 AND email = $2', [tenant, email]), dentist = await user('dentist@demo.test');
+  await as('app.user_id', await user('owner@demo.test'));
+  const branchId = (await call('app.branch_list')).find((b) => b.name === 'Main')?.id, service = (await call('app.service_list')).find((s) => s.name === 'Filling');
+  const { practitioners } = await call('app.calendar_get', branchId, new Date().toISOString().slice(0, 10), 1), doctor = practitioners.find((p) => p.serviceIds.includes(service?.id) && p.name.includes('Dana')) ?? practitioners.find((p) => p.serviceIds.includes(service?.id));
+  if (!doctor) return 0;
+  // Booked for later and then set back, because nobody can book in the past. A day without another visit of hers.
+  const later = new Date(Date.now() + 45 * 86_400_000).toISOString().slice(0, 10), day = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
+  const visit = await call('app.appointment_book', randomUUID(), { branchId, patientId: maria, practitionerId: doctor.id, serviceId: service.id, roomId: null, day: later, time: '10:15', note: null, overbook: true });
+  await db.query(`UPDATE sched.appointments SET starts_at = starts_at - make_interval(days => 48), ends_at = ends_at - make_interval(days => 48), busy = tstzrange(lower(busy) - make_interval(days => 48), upper(busy) - make_interval(days => 48)), overbooked = true, status = 'completed' WHERE id = $1`, [visit]);
+  await db.query('DELETE FROM core.notifications WHERE appointment_id = $1', [visit]); // no email about a visit that is over
+  await as('app.user_id', dentist);
+  const encounter = await call('app.encounter_start', { patientId: maria, branchId }), line = { itemId: null, overrideReason: null, route: 'oral' };
+  const draft = await call('app.prescription_save', encounter, null, { note: 'Come back if the pain does not stop after two days.', items: [
+    { ...line, name: 'Ibuprofen 400 mg tablet', medicineCode: null, dose: '1 tablet', frequency: 'three_daily', durationDays: 3, quantity: '9', instructions: 'After food' },
+    { ...line, name: 'Chlorhexidine 0.2% mouthwash', medicineCode: null, dose: '10 ml', route: 'mouthwash', frequency: 'twice_daily', durationDays: 7, quantity: '1', instructions: 'Not within half an hour of brushing' }] });
+  await call('app.prescription_issue', draft.id, draft.version);
+  await db.query(`UPDATE emr.encounters SET visit_at = ($2 || ' 10:20')::timestamp AT TIME ZONE 'UTC' WHERE id = $1`, [encounter, day]); // entered now, for the day of the visit
+  const folder = join(resolve(root, process.env.FILES_DIR ?? 'var/files'), tenant), files = [
+    ['imaging', 'X-ray after the filling', 'image/jpeg', await xray()],
+    ['clinical', 'Report of your treatment', 'application/pdf', letter(['Demo Family & Dental Clinic', '', 'Report of your treatment', 'Patient: Maria Lopez', '', 'One filling on the upper left side. The X-ray shows that it fits well.', 'You can eat again after two hours. The next check is in six months.', '', 'Invented for the demo clinic.'])],
+  ];
+  mkdirSync(folder, { recursive: true });
+  for (const [category, title, mime, bytes] of files) {
+    const id = randomUUID();
+    writeFileSync(join(folder, id), bytes, { flag: 'wx', mode: 0o600 });
+    await call('app.media_register', id, mime, bytes.length, createHash('sha256').update(bytes).digest());
+    await call('app.document_release', await call('app.document_add', maria, { fileId: id, category, title, dated: day, teeth: [], encounterId: encounter }), true);
+  }
+  return files.length + 1;
+}
+
 /** The clinic, set up through the same functions the app uses. */
 async function addClinic() {
   const tenant = (await call('plat.tenant_create', {
@@ -276,9 +329,10 @@ try {
       WHERE admin_id = $3 OR user_id IN (${users})`, [staff, hash, admin]);
   const patients = await addPatients(), appointments = await addAppointments(), visits = await addVisits(), stock = await addStock(), invoices = await addBilling(), teeth = await addTeeth();
   await openPortal();
+  const files = await addPatientFiles();
   await db.query('COMMIT');
-  console.log(`${isNew ? 'Demo clinic added' : 'The demo clinic was already there; sign-in repaired'}. ${patients} patients and ${appointments} appointments and ${visits} visits and ${invoices} invoices and ${stock} batches and ${teeth} marks on teeth added. ${rowCount} accounts, password: ${accounts.password}`);
-  console.log('Patient portal: http://localhost:4300/c/demo (sign-in codes arrive at http://localhost:8027)');
+  console.log(`${isNew ? 'Demo clinic added' : 'The demo clinic was already there; sign-in repaired'}. ${patients} patients and ${appointments} appointments and ${visits} visits and ${invoices} invoices and ${stock} batches and ${teeth} marks on teeth and ${files} files for a patient added. ${rowCount} accounts, password: ${accounts.password}`);
+  console.log('Patient portal: http://localhost:4300/c/demo as maria.lopez@patients.demo.test (sign-in codes arrive at http://localhost:8027)');
 } catch (e) {
   console.error(e);
   process.exitCode = 1;

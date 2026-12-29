@@ -4,7 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, type ValidatorFn, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import type { Person, Role } from '@rivecore/contracts';
-import { Alert, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
+import { Alert, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
 import { ApiError, FormState, I18n, protectUnsaved, TranslatePipe } from '@rivecore/web-core';
 import { type Access, ClinicApi } from '../clinic-api';
 import { ClinicStore } from '../clinic.store';
@@ -25,7 +25,7 @@ const validPrices: ValidatorFn = (c) => ((c.value as Offer[]).some(wrongPrice) ?
 /** Invites someone, or changes one person: access, seeing patients, sign-in. */
 @Component({
   selector: 'rc-person-page',
-  imports: [Alert, DatePipe, Field, Icon, InputDirective, LoadState, PrivateImage, ReactiveFormsModule, RouterLink, TranslatePipe],
+  imports: [Alert, DatePipe, Field, Icon, InputDirective, LoadState, PrivateImage, ReactiveFormsModule, RouterLink, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './person.page.html',
   styles: `:host { display: block; max-inline-size: 60rem; } .back { margin-block-end: var(--rc-space-3); } .price { inline-size: 8rem; }`,

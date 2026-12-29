@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, re
 import { type AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { type ClinicDetail, type Feature, TENANT_STATUSES, type TenantStatus, type Theme, THEMES } from '@rivecore/contracts';
-import { Alert, Dialog, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
+import { Alert, Dialog, Field, Icon, InputDirective, LoadState, TabPage, TabPages } from '@rivecore/ui';
 import { FormState, I18n, ToastService, TranslatePipe } from '@rivecore/web-core';
 import { AuditTable } from './audit-table';
 import { ClinicEnd } from './clinic-end';
@@ -24,10 +24,10 @@ const limit = [Validators.min(1), Validators.max(10_000_000)];
 /** One clinic: profile, plan with this clinic's exceptions, owners, status and history. */
 @Component({
   selector: 'rc-clinic-page',
-  imports: [Alert, AuditTable, ClinicEnd, ClinicPayments, ClinicSite, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, StatusBadge, SupportList, TranslatePipe],
+  imports: [Alert, AuditTable, ClinicEnd, ClinicPayments, ClinicSite, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, StatusBadge, SupportList, TabPage, TabPages, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './clinic.page.html',
-  styles: `:host { display: block; } h1 { overflow-wrap: anywhere; } .back { margin-block-end: var(--rc-space-3); }`,
+  styles: `:host { display: block; } h1 { overflow-wrap: anywhere; } .back { margin-block-end: var(--rc-space-1); margin-inline-start: calc(-1 * var(--rc-space-4)); }`,
 })
 export default class ClinicPage {
   readonly id = input.required<string>();

@@ -1,5 +1,4 @@
 {
-  "staff.calendar.title": "Calendar",
   "staff.calendar.book": "Book",
   "staff.calendar.date": "Date",
   "staff.calendar.previous": "Earlier",
@@ -87,7 +86,6 @@
   "staff.trail.viaPortal": "by the patient, online",
   "staff.trail.viaSystem": "automatically",
   "staff.token.number": "Token {n}",
-  "staff.queue.title": "Queue",
   "staff.queue.as": "Call for",
   "staff.queue.next": "Call next patient",
   "staff.queue.nowCalled": "Token {n}: {name}",

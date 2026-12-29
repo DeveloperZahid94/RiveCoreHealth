@@ -16,7 +16,7 @@ const VIEWS: readonly { view: Dentition; label: string }[] = [{ view: 'adult', l
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
-    <div class="rc-row" role="group" [attr.aria-label]="'staff.dental.view' | t">@for (v of views; track v.view) {<button type="button" class="rc-btn" [attr.aria-pressed]="view() === v.view" (click)="show(v.view)">{{ v.label | t }}</button>}</div>
+    <div class="rc-segment" role="group" [attr.aria-label]="'staff.dental.view' | t">@for (v of views; track v.view) {<button type="button" class="rc-btn" [attr.aria-pressed]="view() === v.view" (click)="show(v.view)">{{ v.label | t }}</button>}</div>
     <rc-tooth-chart [label]="'staff.dental.chart' | t" [dentition]="view()" [numbering]="chart().numbering" [marks]="marks()" [describe]="describe" [chosen]="choice().teeth()" (toggled)="choice().toggle($event)" />
     <ul class="legend">
       <li><i class="there"></i>{{ 'staff.dental.there' | t }}</li><li><i class="finding"></i>{{ 'staff.dental.finding' | t }}</li><li><i class="planned"></i>{{ 'staff.dental.planned' | t }}</li>

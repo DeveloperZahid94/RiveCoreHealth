@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import type { Invoice } from '@rivecore/contracts';
 import { toMinor } from '@rivecore/domain';
+import { TableCards } from '@rivecore/ui';
 import { TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { MoneyPipe } from '../money';
@@ -8,7 +9,7 @@ import { MoneyPipe } from '../money';
 /** Lines, totals and credit notes: the same on the page and on paper. */
 @Component({
   selector: 'rc-invoice-sheet',
-  imports: [DayPipe, MoneyPipe, TranslatePipe],
+  imports: [DayPipe, MoneyPipe, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `

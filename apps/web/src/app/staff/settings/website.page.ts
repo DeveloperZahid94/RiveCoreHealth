@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { SITE_LOOKS, type SiteLook } from '@rivecore/contracts';
-import { Alert, Icon, LoadState, LOOK_LABEL, sitePicture, SiteWords, siteWords, siteWordsForm } from '@rivecore/ui';
+import { Alert, Icon, LoadState, LOOK_LABEL, sitePicture, SiteWords, siteWords, siteWordsForm, TabPage, TabPages } from '@rivecore/ui';
 import { FormState, protectUnsaved, TranslatePipe } from '@rivecore/web-core';
 import { ClinicApi } from '../clinic-api';
 import { ClinicStore } from '../clinic.store';
@@ -12,7 +12,7 @@ import { injectNotices, refill } from './shared';
 /** The clinic's website (docs 5.11): a template of the platform, its colours, and the clinic's own words over it. */
 @Component({
   selector: 'rc-website-page',
-  imports: [Alert, Icon, LoadState, ReactiveFormsModule, RouterLink, SiteWords, TranslatePipe],
+  imports: [Alert, Icon, LoadState, ReactiveFormsModule, RouterLink, SiteWords, TabPage, TabPages, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="rc-page-head"><h1 class="rc-page-title">{{ 'staff.website.title' | t }}</h1>
@@ -24,6 +24,8 @@ import { injectNotices, refill } from './shared';
       @if (!p.settings.portal.open) {<rc-alert kind="info">{{ 'staff.website.closed' | t }}&ngsp;<a routerLink="/settings/portal">{{ 'staff.portal.title' | t }}</a></rc-alert>}
       <form class="rc-stack" [formGroup]="form" (ngSubmit)="save()" novalidate>
         @if (state.summary()) {<rc-alert [requestId]="state.requestId()">{{ state.summary() }}</rc-alert>}
+        <rc-tabs [label]="'staff.website.title' | t">
+        <rc-tab-page key="design" [label]="'staff.website.partDesign' | t">
         <fieldset class="rc-card"><legend>{{ 'staff.website.template' | t }}</legend>
           <div class="choices">
             @for (t of p.site.templates; track t.code) {
@@ -43,10 +45,14 @@ import { injectNotices, refill } from './shared';
             <label class="rc-check"><input type="checkbox" formControlName="team" />{{ 'staff.website.team' | t }}</label>
             <p class="rc-muted">{{ 'staff.website.from' | t }}&ngsp;<a routerLink="/settings/services">{{ 'staff.services.title' | t }}</a>, <a routerLink="/settings/staff">{{ 'staff.people.title' | t }}</a>, <a routerLink="/settings/branches">{{ 'staff.branches.title' | t }}</a>, <a routerLink="/settings/clinic">{{ 'staff.clinic.title' | t }}</a></p>
           </div>
-          <section class="rc-card rc-stack" aria-labelledby="w-words"><h2 id="w-words">{{ 'staff.website.words' | t }}</h2>
-            <p class="rc-muted">{{ 'staff.website.wordsText' | t }}</p>
-            <rc-site-words [words]="form.controls.texts" [design]="t.design" [instead]="t.content" /></section>
         }
+        </rc-tab-page>
+        @if (chosen(); as t) {
+          <rc-tab-page key="words" [label]="'staff.website.words' | t"><section class="rc-card rc-stack" aria-labelledby="w-words"><h2 id="w-words">{{ 'staff.website.words' | t }}</h2>
+            <p class="rc-muted">{{ 'staff.website.wordsText' | t }}</p>
+            <rc-site-words [words]="form.controls.texts" [design]="t.design" [instead]="t.content" /></section></rc-tab-page>
+        }
+        </rc-tabs>
         <div><button class="rc-btn rc-btn-primary" [disabled]="state.busy()" [attr.aria-busy]="state.busy()">{{ 'staff.save' | t }}</button></div>
       </form>
     }

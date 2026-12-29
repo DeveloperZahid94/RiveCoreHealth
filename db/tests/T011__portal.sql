@@ -224,6 +224,20 @@ BEGIN
     PERFORM sys.t_pat(a, ma);
     PERFORM sys.t_ok(portal.records_get(maria) #>> '{prescriptions,0,items,0,name}' = 'Paracetamol 500 mg' AND portal.prescription_get(rx) #>> '{patient,fullName}' = 'Maria Lopez', 'the issued prescription');
     PERFORM sys.t_ok(portal.document_open(docu) ->> 'id' = file::text, 'the released document');
+    -- What belongs to which visit: by the consultation, or by the day. Never through a cancelled visit, and for people who are not confirmed not even a number.
+    PERFORM sys.t_ok(portal.records_get(maria) #>> '{documents,0,appointmentId}' = ap::text AND portal.records_get(maria) #>> '{prescriptions,0,appointmentId}' = ap::text, 'the visit of that day');
+    PERFORM sys.t_ok((SELECT sum((e ->> 'files')::int) = 2 AND bool_or(e ->> 'id' = ap::text AND e ->> 'files' = '2') FROM jsonb_array_elements(portal.appointment_list()) e), 'the visit counts its files');
+    PERFORM sys.t_direct(format('UPDATE patient.documents SET dated = dated - 1 WHERE id = %L', docu));
+    PERFORM sys.t_ok(portal.records_get(maria) #> '{documents,0,appointmentId}' = 'null', 'no appointment on that day');
+    PERFORM sys.t_direct(format('UPDATE patient.documents SET encounter_id = %L WHERE id = %L', visit, docu));
+    PERFORM sys.t_ok(portal.records_get(maria) #>> '{documents,0,appointmentId}' = ap::text, 'the day of the consultation counts, not that of the file');
+    PERFORM sys.t_direct(format('UPDATE sched.appointments SET status = ''cancelled'' WHERE id = %L', ap));
+    PERFORM sys.t_ok(portal.records_get(maria) #> '{documents,0,appointmentId}' = 'null', 'a cancelled visit has none');
+    PERFORM sys.t_direct(format('UPDATE sched.appointments SET status = ''booked'' WHERE id = %L', ap));
+    PERFORM sys.t_direct(format('UPDATE patient.documents SET encounter_id = NULL, dated = dated + 1 WHERE id = %L', docu));
+    PERFORM sys.t_direct(format('UPDATE patient.portal_links SET verified_at = NULL WHERE patient_id = %L', maria));
+    PERFORM sys.t_ok((SELECT sum((e ->> 'files')::int) = 0 FROM jsonb_array_elements(portal.appointment_list()) e), 'not confirmed: not even how many');
+    PERFORM sys.t_direct(format('UPDATE patient.portal_links SET verified_at = now() WHERE patient_id = %L', maria));
     PERFORM sys.t_pat(a, ma, 31);
     PERFORM sys.t_fails(format('SELECT portal.records_get(%L)', maria), 'code_needed');
     PERFORM sys.t_fails(format('SELECT portal.document_open(%L)', docu), 'code_needed');

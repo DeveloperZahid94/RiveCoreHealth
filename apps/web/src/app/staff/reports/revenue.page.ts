@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, resource } from '@angular/core';
 import type { RevenueReport } from '@rivecore/contracts';
-import { LoadState } from '@rivecore/ui';
+import { LoadState, TableCards } from '@rivecore/ui';
 import { I18n, TranslatePipe } from '@rivecore/web-core';
 import { BillingApi } from '../billing-api';
 import { MoneyPipe } from '../money';
@@ -9,7 +9,7 @@ import { injectPeriod, monthStart, ReportFrame, type Table } from '../report-fra
 /** What was invoiced, without tax, less credit notes: by service, practitioner and branch (RP-3). */
 @Component({
   selector: 'rc-revenue-report',
-  imports: [LoadState, MoneyPipe, ReportFrame, TranslatePipe],
+  imports: [LoadState, MoneyPipe, ReportFrame, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <rc-report-frame [heading]="'staff.report.revenue' | t" kind="revenue" [period]="period()" [table]="table">

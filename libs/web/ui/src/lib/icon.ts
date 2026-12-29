@@ -4,14 +4,19 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 const PATHS = {
   alert: 'M12 3 2 20h20L12 3ZM12 10v4M12 17v.5',
   back: 'M19 12H5M11 6l-6 6 6 6',
+  box: 'm12 3 8 4.500v9L12 21l-8-4.500v-9L12 3ZM4 7.500l8 4.500 8-4.500M12 12v9',
   building: 'M4 21V4h11v17M15 9h5v12M2 21h20M8 8h3M8 12h3M8 16h3',
   calendar: 'M4 6h16v15H4zM4 11h16M8 3v5M16 3v5',
+  chevron: 'm6 9 6 6 6-6',
   check: 'm5 13 4 4L19 7',
   chart: 'M4 20h16M7 20v-7M12 20V5M17 20v-10',
   clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3 2',
   close: 'M6 6l12 12M18 6 6 18',
   file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
   globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',
+  help: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 16.500v.5',
+  home: 'M3 11.500 12 4l9 7.500M5.500 10v10h13V10M10 20v-6h4v6',
+  image: 'M4 4h16v16H4zM4 16l4.500-4.500 4 4 2.500-2.500L20 18M15.500 7a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3Z',
   info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 11v5M12 8v-.5',
   layers: 'm12 3 9 5-9 5-9-5 9-5ZM3 13l9 5 9-5',
   list: 'M9 6h11M9 12h11M9 18h11M4 6h.5M4 12h.5M4 18h.5',
@@ -39,7 +44,7 @@ export type IconName = keyof typeof PATHS;
   template: `<svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="path()" /></svg>`,
   styles: `
     :host { display: inline-flex; flex: none; inline-size: 1.4em; block-size: 1.4em; }
-    svg { inline-size: 100%; block-size: 100%; fill: none; stroke: currentcolor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    svg { inline-size: 100%; block-size: 100%; fill: none; stroke: currentcolor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   `,
 })
 export class Icon {

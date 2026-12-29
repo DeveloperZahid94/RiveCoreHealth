@@ -30,7 +30,7 @@ import { ShortcutKeys } from './shortcuts';
     @media (max-width: 600px) {
       rc-new-menu { display: none; }
       button.rc-btn span { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; clip-path: inset(50%); white-space: nowrap; } /* still its name */
-      button.rc-btn[aria-keyshortcuts] { inline-size: var(--rc-target); padding: 0; border-color: transparent; background: none; }
+      button.rc-btn[aria-keyshortcuts] { inline-size: var(--rc-target); padding: 0; border-color: transparent; background: none; box-shadow: none; }
     }
   `,
 })

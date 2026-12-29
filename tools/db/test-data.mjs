@@ -118,6 +118,23 @@ export async function addPrescription(connectionString, run, fullName) {
     await db.end();
   }
 }
+/** The doctor writes a prescription, today, for a patient who is there already. */
+export async function writePrescription(connectionString, run, fullName) {
+  assertLocal(connectionString);
+  const db = new pg.Client({ connectionString });
+  await db.connect();
+  const call = async (fn, ...args) => Object.values((await db.query(`SELECT ${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')})`, args)).rows[0])[0];
+  try {
+    const { rows: [doctor] } = await db.query(`UPDATE core.users u SET status = 'active' FROM core.tenants t WHERE t.id = u.tenant_id AND t.slug = $1 AND u.email LIKE 'doctor-%' RETURNING u.tenant_id AS tenant, u.id`, [`${TEST_SLUG}${run}`]);
+    await db.query(`SELECT set_config('app.tenant_id', $1, false), set_config('app.user_id', $2, false)`, [doctor.tenant, doctor.id]);
+    const { rows: [patient] } = await db.query('SELECT id FROM patient.patients WHERE tenant_id = $1 AND full_name = $2', [doctor.tenant, fullName]);
+    const visit = await call('app.encounter_start', { patientId: patient.id, branchId: (await call('app.branch_list'))[0].id });
+    const rx = await call('app.prescription_save', visit, null, { note: null, items: [{ name: 'Paracetamol 500 mg', dose: '1 tablet', route: 'oral', frequency: 'three_daily', durationDays: 3, quantity: '9', instructions: 'After a meal' }] });
+    await call('app.prescription_issue', rx.id, rx.version);
+  } finally {
+    await db.end();
+  }
+}
 /** Opens the patient portal of a clinic of openTestClinic: two services can be booked, with no notice. */
 export async function openTestPortal(connectionString, run, settings = {}) {
   assertLocal(connectionString);

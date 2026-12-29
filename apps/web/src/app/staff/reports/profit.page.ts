@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, resource } from '@angular/core';
 import type { ProfitReport } from '@rivecore/contracts';
-import { Alert, LoadState } from '@rivecore/ui';
+import { Alert, LoadState, TableCards } from '@rivecore/ui';
 import { I18n, TranslatePipe } from '@rivecore/web-core';
 import { BillingApi } from '../billing-api';
 import { EXPENSE_LABEL } from '../billing/billing-text';
@@ -13,7 +13,7 @@ const NAME = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', 
 /** Revenue, less goods, less expenses, per month. Always called an estimate (RP-8). */
 @Component({
   selector: 'rc-profit-report',
-  imports: [Alert, LoadState, MoneyPipe, ReportFrame, TranslatePipe],
+  imports: [Alert, LoadState, MoneyPipe, ReportFrame, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <rc-report-frame [heading]="'staff.report.profit' | t" kind="profit" [period]="period()" [table]="table">

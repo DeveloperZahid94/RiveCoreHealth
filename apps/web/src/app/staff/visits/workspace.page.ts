@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, injec
 import { FormBuilder } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import type { Answer, Encounter, Icd10, Prescription, Service, TemplateField, Vitals } from '@rivecore/contracts';
-import { Alert, Combobox, type ComboOption, Dialog, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
+import { Alert, Combobox, type ComboOption, Dialog, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
 import { Draft, FormState, I18n, protectUnsaved, ToastService, TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BranchStore } from '../branch.store';
@@ -28,7 +28,7 @@ interface Note { templateId: string | null; answers: Record<string, Answer>; dia
 /** One visit: the past on the left, today in the middle, what follows from it on the right (docs 7.5). */
 @Component({
   selector: 'rc-visit-workspace',
-  imports: [Alert, Combobox, DatePipe, DayPipe, Dialog, DirectionsPipe, Field, Icon, InputDirective, LoadState, PatientBanner, RouterLink, RxEditor, SideDialogs, TranslatePipe, VisitTeeth, VisitView, VitalsDialog],
+  imports: [Alert, Combobox, DatePipe, DayPipe, Dialog, DirectionsPipe, Field, Icon, InputDirective, LoadState, PatientBanner, RouterLink, RxEditor, SideDialogs, TableCards, TranslatePipe, VisitTeeth, VisitView, VitalsDialog],
   providers: [PatientStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'key($event)', '(document:visibilitychange)': 'saveSoon()' },

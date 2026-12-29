@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, resource, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { type Item, ITEM_KINDS, type ItemKind, type Medicine } from '@rivecore/contracts';
-import { Alert, Combobox, type ComboOption, Dialog, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
+import { Alert, Combobox, type ComboOption, Dialog, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
 import { FormState, TranslatePipe } from '@rivecore/web-core';
 import { ClinicStore } from '../clinic.store';
 import { ClinicalApi } from '../clinical-api';
@@ -13,7 +13,7 @@ import { ITEM_KIND_LABEL } from './stock-text';
 /** The clinic's own medicines and materials. Doctors find these first when they prescribe. */
 @Component({
   selector: 'rc-items-page',
-  imports: [Alert, Combobox, Dialog, Field, Icon, InputDirective, LoadState, MoneyPipe, ReactiveFormsModule, TranslatePipe],
+  imports: [Alert, Combobox, Dialog, Field, Icon, InputDirective, LoadState, MoneyPipe, ReactiveFormsModule, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, resource } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { localDay } from '@rivecore/domain';
-import { Icon, LoadState } from '@rivecore/ui';
+import { Icon, LoadState, TableCards } from '@rivecore/ui';
 import { TranslatePipe } from '@rivecore/web-core';
 import { DayPipe, statusOf } from '../appointment-text';
 import { BranchPicker } from '../branch-picker';
@@ -12,7 +12,7 @@ import { SchedulingApi } from '../scheduling-api';
 /** The day on paper, one table per practitioner (AP-11). */
 @Component({
   selector: 'rc-day-sheet-page',
-  imports: [BranchPicker, DayPipe, Icon, LoadState, RouterLink, TranslatePipe],
+  imports: [BranchPicker, DayPipe, Icon, LoadState, RouterLink, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `

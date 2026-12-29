@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { heading, newClinic, openFromMenu, sound } from './helpers';
+import { heading, newClinic, openFromMenu, pageIsMarked, sound } from './helpers';
 
 test('an owner brings patients in from a spreadsheet, corrects two rows and takes the file back', async ({ page }) => {
   test.setTimeout(90_000);
@@ -8,7 +8,7 @@ test('an owner brings patients in from a spreadsheet, corrects two rows and take
   await page.goto('/');
   await page.getByRole('link', { name: 'Bring data in' }).click();
   await heading(page, 'Bring data in');
-  await expect(page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Bring data in' })).toBeInViewport({ ratio: 1 });
+  await pageIsMarked(page, 'Settings', 'Bring data in');
   await sound(page);
   const [template] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download a template' }).click()]);
   expect(await readFile(await template.path(), 'utf8')).toContain('Patient number,Full name,Sex');

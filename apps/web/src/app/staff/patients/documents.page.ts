@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, resource, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { type Consent, CONSENT_KINDS, type ConsentKind, DOCUMENT_CATEGORIES, type DocumentCategory, type PatientDocument } from '@rivecore/contracts';
-import { Alert, Dialog, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
+import { Alert, Dialog, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
 import { FormState, TranslatePipe } from '@rivecore/web-core';
 import { injectSaved, orNull } from '../forms';
 import { FILE_TYPES, MAX_FILE_MB, PatientApi } from '../patient-api';
@@ -15,7 +15,7 @@ const CLINICAL: readonly DocumentCategory[] = ['clinical', 'lab_result', 'imagin
 /** Papers and pictures of the patient, and what they agreed to. */
 @Component({
   selector: 'rc-patient-documents',
-  imports: [Alert, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, TranslatePipe],
+  imports: [Alert, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './documents.page.html',
   styles: `.preview { max-inline-size: 100%; max-block-size: 60vh; margin-inline: auto; } .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rc-space-3); }`,
@@ -38,7 +38,7 @@ export default class DocumentsPage {
   // ---- Adding one
   private readonly addDialog = viewChild.required<Dialog>('addDialog');
   private file: File | null = null;
-  protected readonly document = this.fb.group({ file: ['', Validators.required], title: ['', Validators.required], category: ['' as DocumentCategory | '', Validators.required], dated: ['', Validators.required] });
+  protected readonly document = this.fb.group({ file: ['', Validators.required], title: ['', Validators.required], category: ['' as DocumentCategory | '', Validators.required], dated: ['', Validators.required], share: [false] });
   protected readonly documentState = new FormState(this.document);
   /** Chosen category is one this person will not see afterwards. */
   protected hides = (category: string) => !this.store.patient()?.clinical && CLINICAL.includes(category as DocumentCategory);
@@ -58,12 +58,14 @@ export default class DocumentsPage {
     if (file && !c.title.value) c.title.setValue(file.name.replace(/\.[^.]+$/, '').slice(0, 160));
   }
   protected async add(): Promise<void> {
-    const { title, category, dated } = this.document.getRawValue();
+    const { title, category, dated, share } = this.document.getRawValue();
     const saved = await this.documentState.submit(async () =>
       this.api.addDocument(this.store.id(), { fileId: await this.api.upload(this.file as File), title, category: category as DocumentCategory, dated }));
     if (!saved) return;
     this.addDialog().close();
-    this.notices.saved();
+    // It is in the record by now, whatever becomes of the sharing.
+    if (share && !this.hides(category)) await this.portal.release(saved.id, true).then(this.notices.saved, this.notices.failed);
+    else this.notices.saved();
     this.documents.reload();
   }
 

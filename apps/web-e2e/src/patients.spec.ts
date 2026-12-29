@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { heading, linkMailedTo, newClinic, openFromMenu, PASSWORD, saved, sound } from './helpers';
+import { heading, linkMailedTo, newClinic, openFromMenu, openPage, openTab, PASSWORD, saved, sound } from './helpers';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const field = (page: Page, name: string) => page.getByLabel(name, { exact: false });
@@ -19,7 +19,7 @@ test('a patient from registration to merging, and what reception does not see', 
 
   // ---- The owner also treats patients; a receptionist joins.
   await openFromMenu(page, 'Settings');
-  await page.getByRole('link', { name: 'Staff' }).click();
+  await openPage(page, 'Settings', 'Staff');
   await page.getByRole('link', { name: 'Open Olive Owner' }).click();
   await page.getByLabel('Doctor / Dentist').check();
   await page.getByRole('button', { name: 'Save access' }).click();
@@ -178,6 +178,7 @@ test('a patient from registration to merging, and what reception does not see', 
 test('the clinic has a logo', async ({ page }) => {
   await newClinic(page);
   await openFromMenu(page, 'Settings');
+  await openTab(page, 'Logo');
   await page.getByLabel('Choose a picture').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG });
   await saved(page);
   await expect(page.getByRole('img', { name: 'Current logo' })).toBeVisible();

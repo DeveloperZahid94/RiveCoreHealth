@@ -16,6 +16,7 @@ The portal is the `/c/:slug` area of the one Angular app. It is a separate lazy 
 | PP-8 | Update contact details and notification preferences |
 | PP-9 | Receive confirmations and reminders by email |
 | PP-11 | Find the clinic through a modern website that works on every screen size, and sign in there to "My page": next visit, balance, estimates to answer |
+| PP-12 | Download a prescription as a PDF file, and any X-ray or document the clinic has released, at any time: from "My page", from the visit it belongs to, or from Records |
 | PP-10 | Online payment *(later)* |
 
 ## 5.2 Addresses and branding
@@ -81,6 +82,12 @@ Clinical content is released on purpose, not by default.
 | Documents and reports | Only when staff mark "visible to patient" |
 | Consultation notes | Never in v1 |
 | Dental treatment plan | When presented, as an estimate the patient can accept |
+
+**Files of a visit.** Each visit has a page of its own with what the clinic gave the patient there. A prescription or file belongs to the appointment its consultation came from; without one, to the patient's only appointment of that day. What has no appointment is in Records. The list of visits shows how many there are, never what they are, and only for people the clinic has confirmed.
+
+**Prescriptions as a file.** The browser draws the page and writes the PDF, so every script the phone can show is right and nothing is sent anywhere. The same words are on the screen as text.
+
+**Sharing.** Staff tick "The patient can see and download it online" when they add a document or an X-ray, or later in the patient's documents.
 
 A dependent's records follow the same rules. The clinic sets the age at which a child's records stop being visible to the parents (18 unless changed; empty means never). **The law of the launch country decides the right age.**
 

@@ -2,7 +2,8 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ToastService } from '@rivecore/web-core';
 import { FormControl } from '@angular/forms';
-import { Field, InputDirective, type Period, Toasts, ToothChart, type ToothMark, validWeek, WeekHours } from '../index';
+import { provideRouter } from '@angular/router';
+import { Avatar, Field, InputDirective, type Period, TableCards, TabPage, TabPages, Toasts, ToothChart, type ToothMark, validWeek, WeekHours } from '../index';
 
 @Component({
   selector: 'rc-host',
@@ -103,4 +104,62 @@ it('draws the teeth, says what they have, and works with the keyboard', async ()
   await f.whenStable();
   expect(tooth(47).getAttribute('aria-pressed')).toBe('true');
   expect(tapped).toEqual([47]);
+});
+
+@Component({
+  selector: 'rc-tab-host',
+  imports: [TabPage, TabPages],
+  template: `<rc-tabs label="Clinic"><rc-tab-page key="a" label="Profile"><input /></rc-tab-page>@if (two()) {<rc-tab-page key="b" label="Plan">Plan</rc-tab-page>}</rc-tabs>`,
+})
+class TabHost {
+  readonly two = signal(true);
+}
+
+it('shows one part of a page at a time, by click and by arrow key, and keeps what was typed', async () => {
+  TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  const f = TestBed.createComponent(TabHost);
+  await f.whenStable();
+  const root: HTMLElement = f.nativeElement;
+  const tabs = () => Array.from(root.querySelectorAll<HTMLButtonElement>('[role=tab]')), shown = () => Array.from(root.querySelectorAll<HTMLElement>('[role=tabpanel]')).filter((p) => !p.hidden).map((p) => p.id);
+  expect(shown()).toEqual(['tab-a']);
+  (root.querySelector('input') as HTMLInputElement).value = 'typed';
+  tabs()[1].click();
+  await vi.waitFor(() => { f.detectChanges(); expect(shown()).toEqual(['tab-b']); });
+  expect(tabs().map((t) => [t.getAttribute('aria-selected'), t.tabIndex])).toEqual([['false', -1], ['true', 0]]);
+  tabs()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  await vi.waitFor(() => { f.detectChanges(); expect(shown()).toEqual(['tab-a']); });
+  expect(root.querySelector('input')?.value).toBe('typed');
+  // With one part left there is nothing to choose, so there are no tabs.
+  f.componentInstance.two.set(false);
+  await f.whenStable();
+  expect(tabs()).toEqual([]);
+  expect(root.querySelector('#tab-a')?.hasAttribute('role')).toBe(false);
+});
+
+@Component({
+  selector: 'rc-table-host',
+  imports: [TableCards],
+  template: `<table class="rc-table"><thead><tr><th>Item</th><th>Batch</th><th>Price</th><th>Action</th></tr></thead>
+    <tbody>@for (x of rows(); track x) {<tr><th>{{ x }}</th><td></td><td>$1.00</td><td><button>Edit</button></td></tr>}</tbody></table>`,
+})
+class TableHost {
+  readonly rows = signal(['Gloves']);
+}
+
+it('names the cells of a table for its cards on a phone, also in rows that come later', async () => {
+  const f = TestBed.createComponent(TableHost);
+  await f.whenStable();
+  const cells = (row: number) => Array.from((f.nativeElement as HTMLElement).querySelectorAll('tbody tr')[row].children).map((c) => [c.getAttribute('data-label'), c.hasAttribute('data-empty'), c.hasAttribute('data-actions')]);
+  const expected = [[null, false, false], ['Batch', true, false], ['Price', false, false], [null, false, true]];
+  expect(cells(0)).toEqual(expected);
+  f.componentInstance.rows.set(['Gloves', 'Masks']);
+  await f.whenStable();
+  await vi.waitFor(() => expect(cells(1)).toEqual(expected));
+});
+
+it('makes initials of a name, without the title', async () => {
+  const f = TestBed.createComponent(Avatar);
+  const letters = async (name: string) => { f.componentRef.setInput('name', name); await f.whenStable(); return (f.nativeElement as HTMLElement).dataset['letters']; };
+  expect(await letters('Dr Dana van Dentist')).toBe('DD');
+  expect(await letters('Élodie')).toBe('É');
 });

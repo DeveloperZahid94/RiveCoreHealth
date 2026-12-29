@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, input, resource } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Alert, Icon, LoadState } from '@rivecore/ui';
+import { Alert, Icon, LoadState, TableCards } from '@rivecore/ui';
 import { FormState, TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { ClinicStore } from '../clinic.store';
@@ -13,7 +13,7 @@ import { DOCUMENT_LABEL, REASON_LABEL } from './stock-text';
 /** One delivery, transfer, correction or return. It cannot be changed; a mistake is corrected with a new one (I-1). */
 @Component({
   selector: 'rc-stock-document-page',
-  imports: [Alert, DayPipe, Icon, LoadState, MoneyPipe, RouterLink, TranslatePipe],
+  imports: [Alert, DayPipe, Icon, LoadState, MoneyPipe, RouterLink, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `

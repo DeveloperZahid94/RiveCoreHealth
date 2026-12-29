@@ -20,7 +20,7 @@ Multi-tenant clinic management. `RiveCoreHealth_Docs/` is the reference: read `0
 - Portal: a function that takes a patient id calls `core.assert_patient_link(id, record)`; records also call `core.assert_fresh_code()`. What works without signing in is a `sys` function that enters the clinic through `auth.portal_enter(slug)`.
 - Do not import Zod schemas in code the web app loads first (`libs/web/core`, `libs/web/ui`, `app.*`): it triples the first load.
 - Clinic websites (docs 5.11): `apps/web/src/app/portal/site`. Templates are data (`core.site_templates`), designs and looks are code. three.js is imported only by `stage.ts`, lazily. `node tools/models/make-models.mjs`, `make-pictures.mjs`, `make-previews.mjs` make what is in `apps/web/public/c/site`.
-- UI: design tokens only (`libs/web/ui/src/styles/_tokens.scss`), text only from `en.json` files, WCAG 2.2 AA, 44 px targets. New shared component: add it to `/gallery`.
+- UI: design tokens only (`libs/web/ui/src/styles/_tokens.scss`), text only from `en.json` files, WCAG 2.2 AA, 44 px targets. New shared component: add it to `/gallery`. Long pages: `rc-tabs`; a component with `.rc-table` imports `TableCards` (cards on phones).
 - What a person chose exists once (U-13): share one object (`ToothChoice`) or emit the tap; never `update()` a child's `model()` that others also set.
 - Never `if (category === 'dental')`. Use feature codes and category packs.
 

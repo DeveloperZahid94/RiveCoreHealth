@@ -12,6 +12,7 @@ export class PortalDeskApi {
   approve = (appointment: string) => firstValueFrom(this.http.post<null>(this.url(`appointments/${appointment}/approve`), {}));
   link = (id: string, action: PortalLinkAction) => firstValueFrom(this.http.post<null>(this.url(`portal-links/${id}`), { action }));
   ofPatient = (id: string) => firstValueFrom(this.http.get<PatientPortal>(this.url(`patients/${id}/portal`)));
+  /** "Visible to patient". */
   release = (document: string, released: boolean) => firstValueFrom(this.http.put<null>(this.url(`documents/${document}/released`), { released }));
   setPhoto = (person: string, fileId: string | null) => firstValueFrom(this.http.put<null>(this.url(`people/${person}/photo`), { fileId }));
   openScreen = async (branch: string) => (await firstValueFrom(this.http.post<{ token: string }>(this.url(`branches/${branch}/queue-screen`), {}))).token;

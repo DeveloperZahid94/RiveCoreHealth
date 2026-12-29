@@ -57,6 +57,7 @@
     <rc-field [label]="'staff.documents.category' | t" [hint]="hides(document.controls.category.value) ? ('staff.documents.willHide' | t) : ''" [error]="documentState.error('category')" [required]="true"><select rcInput formControlName="category"><option value="">{{ 'staff.choose' | t }}</option>@for (c of categories; track c) {<option [value]="c">{{ categoryLabel[c] | t }}</option>}</select></rc-field>
     <rc-field [label]="'staff.documents.name' | t" [error]="documentState.error('title')" [required]="true"><input rcInput formControlName="title" maxlength="160" autocomplete="off" /></rc-field>
     <rc-field [label]="'staff.documents.dated' | t" [error]="documentState.error('dated')" [required]="true"><input rcInput type="date" formControlName="dated" /></rc-field>
+    @if (store.online() && !hides(document.controls.category.value)) {<label class="rc-check"><input type="checkbox" formControlName="share" />{{ 'staff.documents.share' | t }}</label>}
   </form>
   <button rcDialogActions type="button" class="rc-btn" (click)="addDialog.close()">{{ 'staff.cancel' | t }}</button>
   <button rcDialogActions type="submit" form="document-form" class="rc-btn rc-btn-primary" [disabled]="documentState.busy()" [attr.aria-busy]="documentState.busy()">{{ 'staff.save' | t }}</button>

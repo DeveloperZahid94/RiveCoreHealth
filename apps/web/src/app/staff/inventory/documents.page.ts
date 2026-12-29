@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, linkedSignal, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { STOCK_DOCUMENT_KINDS, type StockDocumentKind } from '@rivecore/contracts';
-import { Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
+import { Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
 import { TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BranchPicker } from '../branch-picker';
@@ -15,7 +15,7 @@ import { DOCUMENT_LABEL, REASON_LABEL } from './stock-text';
 /** Deliveries, transfers, corrections, returns. Transfers that wait for this branch come first. */
 @Component({
   selector: 'rc-stock-documents-page',
-  imports: [BranchPicker, DayPipe, Field, Icon, InputDirective, LoadState, MoneyPipe, RouterLink, TranslatePipe],
+  imports: [BranchPicker, DayPipe, Field, Icon, InputDirective, LoadState, MoneyPipe, RouterLink, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `

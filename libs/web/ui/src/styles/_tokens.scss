@@ -10,12 +10,12 @@
   --rc-brand-soft: #dff3f0;
   --rc-text-on-brand: #ffffff;
 
-  --rc-surface: #f5f7f8;
+  --rc-surface: #f4f7f8;
   --rc-surface-raised: #ffffff;
-  --rc-surface-sunken: #e9edef;
+  --rc-surface-sunken: #e9eef0;
   --rc-text: #17212b;
   --rc-text-muted: #4d5b67;
-  --rc-border: #d8dfe3;
+  --rc-border: #e0e6ea;
   --rc-border-strong: #7b8893; // 3:1 on white: input outlines
 
   --rc-success: #166534;
@@ -29,6 +29,13 @@
   // Allergies and clinical alerts only. Used nowhere else.
   --rc-alert-clinical: #9f1239;
   --rc-text-on-alert: #ffffff;
+
+  // The side navigation: deep in every theme, so the page itself stays light and quiet.
+  --rc-side: #0d2f30;
+  --rc-side-raised: #1b4646;
+  --rc-side-text: #bcd3d1;
+  --rc-side-strong: #ffffff;
+  --rc-side-accent: #5eead4;
 
   --rc-font: 'Inter Variable', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
   --rc-text-xs: 0.75rem;
@@ -46,17 +53,19 @@
   --rc-space-8: 2rem;
   --rc-space-12: 3rem;
 
-  --rc-radius: 6px;
-  --rc-radius-card: 10px;
+  --rc-radius: 8px;
+  --rc-radius-card: 14px;
   --rc-radius-pill: 999px;
-  --rc-shadow-1: 0 1px 2px rgb(23 33 43 / 0.08);
-  --rc-shadow-2: 0 4px 16px rgb(23 33 43 / 0.12);
+  --rc-shadow-1: 0 1px 2px rgb(23 33 43 / 0.05), 0 1px 3px rgb(23 33 43 / 0.04);
+  --rc-shadow-2: 0 2px 4px rgb(23 33 43 / 0.05), 0 8px 24px rgb(23 33 43 / 0.1);
   --rc-shadow-3: 0 16px 48px rgb(23 33 43 / 0.22);
   --rc-scrim: rgb(23 33 43 / 0.45);
 
   --rc-target: 44px;
   --rc-target-compact: 32px;
-  --rc-nav-width: 232px;
+  --rc-nav-width: 248px;
+  --rc-rail-width: 96px; // the navigation on a tablet: icon above its name
+  --rc-head: 64px; // the bar on top, which stays in sight
   --rc-portal-width: 720px;
   --rc-duration: 160ms;
   --rc-ease: cubic-bezier(0.2, 0, 0, 1);
@@ -66,11 +75,19 @@
   --rc-brand: #4338ca;
   --rc-brand-strong: #3730a3;
   --rc-brand-soft: #e8e8fd;
+  --rc-side: #1e1b4b;
+  --rc-side-raised: #35317a;
+  --rc-side-text: #cbccf0;
+  --rc-side-accent: #a5b4fc;
 }
 :root[data-theme='forest'] {
   --rc-brand: #3f6212;
   --rc-brand-strong: #365314;
   --rc-brand-soft: #eaf4d6;
+  --rc-side: #1f2b13;
+  --rc-side-raised: #374a22;
+  --rc-side-text: #ced9bf;
+  --rc-side-accent: #bef264;
 }
 
 :root[data-mode='dark'] {
@@ -99,6 +116,12 @@
   --rc-info-soft: #1a2f52;
   --rc-alert-clinical: #ffb3c4;
   --rc-text-on-alert: #4a0519;
+
+  --rc-side: #0c1216;
+  --rc-side-raised: #1f2b34;
+  --rc-side-text: #a9b7c1;
+  --rc-side-accent: var(--rc-brand);
+  --rc-shadow-1: none;
 }
 :root[data-mode='dark'][data-theme='indigo'] {
   --rc-brand: #a9b1ff;

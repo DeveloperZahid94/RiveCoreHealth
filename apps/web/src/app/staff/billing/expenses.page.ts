@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, res
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { EXPENSE_CATEGORIES, type ExpenseCategory, type Expenses } from '@rivecore/contracts';
 import { localDay } from '@rivecore/domain';
-import { Alert, Dialog, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
+import { Alert, Dialog, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
 import { FormState, TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BillingApi } from '../billing-api';
@@ -19,7 +19,7 @@ type Expense = Expenses['rows'][number];
 /** What the clinic spends, for the profit estimate (BL-9). */
 @Component({
   selector: 'rc-expenses-page',
-  imports: [Alert, BranchPicker, DayPipe, Dialog, Field, Icon, InputDirective, LoadState, MoneyPipe, ReactiveFormsModule, TranslatePipe],
+  imports: [Alert, BranchPicker, DayPipe, Dialog, Field, Icon, InputDirective, LoadState, MoneyPipe, ReactiveFormsModule, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `

@@ -2,7 +2,7 @@ import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, type OnInit, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { PatientLine } from '@rivecore/contracts';
-import { Alert, Field, Icon, InputDirective } from '@rivecore/ui';
+import { Alert, Avatar, Field, Icon, InputDirective } from '@rivecore/ui';
 import { TranslatePipe } from '@rivecore/web-core';
 import { PatientApi } from '../patient-api';
 import { AgePipe, PATIENT_STATUS_LABEL, SEX_LABEL } from './patient-text';
@@ -10,7 +10,7 @@ import { AgePipe, PATIENT_STATUS_LABEL, SEX_LABEL } from './patient-text';
 /** Finds a patient while typing. Opens the record, or with `pick` hands the patient to the page. */
 @Component({
   selector: 'rc-patient-finder',
-  imports: [AgePipe, Alert, DatePipe, Field, Icon, InputDirective, NgTemplateOutlet, RouterLink, TranslatePipe],
+  imports: [AgePipe, Alert, Avatar, DatePipe, Field, Icon, InputDirective, NgTemplateOutlet, RouterLink, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
@@ -37,7 +37,7 @@ import { AgePipe, PATIENT_STATUS_LABEL, SEX_LABEL } from './patient-text';
       </ul>
     }
     <ng-template #line let-p>
-      <strong>{{ p.fullName }}</strong>
+      <rc-avatar [name]="p.fullName" /><strong class="name">{{ p.fullName }}</strong>
       <span class="rc-muted">{{ p.mrn }}</span>
       @if (p.restricted) {<span class="rc-badge"><rc-icon name="lock" />{{ 'staff.patient.restricted' | t }}</span>}
       @else {<span class="rc-muted">{{ sexLabel[$any(p.sex)] | t }}, {{ p.birthDate | age: p.birthEstimated }} ({{ p.birthDate | date: (p.birthEstimated ? 'y' : 'd MMM y') }})</span><span class="rc-muted phone">{{ p.phone }}</span>}
@@ -47,7 +47,9 @@ import { AgePipe, PATIENT_STATUS_LABEL, SEX_LABEL } from './patient-text';
   styles: `
     ul { display: grid; margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--rc-border); border-radius: var(--rc-radius-card); background: var(--rc-surface-raised); list-style: none; }
     li + li { border-block-start: 1px solid var(--rc-border); }
-    a, button { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rc-space-1) var(--rc-space-4); inline-size: 100%; min-block-size: var(--rc-target); padding: var(--rc-space-2) var(--rc-space-4); border: 0; background: none; color: inherit; font: inherit; text-align: start; text-decoration: none; cursor: pointer; }
+    a, button { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rc-space-1) var(--rc-space-4); inline-size: 100%; min-block-size: 3.5rem; padding: var(--rc-space-2) var(--rc-space-4); border: 0; background: none; color: inherit; font: inherit; text-align: start; text-decoration: none; cursor: pointer; }
+    .name { flex: 0 1 14rem; } .phone { margin-inline-start: auto; }
+    @media (max-width: 600px) { a, button { position: relative; padding-inline-start: 4rem; column-gap: var(--rc-space-3); } rc-avatar { position: absolute; inset-inline-start: var(--rc-space-4); } .name { flex: 0 1 auto; } .phone { margin: 0; } }
     a:hover, button:hover { background: var(--rc-surface); }
     a:focus-visible, button:focus-visible { outline-offset: -3px; }
     p { min-block-size: 1.5em; }

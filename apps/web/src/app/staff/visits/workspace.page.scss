@@ -36,3 +36,8 @@ textarea { field-sizing: content; min-block-size: 3.75rem; resize: vertical; }
   .history { order: 3; }
   .wide .history { order: 0; }
 }
+@media (max-width: 600px) {
+  .bar { gap: var(--rc-space-2) var(--rc-space-3); }
+  .bar p { flex-basis: 100%; }
+  .bar > .rc-btn { flex: 1 1 auto; } // side by side under the thumb
+}

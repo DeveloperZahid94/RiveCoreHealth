@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, resource } from '@angular/core';
 import type { PatientsReport } from '@rivecore/contracts';
-import { LoadState } from '@rivecore/ui';
+import { LoadState, TableCards } from '@rivecore/ui';
 import { I18n, TranslatePipe } from '@rivecore/web-core';
 import { BillingApi } from '../billing-api';
 import { ColumnChart } from '../column-chart';
@@ -11,7 +11,7 @@ import { monthLong, monthShort, yearOfMonths } from './figures';
 /** Who is new, who came back, and who they are. Numbers only, no patients (RP-5). */
 @Component({
   selector: 'rc-patients-report',
-  imports: [ColumnChart, LoadState, ReportFrame, TranslatePipe],
+  imports: [ColumnChart, LoadState, ReportFrame, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <rc-report-frame [heading]="'staff.report.patients' | t" kind="patients" [period]="period()" [table]="table">

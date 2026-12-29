@@ -35,7 +35,7 @@ import { PatientStore } from './patient.store';
       <router-outlet />
     }
   `,
-  styles: `:host { display: block; max-inline-size: 72rem; } rc-alert { display: block; margin-block-end: var(--rc-space-4); } .undo { margin-inline-start: var(--rc-space-3); }`,
+  styles: `:host { display: block; max-inline-size: 80rem; } rc-alert { display: block; margin-block-end: var(--rc-space-4); } .undo { margin-inline-start: var(--rc-space-3); }`,
 })
 export default class PatientPage {
   readonly id = input.required<string>();

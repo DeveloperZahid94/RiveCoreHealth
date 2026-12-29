@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { heading, linkMailedTo, newClinic, openClinic, openFromMenu, PASSWORD, saved, sendReminder, sound } from './helpers';
+import { heading, linkMailedTo, newClinic, openClinic, openFromMenu, openPage, PASSWORD, saved, sendReminder, sound } from './helpers';
 
 const tab = (page: Page, name: string) => page.getByRole('navigation', { name: 'Appointments' }).getByRole('link', { name }).click();
 const panel = (page: Page) => page.getByRole('region', { name: 'Appointment', exact: true });
@@ -205,7 +205,7 @@ test('the calendar by day, week and room, a taken time, and the booking settings
   }
 
   await openFromMenu(page, 'Settings');
-  await page.getByRole('link', { name: 'Booking' }).click();
+  await openPage(page, 'Settings', 'Booking');
   await heading(page, 'Booking');
   await page.getByLabel('Times are offered every').selectOption('30 min');
   await page.getByLabel('2 days before').check();

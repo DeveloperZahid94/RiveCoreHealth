@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, resource } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Alert, EmptyState, LoadState } from '@rivecore/ui';
+import { Alert, EmptyState, LoadState, TableCards } from '@rivecore/ui';
 import { FormState, TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BranchStore } from '../branch.store';
@@ -11,7 +11,7 @@ import { SchedulingApi } from '../scheduling-api';
 /** Whom no email reaches: call them (AP-8). */
 @Component({
   selector: 'rc-reminders-page',
-  imports: [Alert, DayPipe, EmptyState, LoadState, RouterLink, TranslatePipe],
+  imports: [Alert, DayPipe, EmptyState, LoadState, RouterLink, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `

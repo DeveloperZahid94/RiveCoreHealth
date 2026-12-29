@@ -19,7 +19,7 @@ import { InvoiceTable } from './invoice-table';
     <div class="rc-page-head"><h1 class="rc-page-title">{{ 'staff.bill.invoices' | t }}</h1><rc-branch-picker /></div>
     <div class="rc-fields">
       <rc-field [label]="'staff.bill.search' | t"><input #box rcInput type="search" maxlength="80" autocomplete="off" spellcheck="false" (input)="type(box.value)" /></rc-field>
-      <div role="group" class="rc-row views" [attr.aria-label]="'staff.bill.show' | t">
+      <div role="group" class="rc-segment views" [attr.aria-label]="'staff.bill.show' | t">
         <button type="button" class="rc-btn" [attr.aria-pressed]="view() === 'unpaid'" (click)="view.set('unpaid')">{{ 'staff.bill.unpaid' | t }}</button>
         <button type="button" class="rc-btn" [attr.aria-pressed]="view() === 'all'" (click)="view.set('all')">{{ 'staff.bill.all' | t }}</button>
       </div>
@@ -30,7 +30,7 @@ import { InvoiceTable } from './invoice-table';
       @if (more()) {<div><button type="button" class="rc-btn" [disabled]="busy()" (click)="next()">{{ 'staff.bill.more' | t }}</button></div>}
     }
   `,
-  styles: `.rc-page-head { margin: 0; } .views { align-self: end; }`,
+  styles: `.rc-page-head { margin: 0; } .views { align-self: end; justify-self: start; }`,
 })
 export default class InvoicesPage {
   private readonly api = inject(BillingApi);

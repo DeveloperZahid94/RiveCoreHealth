@@ -11,7 +11,7 @@ import { PortalStore } from './portal.store';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let h = head();
-    <div class="screen rc-row"><a class="rc-btn" [routerLink]="store.base() + '/records'"><rc-icon name="back" />{{ 'portal.nav.records' | t }}</a><button type="button" class="rc-btn rc-btn-primary" (click)="print()">{{ 'portal.print' | t }}</button></div>
+    <div class="screen rc-row"><a class="rc-btn" [routerLink]="store.base() + '/records'"><rc-icon name="back" />{{ 'portal.nav.records' | t }}</a><ng-content select="[paperActions]" /><button type="button" class="rc-btn" (click)="print()">{{ 'portal.print' | t }}</button></div>
     <article class="rc-stack">
       <header>@if (h.hasLogo) {<img [src]="store.url('/logo')" alt="" />}<div><strong>{{ h.legalName ?? h.clinic }}</strong><br />{{ h.branch }}@if (h.address) {<br /><span class="lines">{{ h.address }}</span>}@if (h.phone) {<br />{{ h.phone }}}</div></header>
       <h1>{{ heading() }}</h1><ng-content />

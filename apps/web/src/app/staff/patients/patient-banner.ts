@@ -34,9 +34,9 @@ import { AgePipe, PATIENT_STATUS_LABEL, SEX_LABEL } from './patient-text';
     </div>
   `,
   styles: `
-    :host { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rc-space-3) var(--rc-space-4); margin-block-end: var(--rc-space-4); padding: var(--rc-space-4); background: var(--rc-surface-raised); border: 1px solid var(--rc-border); border-radius: var(--rc-radius-card); }
+    :host { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rc-space-3) var(--rc-space-4); margin-block-end: var(--rc-space-4); padding: var(--rc-space-4); background: var(--rc-surface-raised); border: 1px solid var(--rc-border); border-radius: var(--rc-radius-card); box-shadow: var(--rc-shadow-1); }
     .who { flex: 1 1 14rem; min-inline-size: 0; }
-    h1 { font-size: var(--rc-text-lg); overflow-wrap: anywhere; }
+    h1 { font-size: var(--rc-text-lg); font-weight: 700; overflow-wrap: anywhere; }
     .warnings { display: flex; flex: 1 1 14rem; flex-wrap: wrap; gap: var(--rc-space-2); }
     a.rc-badge { min-block-size: 1.75rem; }
     .rc-badge { white-space: normal; overflow-wrap: anywhere; font-size: var(--rc-text-sm); }

@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
 import type { AuditList } from '@rivecore/contracts';
-import { Alert } from '@rivecore/ui';
+import { Alert, TableCards } from '@rivecore/ui';
 import { TranslatePipe } from '@rivecore/web-core';
 import { ACTION_LABEL } from './labels';
 import { PlatformApi } from './platform-api';
@@ -9,7 +9,7 @@ import { PlatformApi } from './platform-api';
 /** What the platform team did, newest first; for one clinic or for all. */
 @Component({
   selector: 'rc-audit-table',
-  imports: [Alert, DatePipe, TranslatePipe],
+  imports: [Alert, DatePipe, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `

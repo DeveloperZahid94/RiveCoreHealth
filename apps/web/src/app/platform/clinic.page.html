@@ -15,109 +15,119 @@
     @if (c.isDemo && c.demoEndsAt) {<rc-alert kind="info">{{ 'platform.clinic.demoEnds' | t: { date: (c.demoEndsAt | date: 'd MMM y') ?? '' } }}</rc-alert>}
     @if (c.nextStep; as n) {<rc-alert kind="info">{{ 'platform.clinic.next' | t: { status: (statusLabel[n.status] | t), date: (n.at | date: 'd MMM y') ?? '' } }}</rc-alert>}
 
-    <section class="rc-card">
-      <dl class="rc-facts">
-        <div><dt>{{ 'platform.field.slug' | t }}</dt><dd>/c/{{ c.slug }}</dd></div>
-        <div><dt>{{ 'platform.clinics.since' | t }}</dt><dd>{{ c.createdAt | date: 'd MMM y' }}</dd></div>
-        <div><dt>{{ 'platform.field.currency' | t }}</dt><dd>{{ c.currency }}</dd></div>
-        <div><dt>{{ 'platform.clinic.branches' | t }}</dt><dd>{{ 'platform.clinic.used' | t: { n: c.usage.branches, max: c.overrides.maxBranches ?? planNow()?.maxBranches ?? 0 } }}</dd></div>
-        <div><dt>{{ 'platform.clinic.staff' | t }}</dt><dd>{{ 'platform.clinic.used' | t: { n: c.usage.staff, max: c.overrides.maxStaff ?? planNow()?.maxStaff ?? 0 } }}</dd></div>
-        <div><dt>{{ 'platform.field.maxStorage' | t }}</dt><dd>{{ 'platform.clinic.used' | t: { n: c.usage.storageMb, max: c.usage.maxStorageMb } }}</dd></div>
-        <div><dt>{{ 'platform.usage.patients' | t }}</dt><dd>{{ c.usage.patients }}</dd></div>
-        <div><dt>{{ 'platform.usage.last' | t }}</dt><dd>{{ c.usage.lastUsedAt | date: 'd MMM y' }}</dd></div>
-      </dl>
-    </section>
+    <rc-tabs [label]="'platform.clinic.parts' | t">
+      <rc-tab-page key="about" [label]="'platform.nav.overview' | t">
+        <section class="rc-card">
+          <dl class="rc-facts">
+            <div><dt>{{ 'platform.field.slug' | t }}</dt><dd>/c/{{ c.slug }}</dd></div>
+            <div><dt>{{ 'platform.clinics.since' | t }}</dt><dd>{{ c.createdAt | date: 'd MMM y' }}</dd></div>
+            <div><dt>{{ 'platform.field.currency' | t }}</dt><dd>{{ c.currency }}</dd></div>
+            <div><dt>{{ 'platform.clinic.branches' | t }}</dt><dd>{{ 'platform.clinic.used' | t: { n: c.usage.branches, max: c.overrides.maxBranches ?? planNow()?.maxBranches ?? 0 } }}</dd></div>
+            <div><dt>{{ 'platform.clinic.staff' | t }}</dt><dd>{{ 'platform.clinic.used' | t: { n: c.usage.staff, max: c.overrides.maxStaff ?? planNow()?.maxStaff ?? 0 } }}</dd></div>
+            <div><dt>{{ 'platform.field.maxStorage' | t }}</dt><dd>{{ 'platform.clinic.used' | t: { n: c.usage.storageMb, max: c.usage.maxStorageMb } }}</dd></div>
+            <div><dt>{{ 'platform.usage.patients' | t }}</dt><dd>{{ c.usage.patients }}</dd></div>
+            <div><dt>{{ 'platform.usage.last' | t }}</dt><dd>{{ c.usage.lastUsedAt | date: 'd MMM y' }}</dd></div>
+          </dl>
+        </section>
 
-    <section class="rc-card rc-stack" aria-labelledby="c-owners">
-      <h2 id="c-owners">{{ 'platform.clinic.owners' | t }}</h2>
-      @for (p of c.owners; track p.id) {
-        <div class="rc-row">
-          <div><strong>{{ p.fullName }}</strong><br />{{ p.email }}</div>
-          <span class="rc-badge">{{ personLabel[p.status] | t }}</span>
-          @if (p.lastSignInAt) {<span class="rc-muted">{{ 'platform.lastSignIn' | t: { date: (p.lastSignInAt | date: 'd MMM y, HH:mm') ?? '' } }}</span>}
-          @if (p.status === 'invited' && api.isSuperAdmin()) {<button type="button" class="rc-btn" (click)="invite(c, p.id, p.email)">{{ 'platform.inviteAgain' | t }}</button>}
-        </div>
-      }
-    </section>
-
-    <section class="rc-card" aria-labelledby="c-profile">
-      <form class="rc-stack" [formGroup]="profile" (ngSubmit)="saveProfile(c)" novalidate>
-        <h2 id="c-profile">{{ 'platform.clinic.profile' | t }}</h2>
-        @if (profileState.summary()) {<rc-alert [requestId]="profileState.requestId()">{{ profileState.summary() }}</rc-alert>}
-        <div class="rc-fields">
-          <rc-field [label]="'platform.field.name' | t" [error]="profileState.error('name')" [required]="true"><input rcInput formControlName="name" /></rc-field>
-          <rc-field [label]="'platform.field.theme' | t"><select rcInput formControlName="theme">@for (x of themes; track x) {<option [value]="x">{{ themeLabel[x] | t }}</option>}</select></rc-field>
-        </div>
-        <fieldset class="rc-group" [disabled]="!api.isSuperAdmin()">
-          <legend>{{ 'platform.field.categories' | t }}</legend>
-          <div class="rc-fields">
-            @for (k of o.categories; track k.code) {
-              <label class="rc-check"><input type="checkbox" [checked]="profile.controls.categories.value.includes(k.code)" (change)="toggleCategory(k.code, $any($event.target).checked)" />{{ k.name }}</label>
-            }
-          </div>
-          @if (profileState.error('categories'); as e) {<rc-alert>{{ e }}</rc-alert>}
-        </fieldset>
-        @if (api.isSuperAdmin()) {<div><button class="rc-btn" [disabled]="profileState.busy()" [attr.aria-busy]="profileState.busy()">{{ 'platform.clinic.saveProfile' | t }}</button></div>}
-      </form>
-    </section>
-
-    <section class="rc-card" aria-labelledby="c-plan">
-      <form class="rc-stack" [formGroup]="subscription" (ngSubmit)="saveSubscription(c)" novalidate>
-        <h2 id="c-plan">{{ 'platform.clinic.plan' | t }}</h2>
-        @if (subscriptionState.summary()) {<rc-alert [requestId]="subscriptionState.requestId()">{{ subscriptionState.summary() }}</rc-alert>}
-        <div class="rc-fields">
-          <rc-field [label]="'platform.field.plan' | t" [error]="subscriptionState.error('planCode')" [required]="true">
-            <select rcInput formControlName="planCode">@for (p of o.plans; track p.code) {<option [value]="p.code">{{ p.name }}</option>}</select>
-          </rc-field>
-          <rc-field [label]="'platform.field.trialEnds' | t"><input rcInput type="date" formControlName="trialEndsAt" /></rc-field>
-          <rc-field [label]="'platform.pay.paidUntil' | t" [hint]="'platform.clinic.paidUntilHint' | t"><input rcInput type="date" formControlName="paidUntil" /></rc-field>
-        </div>
-        <h3>{{ 'platform.clinic.limits' | t }}</h3>
-        <p class="rc-muted">{{ 'platform.clinic.limitsText' | t }}</p>
-        <div class="rc-fields">
-          <rc-field [label]="'platform.field.maxBranches' | t" [hint]="'platform.clinic.inPlan' | t: { n: planNow()?.maxBranches ?? 0 }" [error]="subscriptionState.error('maxBranches')"><input rcInput type="number" min="1" formControlName="maxBranches" /></rc-field>
-          <rc-field [label]="'platform.field.maxStaff' | t" [hint]="'platform.clinic.inPlan' | t: { n: planNow()?.maxStaff ?? 0 }" [error]="subscriptionState.error('maxStaff')"><input rcInput type="number" min="1" formControlName="maxStaff" /></rc-field>
-          <rc-field [label]="'platform.field.maxStorage' | t" [hint]="'platform.clinic.inPlan' | t: { n: planNow()?.maxStorageMb ?? 0 }" [error]="subscriptionState.error('maxStorageMb')"><input rcInput type="number" min="1" formControlName="maxStorageMb" /></rc-field>
-        </div>
-        <h3>{{ 'platform.clinic.modules' | t }}</h3>
-        <div class="rc-fields">
-          @for (f of o.features; track f.code) {
-            <rc-field [label]="f.name">
-              <select rcInput [disabled]="!api.managesPlans()" (change)="setModule(f.code, $any($event.target).value)">
-                <option value="" [selected]="modules()[f.code] === undefined">{{ (planNow()?.features?.includes(f.code) ? 'platform.clinic.planOn' : 'platform.clinic.planOff') | t }}</option>
-                <option value="on" [selected]="modules()[f.code] === true">{{ 'platform.clinic.alwaysOn' | t }}</option>
-                <option value="off" [selected]="modules()[f.code] === false">{{ 'platform.clinic.alwaysOff' | t }}</option>
-              </select>
-            </rc-field>
+        <section class="rc-card rc-stack" aria-labelledby="c-owners">
+          <h2 id="c-owners">{{ 'platform.clinic.owners' | t }}</h2>
+          @for (p of c.owners; track p.id) {
+            <div class="rc-row">
+              <div><strong>{{ p.fullName }}</strong><br />{{ p.email }}</div>
+              <span class="rc-badge">{{ personLabel[p.status] | t }}</span>
+              @if (p.lastSignInAt) {<span class="rc-muted">{{ 'platform.lastSignIn' | t: { date: (p.lastSignInAt | date: 'd MMM y, HH:mm') ?? '' } }}</span>}
+              @if (p.status === 'invited' && api.isSuperAdmin()) {<button type="button" class="rc-btn" (click)="invite(c, p.id, p.email)">{{ 'platform.inviteAgain' | t }}</button>}
+            </div>
           }
-        </div>
-        @if (api.managesPlans()) {<div><button class="rc-btn" [disabled]="subscriptionState.busy()" [attr.aria-busy]="subscriptionState.busy()">{{ 'platform.clinic.savePlan' | t }}</button></div>}
-      </form>
-    </section>
+        </section>
 
-    @if (c.status !== 'closed') {<rc-clinic-site [clinic]="c" (given)="refresh()" />}
-    @if (api.managesPlans() && !c.isDemo && c.status !== 'closed') {<rc-clinic-payments [clinic]="c" (recorded)="refresh()" />}
-    @if (c.status !== 'closed') {<section class="rc-card rc-stack" aria-labelledby="c-support"><h2 id="c-support">{{ 'platform.support.title' | t }}</h2>
-      <p>{{ (c.supportBy === 'owner' ? 'platform.support.ownerDecides' : 'platform.support.weDecide') | t }}</p><rc-support-list [clinic]="c.id" /></section>}
+        @if (api.isSuperAdmin()) {
+          <section class="rc-card rc-stack" aria-labelledby="c-status">
+            <h2 id="c-status">{{ 'platform.clinic.access' | t }}</h2>
+            <p class="rc-muted">{{ 'platform.clinic.accessText' | t }}</p>
+            <div class="rc-row">
+              @for (s of statusesFor(c.status); track s) {
+                <button type="button" class="rc-btn" [class.rc-btn-danger]="s === 'suspended' || s === 'closed'" (click)="askStatus(s)">{{ 'platform.clinic.setTo' | t: { status: (statusLabel[s] | t) } }}</button>
+              }
+            </div>
+          </section>
+        }
 
-    @if (api.isSuperAdmin()) {
-      <section class="rc-card rc-stack" aria-labelledby="c-status">
-        <h2 id="c-status">{{ 'platform.clinic.access' | t }}</h2>
-        <p class="rc-muted">{{ 'platform.clinic.accessText' | t }}</p>
-        <div class="rc-row">
-          @for (s of statusesFor(c.status); track s) {
-            <button type="button" class="rc-btn" [class.rc-btn-danger]="s === 'suspended' || s === 'closed'" (click)="askStatus(s)">{{ 'platform.clinic.setTo' | t: { status: (statusLabel[s] | t) } }}</button>
-          }
-        </div>
-      </section>
-    }
+        @if (api.isSuperAdmin() && (c.isDemo || c.status === 'closed')) {<rc-clinic-end [clinic]="c" />}
+      </rc-tab-page>
+      <rc-tab-page key="profile" [label]="'platform.clinic.profileTab' | t">
+        <section class="rc-card" aria-labelledby="c-profile">
+          <form class="rc-stack" [formGroup]="profile" (ngSubmit)="saveProfile(c)" novalidate>
+            <h2 id="c-profile">{{ 'platform.clinic.profile' | t }}</h2>
+            @if (profileState.summary()) {<rc-alert [requestId]="profileState.requestId()">{{ profileState.summary() }}</rc-alert>}
+            <div class="rc-fields">
+              <rc-field [label]="'platform.field.name' | t" [error]="profileState.error('name')" [required]="true"><input rcInput formControlName="name" /></rc-field>
+              <rc-field [label]="'platform.field.theme' | t"><select rcInput formControlName="theme">@for (x of themes; track x) {<option [value]="x">{{ themeLabel[x] | t }}</option>}</select></rc-field>
+            </div>
+            <fieldset class="rc-group" [disabled]="!api.isSuperAdmin()">
+              <legend>{{ 'platform.field.categories' | t }}</legend>
+              <div class="rc-fields">
+                @for (k of o.categories; track k.code) {
+                  <label class="rc-check"><input type="checkbox" [checked]="profile.controls.categories.value.includes(k.code)" (change)="toggleCategory(k.code, $any($event.target).checked)" />{{ k.name }}</label>
+                }
+              </div>
+              @if (profileState.error('categories'); as e) {<rc-alert>{{ e }}</rc-alert>}
+            </fieldset>
+            @if (api.isSuperAdmin()) {<div><button class="rc-btn" [disabled]="profileState.busy()" [attr.aria-busy]="profileState.busy()">{{ 'platform.clinic.saveProfile' | t }}</button></div>}
+          </form>
+        </section>
 
-    @if (api.isSuperAdmin() && (c.isDemo || c.status === 'closed')) {<rc-clinic-end [clinic]="c" />}
+        @if (c.status !== 'closed') {<rc-clinic-site [clinic]="c" (given)="refresh()" />}
+      </rc-tab-page>
+      <rc-tab-page key="plan" [label]="'platform.clinic.planTab' | t">
+        <section class="rc-card" aria-labelledby="c-plan">
+          <form class="rc-stack" [formGroup]="subscription" (ngSubmit)="saveSubscription(c)" novalidate>
+            <h2 id="c-plan">{{ 'platform.clinic.plan' | t }}</h2>
+            @if (subscriptionState.summary()) {<rc-alert [requestId]="subscriptionState.requestId()">{{ subscriptionState.summary() }}</rc-alert>}
+            <div class="rc-fields">
+              <rc-field [label]="'platform.field.plan' | t" [error]="subscriptionState.error('planCode')" [required]="true">
+                <select rcInput formControlName="planCode">@for (p of o.plans; track p.code) {<option [value]="p.code">{{ p.name }}</option>}</select>
+              </rc-field>
+              <rc-field [label]="'platform.field.trialEnds' | t"><input rcInput type="date" formControlName="trialEndsAt" /></rc-field>
+              <rc-field [label]="'platform.pay.paidUntil' | t" [hint]="'platform.clinic.paidUntilHint' | t"><input rcInput type="date" formControlName="paidUntil" /></rc-field>
+            </div>
+            <h3>{{ 'platform.clinic.limits' | t }}</h3>
+            <p class="rc-muted">{{ 'platform.clinic.limitsText' | t }}</p>
+            <div class="rc-fields">
+              <rc-field [label]="'platform.field.maxBranches' | t" [hint]="'platform.clinic.inPlan' | t: { n: planNow()?.maxBranches ?? 0 }" [error]="subscriptionState.error('maxBranches')"><input rcInput type="number" min="1" formControlName="maxBranches" /></rc-field>
+              <rc-field [label]="'platform.field.maxStaff' | t" [hint]="'platform.clinic.inPlan' | t: { n: planNow()?.maxStaff ?? 0 }" [error]="subscriptionState.error('maxStaff')"><input rcInput type="number" min="1" formControlName="maxStaff" /></rc-field>
+              <rc-field [label]="'platform.field.maxStorage' | t" [hint]="'platform.clinic.inPlan' | t: { n: planNow()?.maxStorageMb ?? 0 }" [error]="subscriptionState.error('maxStorageMb')"><input rcInput type="number" min="1" formControlName="maxStorageMb" /></rc-field>
+            </div>
+            <h3>{{ 'platform.clinic.modules' | t }}</h3>
+            <div class="rc-fields">
+              @for (f of o.features; track f.code) {
+                <rc-field [label]="f.name">
+                  <select rcInput [disabled]="!api.managesPlans()" (change)="setModule(f.code, $any($event.target).value)">
+                    <option value="" [selected]="modules()[f.code] === undefined">{{ (planNow()?.features?.includes(f.code) ? 'platform.clinic.planOn' : 'platform.clinic.planOff') | t }}</option>
+                    <option value="on" [selected]="modules()[f.code] === true">{{ 'platform.clinic.alwaysOn' | t }}</option>
+                    <option value="off" [selected]="modules()[f.code] === false">{{ 'platform.clinic.alwaysOff' | t }}</option>
+                  </select>
+                </rc-field>
+              }
+            </div>
+            @if (api.managesPlans()) {<div><button class="rc-btn" [disabled]="subscriptionState.busy()" [attr.aria-busy]="subscriptionState.busy()">{{ 'platform.clinic.savePlan' | t }}</button></div>}
+          </form>
+        </section>
 
-    <section class="rc-stack" aria-labelledby="c-history">
-      <h2 id="c-history">{{ 'platform.clinic.history' | t }}</h2>
-      <rc-audit-table [clinic]="c.id" [version]="saves()" />
-    </section>
+        @if (api.managesPlans() && !c.isDemo && c.status !== 'closed') {<rc-clinic-payments [clinic]="c" (recorded)="refresh()" />}
+      </rc-tab-page>
+      @if (c.status !== 'closed') {<rc-tab-page key="support" [label]="'platform.support.title' | t">
+        <section class="rc-card rc-stack" aria-labelledby="c-support"><h2 id="c-support">{{ 'platform.support.title' | t }}</h2>
+          <p>{{ (c.supportBy === 'owner' ? 'platform.support.ownerDecides' : 'platform.support.weDecide') | t }}</p><rc-support-list [clinic]="c.id" /></section>
+      </rc-tab-page>}
+      <rc-tab-page key="history" [label]="'platform.clinic.history' | t">
+        <section class="rc-stack" aria-labelledby="c-history">
+          <h2 id="c-history">{{ 'platform.clinic.history' | t }}</h2>
+          <rc-audit-table [clinic]="c.id" [version]="saves()" />
+        </section>
+      </rc-tab-page>
+    </rc-tabs>
   </div>
 
   <rc-dialog #statusDialog [heading]="'platform.clinic.confirmTitle' | t: { name: c.name, status: (statusLabel[target()] | t) }">

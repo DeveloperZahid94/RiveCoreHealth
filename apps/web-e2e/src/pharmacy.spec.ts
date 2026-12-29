@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { heading, joinAs, newClinic, openClinicFor, openFromMenu, prescriptionToDispense, saved, sound } from './helpers';
+import { heading, joinAs, newClinic, openClinicFor, openFromMenu, openPage, prescriptionToDispense, saved, sound } from './helpers';
 
 test.use({ actionTimeout: 15_000 });
 const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
@@ -196,7 +196,7 @@ test('from the order to the count', async ({ page }) => {
   // ---- Reports and rules.
   await openFromMenu(page, 'Reports');
   for (const [name, text] of [['Stock value', '$11.72'], ['Expiry', 'Nothing in this time.'], ['Stock movement', '-5'], ['Purchases', 'Medi Supply'], ['Pharmacy sales', '$0.00'], ['Controlled register', 'Nothing in this time.']]) {
-    await page.getByRole('link', { name, exact: true }).click();
+    await openPage(page, 'Reports', name);
     await heading(page, name);
     await expect(page.getByText(text).or(page.getByRole('cell', { name: text })).first()).toBeVisible();
     await sound(page);

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { heading, linkMailedTo, newClinic, openFromMenu, PASSWORD, saved, sound } from './helpers';
+import { heading, linkMailedTo, newClinic, openFromMenu, openPage, openTab, PASSWORD, saved, sound } from './helpers';
 
 const step = (page: Page, name: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name }) });
 
@@ -15,7 +15,7 @@ test('a new owner sets up the clinic with the checklist', async ({ page, browser
   await heading(page, 'Clinic');
   await page.getByLabel('Phone').fill('+1 555 0100');
   page.once('dialog', (d) => d.dismiss());
-  await page.getByRole('link', { name: 'Branches' }).click();
+  await openPage(page, 'Settings', 'Branches');
   await heading(page, 'Clinic');
   await page.getByRole('button', { name: 'Save profile' }).click();
   await saved(page);
@@ -42,6 +42,7 @@ test('a new owner sets up the clinic with the checklist', async ({ page, browser
   await page.getByLabel('Name of the holiday').fill('Christmas Day');
   await page.getByRole('button', { name: 'Save hours and holidays' }).click();
   await saved(page);
+  await openTab(page, 'Rooms and chairs');
   await page.getByRole('button', { name: 'Add room or chair' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Name').fill('Chair 1');
@@ -111,12 +112,14 @@ test('a new owner sets up the clinic with the checklist', async ({ page, browser
   await expect(page.getByRole('row', { name: /^Whitening/ })).toBeVisible();
 
   // ---- Taxes and numbers.
-  await page.getByRole('link', { name: 'Billing and numbers' }).click();
+  await openPage(page, 'Settings', 'Billing and numbers');
+  await openTab(page, 'Taxes');
   await page.getByRole('button', { name: 'Add tax' }).click();
   await dialog.getByLabel('Name').fill('VAT');
   await dialog.getByLabel('Rate (%)').fill('5');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await saved(page);
+  await openTab(page, 'Numbers');
   await page.getByRole('button', { name: 'Edit Invoices' }).click();
   await dialog.getByLabel('Next number').fill('1200');
   await expect(dialog.getByText('INV-01200')).toBeVisible();

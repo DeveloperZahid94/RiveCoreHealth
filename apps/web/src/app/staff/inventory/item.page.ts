@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, linkedSignal, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Icon, LoadState } from '@rivecore/ui';
+import { Icon, LoadState, TableCards } from '@rivecore/ui';
 import { TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BranchPicker } from '../branch-picker';
@@ -14,7 +14,7 @@ import { MOVE_LABEL, REASON_LABEL, UnitCostPipe } from './stock-text';
 /** One item: its batches, and everything that ever happened to it (IN-5). */
 @Component({
   selector: 'rc-item-page',
-  imports: [BranchPicker, DayPipe, Icon, LoadState, MoneyPipe, RouterLink, TranslatePipe, UnitCostPipe],
+  imports: [BranchPicker, DayPipe, Icon, LoadState, MoneyPipe, RouterLink, TableCards, TranslatePipe, UnitCostPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `

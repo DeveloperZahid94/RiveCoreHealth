@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, resource, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { STOCK_VIEWS, type StockView } from '@rivecore/contracts';
-import { Alert, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
+import { Alert, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
 import { TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BranchPicker } from '../branch-picker';
@@ -16,7 +16,7 @@ const VIEW_LABEL: Record<StockView, string> = { all: 'staff.stock.all', low: 'st
 /** What the branch has, what runs out, what expires (IN-4, IN-8, IN-9). */
 @Component({
   selector: 'rc-stock-page',
-  imports: [Alert, BranchPicker, DayPipe, Field, Icon, InputDirective, LoadState, MoneyPipe, RouterLink, TranslatePipe],
+  imports: [Alert, BranchPicker, DayPipe, Field, Icon, InputDirective, LoadState, MoneyPipe, RouterLink, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
@@ -25,7 +25,7 @@ const VIEW_LABEL: Record<StockView, string> = { all: 'staff.stock.all', low: 'st
         @if (store.movesStock()) {<a class="rc-btn" routerLink="/inventory/change">{{ 'staff.change.title' | t }}</a><a class="rc-btn rc-btn-primary" routerLink="/inventory/receive"><rc-icon name="plus" />{{ 'staff.receive.title' | t }}</a>}</div></div>
     <div class="rc-fields">
       <rc-field [label]="'staff.items.search' | t"><input #box rcInput type="search" maxlength="80" autocomplete="off" spellcheck="false" (input)="type(box.value)" /></rc-field>
-      <div role="group" class="rc-row views" [attr.aria-label]="'staff.stock.show' | t">
+      <div role="group" class="rc-segment views" [attr.aria-label]="'staff.stock.show' | t">
         @for (v of views; track v) {<button type="button" class="rc-btn" [attr.aria-pressed]="shown() === v" (click)="show(v)">{{ label[v] | t }}@if (v !== 'all' && counts()[v]; as n) { ({{ n }})}</button>}
       </div>
     </div>
@@ -47,7 +47,7 @@ const VIEW_LABEL: Record<StockView, string> = { all: 'staff.stock.all', low: 'st
         </tbody></table></div>
     }
   `,
-  styles: `.rc-page-head { margin: 0; } .views { align-self: end; } th a { display: inline-flex; align-items: center; min-block-size: var(--rc-target); }`,
+  styles: `.rc-page-head { margin: 0; } .views { align-self: end; justify-self: start; } th a { display: inline-flex; align-items: center; min-block-size: var(--rc-target); }`,
 })
 export default class StockPage {
   readonly view = input<string>();

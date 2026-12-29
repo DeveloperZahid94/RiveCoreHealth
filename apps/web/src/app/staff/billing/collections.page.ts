@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, resource } from '@angular/core';
 import type { CollectionsReport } from '@rivecore/contracts';
-import { LoadState } from '@rivecore/ui';
+import { LoadState, TableCards } from '@rivecore/ui';
 import { I18n, TranslatePipe } from '@rivecore/web-core';
 import { BillingApi } from '../billing-api';
 import { MoneyPipe } from '../money';
@@ -9,7 +9,7 @@ import { injectPeriod, ReportFrame, type Table } from '../report-frame';
 /** What was taken today, per person, method and branch: to count the drawer against (BL-8). */
 @Component({
   selector: 'rc-collections-page',
-  imports: [LoadState, MoneyPipe, ReportFrame, TranslatePipe],
+  imports: [LoadState, MoneyPipe, ReportFrame, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <rc-report-frame [heading]="'staff.collect.title' | t" kind="collections" [period]="period()" [table]="table">

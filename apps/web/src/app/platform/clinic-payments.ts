@@ -3,14 +3,14 @@ import { ChangeDetectionStrategy, Component, inject, input, output, resource, vi
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { ClinicDetail } from '@rivecore/contracts';
 import { addDays, localDay } from '@rivecore/domain';
-import { Alert, Dialog, Field, InputDirective, LoadState } from '@rivecore/ui';
+import { Alert, Dialog, Field, InputDirective, LoadState, TableCards } from '@rivecore/ui';
 import { FormState, I18n, ToastService, TranslatePipe } from '@rivecore/web-core';
 import { PlatformApi } from './platform-api';
 
 /** What the clinic paid for RiveCoreHealth, entered by hand. A payment moves the last paid day. */
 @Component({
   selector: 'rc-clinic-payments',
-  imports: [Alert, DatePipe, Dialog, Field, InputDirective, LoadState, ReactiveFormsModule, TranslatePipe],
+  imports: [Alert, DatePipe, Dialog, Field, InputDirective, LoadState, ReactiveFormsModule, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="rc-card rc-stack" aria-labelledby="c-payments">

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, effect, inject, signal, viewChild }
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { MedicinePage } from '@rivecore/contracts';
-import { Alert, Dialog, Field, Icon, InputDirective } from '@rivecore/ui';
+import { Alert, Dialog, Field, Icon, InputDirective, TableCards } from '@rivecore/ui';
 import { FormState, I18n, ToastService, TranslatePipe } from '@rivecore/web-core';
 import { PlatformApi } from './platform-api';
 
@@ -12,7 +12,7 @@ const codeOf = (...parts: string[]) => parts.join('-').normalize('NFKD').toLower
 /** The medicines every clinic can choose from. Allergy groups decide who is warned: a pharmacist checks them. */
 @Component({
   selector: 'rc-medicines-page',
-  imports: [Alert, Dialog, Field, Icon, InputDirective, ReactiveFormsModule, RouterLink, TranslatePipe],
+  imports: [Alert, Dialog, Field, Icon, InputDirective, ReactiveFormsModule, RouterLink, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="rc-page-head"><h1 class="rc-page-title">{{ 'platform.medicines.title' | t }}</h1><div class="rc-row"><a class="rc-btn" routerLink="/platform/catalogue">{{ 'platform.kinds.title' | t }}</a>

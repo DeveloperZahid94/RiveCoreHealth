@@ -27,8 +27,9 @@ const EVENT: Record<TimelineEntry['kind'], string> = {
       <div class="columns">
         <section class="rc-card rc-stack" aria-labelledby="o-health">
           <h2 id="o-health">{{ (p.clinical ? 'staff.health.title' : 'staff.health.titleShort') | t }}</h2>
+          <div class="groups">
           @for (g of groups(); track g.kind) {
-            <div class="group">
+            <div class="group" [class.none]="!g.items.length">
               <h3>{{ label[g.kind] | t }}</h3>
               @if (g.mayAdd) {<button type="button" class="rc-btn rc-btn-quiet" [attr.aria-label]="'staff.health.addLabel' | t: { kind: (label[g.kind] | t) }" (click)="edit(g.kind, null)"><rc-icon name="plus" />{{ 'staff.add' | t }}</button>}
               <ul>
@@ -46,6 +47,7 @@ const EVENT: Record<TimelineEntry['kind'], string> = {
               }
             </div>
           }
+          </div>
         </section>
         <div class="rc-stack side">
           @if (p.contacts.length) {
@@ -81,11 +83,15 @@ const EVENT: Record<TimelineEntry['kind'], string> = {
   `,
   styles: `
     .columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: var(--rc-space-4); }
-    .group { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-block-start: var(--rc-space-2); border-block-start: 1px solid var(--rc-border); }
+    .group { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; align-content: start; padding: var(--rc-space-2) var(--rc-space-4) var(--rc-space-3); border: 1px solid var(--rc-border); border-radius: var(--rc-radius); }
+    .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: var(--rc-space-3); }
+    .group.none { background: var(--rc-surface); } .none ul li { min-block-size: 0; }
     h3 { font-size: var(--rc-text-md); min-block-size: var(--rc-target); align-content: center; }
     ul, ol, .group label { grid-column: 1 / -1; margin: 0; }
     ul, ol { padding: 0; list-style: none; }
-    ol { display: grid; gap: var(--rc-space-3); }
+    /* The history as a line with dots. */
+    ol { display: grid; } ol li { position: relative; padding: 0 0 var(--rc-space-4) var(--rc-space-6); border-inline-start: 2px solid var(--rc-border); margin-inline-start: 6px; } ol li:last-child { padding-block-end: 0; border-color: transparent; }
+    ol li::before { content: ''; position: absolute; inset-block-start: 0.35em; inset-inline-start: -7px; box-sizing: border-box; inline-size: 12px; block-size: 12px; border: 3px solid var(--rc-brand); border-radius: 50%; background: var(--rc-surface-raised); }
     ul li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rc-space-2); min-block-size: var(--rc-target); overflow-wrap: anywhere; }
     ul li button { margin-inline-start: auto; }
     .ended strong { text-decoration: line-through; }
@@ -112,7 +118,7 @@ export default class OverviewPage {
 
   protected event(e: TimelineEntry): string {
     const title = e.kind.startsWith('consent') ? this.i18n.t(CONSENT_LABEL[e.title as ConsentKind]) : (e.title ?? '');
-    return this.i18n.t(EVENT[e.kind], { title });
+    return this.i18n.t(e.kind === 'visit' && !title ? 'staff.timeline.visitOnly' : EVENT[e.kind], { title });
   }
 
   protected readonly dialog = viewChild.required(Dialog);

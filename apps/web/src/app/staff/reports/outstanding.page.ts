@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, input, resource } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { OutstandingReport } from '@rivecore/contracts';
-import { LoadState } from '@rivecore/ui';
+import { LoadState, TableCards } from '@rivecore/ui';
 import { I18n, TranslatePipe } from '@rivecore/web-core';
 import { BillingApi } from '../billing-api';
 import { ClinicStore } from '../clinic.store';
@@ -13,7 +13,7 @@ const HEADS = ['staff.bill.patient', 'staff.report.days30', 'staff.report.days60
 /** Who owes how much, and for how long. */
 @Component({
   selector: 'rc-outstanding-report',
-  imports: [LoadState, MoneyPipe, ReportFrame, RouterLink, TranslatePipe],
+  imports: [LoadState, MoneyPipe, ReportFrame, RouterLink, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <rc-report-frame [heading]="'staff.report.outstanding' | t" kind="outstanding" [period]="period()" [table]="table" [dates]="false">

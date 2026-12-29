@@ -23,13 +23,13 @@
 rc-appointment-panel {
   flex: 0 0 22rem;
   position: sticky;
-  inset-block-start: var(--rc-space-4);
-  max-block-size: calc(100dvh - 2 * var(--rc-space-4));
+  inset-block-start: calc(var(--rc-head) + var(--rc-space-4));
+  max-block-size: calc(100dvh - var(--rc-head) - 2 * var(--rc-space-4));
   overflow-y: auto;
 }
 .scroll {
   overflow: auto;
-  max-block-size: max(28rem, calc(100dvh - 17rem));
+  max-block-size: max(28rem, calc(100dvh - 20rem));
   background: var(--rc-surface-raised);
   border: 1px solid var(--rc-border);
   border-radius: var(--rc-radius-card);

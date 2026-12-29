@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, resource, signal,
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CHART_TREATMENTS, type ChartTreatment, type Service } from '@rivecore/contracts';
 import { formatMoney } from '@rivecore/domain';
-import { Alert, Dialog, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
+import { Alert, Dialog, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
 import { FormState, protectUnsaved, TranslatePipe } from '@rivecore/web-core';
 import { ClinicApi } from '../clinic-api';
 import { ClinicStore } from '../clinic.store';
@@ -16,7 +16,7 @@ const CHART_LABEL: Record<ChartTreatment, string> = {
 /** What the clinic offers. The first list comes from the kind of clinic; prices are entered in one go. */
 @Component({
   selector: 'rc-services-page',
-  imports: [Alert, Dialog, Field, Icon, InputDirective, LoadState, PackNewsView, ReactiveFormsModule, TranslatePipe],
+  imports: [Alert, Dialog, Field, Icon, InputDirective, LoadState, PackNewsView, ReactiveFormsModule, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './services.page.html',
   styles: `.group th { background: var(--rc-surface); color: var(--rc-text-muted); } .price { inline-size: 8rem; text-align: end; }`,
