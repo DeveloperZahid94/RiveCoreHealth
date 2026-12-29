@@ -3,6 +3,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Alert, Field, InputDirective, LoadState } from '@rivecore/ui';
 import { FormState, protectUnsaved, TranslatePipe } from '@rivecore/web-core';
 import { ClinicApi } from '../clinic-api';
+import { ClinicStore } from '../clinic.store';
 import { injectNotices, refill, toggle } from './shared';
 
 /** How appointments are booked and what patients hear about them. */
@@ -20,6 +21,7 @@ import { injectNotices, refill, toggle } from './shared';
         <fieldset class="rc-group">
           <legend>{{ 'staff.booking.patients' | t }}</legend>
           <label class="rc-check"><input type="checkbox" formControlName="emails" />{{ 'staff.booking.emails' | t }}</label>
+          @if (clinic.whatsapp()) {<label class="rc-check"><input type="checkbox" formControlName="whatsapp" />{{ 'staff.booking.whatsapp' | t }}</label>}
           <label class="rc-check"><input type="checkbox" formControlName="recallEmails" />{{ 'staff.booking.recallEmails' | t }}</label>
           <p class="rc-muted">{{ 'staff.booking.emailsText' | t }}</p>
         </fieldset>
@@ -40,12 +42,13 @@ import { injectNotices, refill, toggle } from './shared';
 })
 export default class BookingSettingsPage {
   private readonly api = inject(ClinicApi);
+  protected readonly clinic = inject(ClinicStore);
   private readonly notices = injectNotices();
   protected readonly toggle = toggle;
   protected readonly steps = [5, 10, 15, 20, 30, 60];
   protected readonly hours = [{ n: 72, label: 'staff.booking.days3' }, { n: 48, label: 'staff.booking.days2' }, { n: 24, label: 'staff.booking.day1' }, { n: 2, label: 'staff.booking.hours2' }];
   protected readonly settings = resource({ loader: () => this.api.settings() });
-  protected readonly form = inject(NonNullableFormBuilder).group({ slotMinutes: [15], emails: [true], recallEmails: [false], reminderHours: [[] as number[]], daySheet: [false], noShow: [false] });
+  protected readonly form = inject(NonNullableFormBuilder).group({ slotMinutes: [15], emails: [true], whatsapp: [true], recallEmails: [false], reminderHours: [[] as number[]], daySheet: [false], noShow: [false] });
   protected readonly state = new FormState(this.form);
 
   constructor() {

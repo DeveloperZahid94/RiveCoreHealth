@@ -98,6 +98,9 @@ export abstract class PasswordAuth extends RealmAuth {
 export class StaffAuth extends PasswordAuth {
   readonly realm = 'staff';
   readonly base = '';
+  /** Six digits by email instead of the password. */
+  askEmailCode = (email: string) => this.post<null>('email-code', { email });
+  enterEmailCode = (email: string, code: string) => this.step(this.post<SignInResult>('email-sign-in', { email, code }));
   /** A guest from RiveCoreHealth, with the one-minute code of the console (docs 6.6). */
   enterAsGuest = (code: string) => this.step(this.post<SignInResult>('support', { code }));
 }

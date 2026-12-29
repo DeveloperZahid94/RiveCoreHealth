@@ -30,6 +30,8 @@ const booking = z.object({
   slotMinutes: z.union([5, 10, 15, 20, 30, 60].map((n) => z.literal(n))),
   /** Confirmations and reminders to patients. */
   emails: z.boolean(),
+  /** The same by WhatsApp, to patients who agreed, where the Super Admin has set it up. */
+  whatsapp: z.boolean().default(true),
   /** "Time for your next visit", a week before a recall is due. */
   recallEmails: z.boolean(),
   /** Hours before the visit. */

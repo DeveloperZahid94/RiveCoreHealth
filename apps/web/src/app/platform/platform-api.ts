@@ -2,7 +2,7 @@ import { HttpClient, type HttpParams } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import type { CanActivateFn } from '@angular/router';
 import {
-  type Admin, type Announcement, type AnnouncementInput, API_BASE, type AuditList, type Backup, type CatalogueMedicineInput, type Category, type CategoryInput, type ClinicDelete, type ClinicDetail, type ClinicList, type ClinicOnboard, type ClinicSiteData, type Download, type Invited, type MedicinePage, type Operations, type Overview, type Plan,
+  type Admin, type Announcement, type AnnouncementInput, API_BASE, type AuditList, type Channel, type Channels, type ChannelTest, type EmailChannelInput, type PatientMessage, type WhatsappChannelInput, type Backup, type CatalogueMedicineInput, type Category, type CategoryInput, type ClinicDelete, type ClinicDetail, type ClinicList, type ClinicOnboard, type ClinicSiteData, type Download, type Invited, type MedicinePage, type Operations, type Overview, type Plan,
   type PlanInput, type PlatformMe, type PlatformRole, type Proof, type Reference, type SiteSettings, type SiteTemplate, type SiteTemplateInput, type SubscriptionPayment, type SubscriptionPaymentInput, type SupportAsk, type SupportGrant, type TenantStatus, type Usage,
 } from '@rivecore/contracts';
 import { idempotencyHeaders } from '@rivecore/web-core';
@@ -49,6 +49,9 @@ export class PlatformApi {
 
   payments = (clinic: string) => this.get<SubscriptionPayment[]>(`clinics/${clinic}/payments`);
   addPayment = (key: string, clinic: string, input: SubscriptionPaymentInput) => firstValueFrom(this.http.post<null>(this.url(`clinics/${clinic}/payments`), input, { headers: idempotencyHeaders(key) }));
+  channels = (clinic: string) => this.get<Channels>(`clinics/${clinic}/channels`);
+  saveChannel = (clinic: string, channel: Channel, input: EmailChannelInput | WhatsappChannelInput) => this.put(`clinics/${clinic}/channels/${channel}`, input);
+  testChannel = (clinic: string, channel: Channel, input: { to: string; kind: PatientMessage }) => this.post<ChannelTest>(`clinics/${clinic}/channels/${channel}/test`, input);
   usage = () => this.get<Usage[]>('usage');
 
   support = (clinic?: string) => this.get<SupportGrant[]>('support', { clinic });

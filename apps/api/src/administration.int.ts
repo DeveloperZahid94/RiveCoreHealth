@@ -89,7 +89,7 @@ beforeAll(async () => {
   await sql.connect();
   temp = await mkdtemp(join(tmpdir(), 'rc-restore-'));
   t = await startApp(db, { FILES_DIR: filesDir, PLATFORM_TWO_STEP: 'off' });
-  worker = new Worker({ db, mailer: { send: async () => true, retry: async () => undefined }, files: new DiskFileStore(filesDir), live: t.live, appUrl: 'https://app.test', logger: pino({ level: 'silent' }) });
+  worker = new Worker({ db, mailer: { send: async () => true, retry: async () => undefined }, messages: t.messages, files: new DiskFileStore(filesDir), live: t.live, appUrl: 'https://app.test', logger: pino({ level: 'silent' }) });
   owner = await enter('staff', await addTestClinic(owning, { run }));
   await addTestClinic(owning, { run: other });
   await openTestClinic(owning, run);

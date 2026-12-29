@@ -147,12 +147,28 @@ npm run dev       # start the software
 
 **A short tour:** book a visit in the portal and find it in the staff calendar. Then add a walk-in patient as the receptionist, write and sign the visit as the doctor, take the payment as the cashier, and look at the reports as the owner. (A booked patient can be checked in only on the day of the visit.)
 
-## 12.9 Not included yet
+## 12.9 Messages to patients
+
+| What happens | The patient gets |
+|---|---|
+| Reception books a visit | "Your appointment is booked" |
+| The patient asks for a time online, and the clinic wants to approve it | "We have your request" |
+| Reception confirms the visit or approves the request | "Your appointment is confirmed" |
+| The visit is moved or cancelled | The new time, or that it is cancelled |
+| The visit is near, or a check-up is due | A reminder |
+
+Email goes out from the first day. The Super Admin can give a clinic its own email service (Brevo, SendGrid, Mailgun, Postmark, Resend, or any mail server) and WhatsApp: **Clinics → the clinic → Messages**. Fill in the key, save, and press **Send a test**. WhatsApp also needs templates approved by Meta or Twilio, and goes only to patients who agreed to it.
+
+Staff can sign in without their password: **Email me a code instead** on the sign-in page.
+
+The demo clinic's patients are invented, so they get no messages. Try it with a clinic you add yourself.
+
+## 12.10 Not included yet
 
 - **Not in this version:** online payment, SMS, insurance claims, structured lab results, working offline, hospital wards.
 - **Before real patients:** an outside security test, a legal review, checks by a pharmacist, a clinician and a dentist, and a trial in two clinics. See the [Delivery Plan](09-delivery-plan.md), Phase 11.
 
-## 12.10 Read more
+## 12.11 Read more
 
 | Question | Document |
 |---|---|

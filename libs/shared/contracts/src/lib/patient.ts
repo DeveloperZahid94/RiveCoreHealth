@@ -31,6 +31,8 @@ export const identifierSchema = z.object({ kind: z.enum(IDENTIFIER_KINDS), value
 export const contactSchema = z.object({ fullName: label(160), relation: label(60), phone: optionalText(40), guardian: z.boolean() });
 export const patientInputSchema = z.object({
   ...identity, email: optionalEmail, address: optionalText(500),
+  /** Agreed to messages by WhatsApp. */
+  wantsWhatsapp: z.boolean().optional(),
   identifiers: z.array(identifierSchema).max(IDENTIFIER_KINDS.length).refine((l) => new Set(l.map((i) => i.kind)).size === l.length, { error: 'Enter each kind once' }).default([]),
   contacts: z.array(contactSchema).max(10).default([]),
 });
@@ -56,7 +58,7 @@ export const consentInputSchema = z.object({ kind: z.enum(CONSENT_KINDS), givenO
 
 export const patientSchema = z.object({
   id: z.uuid(), version: z.number().int(), mrn: z.string(), fullName: z.string(), sex: z.enum(SEXES), birthDate: z.string(), birthEstimated: z.boolean(),
-  phone: z.string(), email: z.string().nullable(), address: z.string().nullable(), status: z.enum(PATIENT_STATUSES), hasPhoto: z.boolean(),
+  phone: z.string(), email: z.string().nullable(), address: z.string().nullable(), wantsWhatsapp: z.boolean(), status: z.enum(PATIENT_STATUSES), hasPhoto: z.boolean(),
   registeredAt: z.string(), branch: z.string(), noKnownAllergies: z.boolean(), restricted: z.boolean(),
   mergedInto: z.object({ id: z.uuid(), mrn: z.string(), fullName: z.string() }).nullable(),
   identifiers: z.array(z.object({ kind: z.enum(IDENTIFIER_KINDS), value: z.string() })),

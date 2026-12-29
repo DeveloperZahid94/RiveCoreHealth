@@ -64,7 +64,7 @@ it('writes a bill once, takes payments up to what is open, and keeps its receipt
 
 it('writes what repeats by itself', async () => {
   await ok(owner, 'POST', 'expense-repeats', { branchId, category: 'utilities', payeeId: null, amount: '40', note: 'Power', everyMonths: 1, nextOn: today });
-  const worker = new Worker({ db, mailer: { send: async () => true, retry: async () => undefined }, files: new DiskFileStore(filesDir), live: t.live, appUrl: 'https://app.test', logger: pino({ level: 'silent' }) });
+  const worker = new Worker({ db, mailer: { send: async () => true, retry: async () => undefined }, messages: t.messages, files: new DiskFileStore(filesDir), live: t.live, appUrl: 'https://app.test', logger: pino({ level: 'silent' }) });
   await db.system({ requestId: 'test' }, (call) => call('sys.expenses_repeat'));
   const list = await ok(owner, 'POST', `branches/${branchId}/expenses/search`, { from: today, to: today, text: 'Power' });
   expect(list.rows).toMatchObject([{ source: 'repeat', status: 'open', due: '40.00' }]);

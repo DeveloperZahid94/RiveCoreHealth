@@ -21,8 +21,10 @@ const fails = async (res: Response) => [res.status, (await res.json()).error.cod
 const cookieOf = (res: Response) => (res.headers.get('set-cookie') ?? '').split(';')[0];
 
 async function signIn(at: string, email: string) {
+  const mine = () => t.mails.filter((m) => m.to === email.toLowerCase()), before = mine().length;
   await answer(await post(`auth/portal/${at}/code`, { email }));
-  const code = (/(\d{3}) (\d{3})/.exec(t.mails.filter((m) => m.to === email.toLowerCase()).at(-1)?.text ?? '') ?? []).slice(1).join('');
+  await vi.waitFor(() => expect(mine()).toHaveLength(before + 1)); // sent after the answer
+  const code = (/(\d{3}) (\d{3})/.exec(mine().at(-1)?.text ?? '') ?? []).slice(1).join('');
   const res = await post(`auth/portal/${at}/sign-in`, { email, code });
   return { token: (await answer(res)).accessToken as string, cookie: cookieOf(res), setCookie: res.headers.get('set-cookie') ?? '' };
 }

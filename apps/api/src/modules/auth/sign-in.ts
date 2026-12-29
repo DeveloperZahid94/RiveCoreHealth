@@ -3,12 +3,13 @@ import { toDataURL } from 'qrcode';
 import type { AuthRealm, LinkInfo, Session, SignInResult, TwoStepSetup } from '@rivecore/contracts';
 import { AppError } from '../../common/errors';
 import { assertGoodPassword, hashPassword, verifyPassword } from '../../common/security/passwords';
-import { hashRecoveryCode, hashToken, newRecoveryCodes, newToken, type SecretBox } from '../../common/security/secrets';
+import { hashRecoveryCode, hashToken, newCode, newRecoveryCodes, newToken, type SecretBox } from '../../common/security/secrets';
 import type { SessionGuard } from '../../common/security/session-guard';
 import { ACCESS_TOKEN_TTL_SECONDS, type TokenService } from '../../common/security/tokens';
 import { newTotpSecret, totpUri, verifyTotp } from '../../common/security/totp';
 import type { Call, Database } from '../../infrastructure/database/db';
-import { invitationMail, type Mailer, passwordResetMail } from '../../infrastructure/mail/mailer';
+import { codeMail, invitationMail, type Mailer, passwordResetMail } from '../../infrastructure/mail/mailer';
+import type { ClinicMessenger } from '../../infrastructure/messages/clinic-messenger';
 
 export interface Meta {
   requestId: string;
@@ -53,6 +54,7 @@ export interface SignInDeps {
   guard: SessionGuard;
   box: SecretBox;
   mailer: Mailer;
+  messages: ClinicMessenger;
   appUrl: string;
   platformTwoStep: boolean;
   checkBreaches: boolean;
@@ -74,7 +76,27 @@ export class SignIn {
     return this.d.db.system(meta, (call) => this.begin(call, account.accountId, meta));
   }
 
-  /** The password is proven. Opens the session, or asks for the second step. */
+  // ---- A code by email instead of the password. Staff only: the functions behind it look nowhere else.
+
+  /** Keyed and bound to the address, so nobody who sees the table can work the six digits out. */
+  private emailMac = (email: string, code: string) => this.d.box.mac(code, `staff sign-in\n${email.trim().toLowerCase()}`);
+  /** Not waited for, like a forgotten password: the answer never says whether the address is known. */
+  async askEmailCode(email: string, meta: Meta): Promise<void> {
+    const code = newCode();
+    const to = await this.d.db.system(meta, (call) => call<{ email: string; clinic: string; tenantId: string } | null>('sys.auth_email_code_request', email, this.emailMac(email, code)));
+    if (to) await this.d.messages.mail(to.tenantId, codeMail(to.email, to.clinic, code));
+  }
+  async withEmailCode(email: string, code: string, meta: Meta): Promise<SignInOutcome> {
+    const outcome = await this.d.db.system(meta, async (call) => {
+      const account = await call<string | null>('sys.auth_email_code_use', email, this.emailMac(email, code));
+      return account && this.begin(call, account, meta);
+    });
+    if (outcome) return outcome;
+    const message = 'This code is not right, or it is too old. Check the newest email or ask for a new code.';
+    throw new AppError(400, 'invalid_code', message, [{ path: 'code', message }]);
+  }
+
+  /** The password or the emailed code is proven. Opens the session, or asks for the second step. */
   private async begin(call: Call<'sys'>, accountId: string, meta: Meta): Promise<SignInOutcome> {
     const token = newToken();
     const r = await call<{ step: SignInResult['step']; session: DbSession; email: string; fullName: string }>('sys.auth_begin', accountId, hashToken(token), meta.device ?? null, this.d.platformTwoStep);

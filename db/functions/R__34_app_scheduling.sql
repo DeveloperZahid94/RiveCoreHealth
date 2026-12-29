@@ -207,15 +207,14 @@ BEGIN
     PERFORM core.emit('appointment.changed', jsonb_build_object('id', a.id, 'status', a.status), a.branch_id);
 END $$;
 
--- Puts an email to the patient in the queue, if the clinic sends them and there is an address.
+-- Puts a message to the patient in the queue: by email, by WhatsApp, both or none (core.reach).
 CREATE OR REPLACE FUNCTION core.appointment_mail(a sched.appointments, p_kind text) RETURNS void
 LANGUAGE sql VOLATILE
 SET search_path = pg_catalog, pg_temp
 AS $$
-    INSERT INTO core.notifications (tenant_id, branch_id, kind, appointment_id, starts_at)
-    SELECT a.tenant_id, a.branch_id, p_kind, a.id, a.starts_at FROM patient.patients p
-     WHERE p.tenant_id = a.tenant_id AND p.id = a.patient_id AND p.email IS NOT NULL AND a.starts_at > now()
-       AND (core.tenant_settings(a.tenant_id) #>> '{booking,emails}')::boolean
+    INSERT INTO core.notifications (tenant_id, branch_id, kind, appointment_id, starts_at, channel)
+    SELECT a.tenant_id, a.branch_id, p_kind, a.id, a.starts_at, r.channel FROM patient.patients p CROSS JOIN LATERAL core.reach(a.tenant_id, p_kind, p.email, p.wants_whatsapp) AS r (channel)
+     WHERE p.tenant_id = a.tenant_id AND p.id = a.patient_id AND a.starts_at > now()
 $$;
 
 -- Locks one appointment for a change of status (T-13).
@@ -434,6 +433,7 @@ DECLARE a sched.appointments%ROWTYPE := core.appointment_take(p_id, ARRAY['booke
 BEGIN
     UPDATE sched.appointments SET status = 'confirmed', needs_approval = false WHERE tenant_id = a.tenant_id AND id = a.id RETURNING * INTO a;
     PERFORM core.appointment_event(a, 'confirmed');
+    PERFORM core.appointment_mail(a, 'confirmed');
 END $$;
 
 -- p_following: also the later ones of the same series.
@@ -574,7 +574,7 @@ END $$;
 
 -- ---- Reminding by phone, recalls ------------------------------------------------------------------
 
--- Not confirmed, soon, and email cannot do it: no address, or the message did not arrive (AP-8).
+-- Not confirmed, soon, and no message can do it: no address and no WhatsApp, or it did not arrive by any way (AP-8).
 CREATE OR REPLACE FUNCTION app.reminder_list(p_branch uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
@@ -583,11 +583,13 @@ DECLARE v_hours int;
 BEGIN
     PERFORM core.assert_scheduling(p_branch, false);
     SELECT coalesce(max(x::int), 0) + 24 INTO v_hours FROM jsonb_array_elements_text(core.tenant_settings(core.current_tenant()) #> '{booking,reminderHours}') x;
-    RETURN (SELECT coalesce(jsonb_agg(core.appointment_line(a) || jsonb_build_object('emailFailed', p.email IS NOT NULL,
+    RETURN (SELECT coalesce(jsonb_agg(core.appointment_line(a) || jsonb_build_object('emailFailed', f.failed,
                         'calls', (SELECT count(*) FROM sched.appointment_events e WHERE e.tenant_id = a.tenant_id AND e.appointment_id = a.id AND e.kind = 'no_answer')) ORDER BY a.starts_at), '[]')
               FROM sched.appointments a JOIN patient.patients p ON p.tenant_id = a.tenant_id AND p.id = a.patient_id
+              CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM core.notifications n WHERE n.tenant_id = a.tenant_id AND n.appointment_id = a.id AND n.status = 'failed'
+                                     AND NOT EXISTS (SELECT 1 FROM core.notifications o WHERE o.tenant_id = n.tenant_id AND o.appointment_id = n.appointment_id AND o.kind = n.kind AND o.starts_at = n.starts_at AND o.status = 'sent')) AS failed) f
              WHERE a.tenant_id = core.current_tenant() AND a.branch_id = p_branch AND a.status = 'booked' AND a.starts_at > now() AND a.starts_at < now() + make_interval(hours => v_hours)
-               AND (p.email IS NULL OR EXISTS (SELECT 1 FROM core.notifications n WHERE n.tenant_id = a.tenant_id AND n.appointment_id = a.id AND n.status = 'failed')));
+               AND (f.failed OR (p.email IS NULL AND NOT EXISTS (SELECT 1 FROM core.reach(a.tenant_id, 'reminder', NULL, p.wants_whatsapp)))));
 END $$;
 
 CREATE OR REPLACE FUNCTION app.reminder_no_answer(p_id uuid) RETURNS void

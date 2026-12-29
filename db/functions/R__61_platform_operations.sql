@@ -52,7 +52,7 @@ AS $$
         'storageMb', (SELECT ceil(coalesce(sum(f.size_bytes), 0) / 1048576.0)::int FROM core.media_files f WHERE f.tenant_id = p_tenant), 'maxStorageMb', l.max_storage_mb,
         'patients', (SELECT count(*) FROM patient.patients p WHERE p.tenant_id = p_tenant AND p.merged_into IS NULL),
         'appointments', (SELECT count(*) FROM sched.appointments a WHERE a.tenant_id = p_tenant AND a.starts_at BETWEEN now() - interval '30 days' AND now() AND a.status NOT IN ('held', 'expired', 'cancelled')),
-        'emails', (SELECT count(*) FROM core.notifications n WHERE n.tenant_id = p_tenant AND n.status = 'sent' AND n.created_at > now() - interval '30 days'),
+        'emails', (SELECT count(*) FROM core.notifications n WHERE n.tenant_id = p_tenant AND n.channel = 'email' AND n.status = 'sent' AND n.created_at > now() - interval '30 days'),
         'lastUsedAt', (SELECT max(a.last_sign_in_at) FROM auth.accounts a JOIN core.users u ON u.id = a.user_id WHERE u.tenant_id = p_tenant AND u.support_until IS NULL))
       FROM core.tenant_limits(p_tenant) l
 $$;

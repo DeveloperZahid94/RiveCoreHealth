@@ -11,6 +11,8 @@ import { firstValueFrom } from 'rxjs';
 export class ClinicStore {
   readonly clinic = signal<Clinic | null>(null);
   readonly name = computed(() => this.clinic()?.name);
+  /** The clinic can write by WhatsApp to patients who agreed. */
+  readonly whatsapp = computed(() => !!this.clinic()?.whatsapp);
   /** Address of the clinic's website, when it has one: the logo leads there. */
   readonly website = computed(() => (this.clinic()?.website ? `/c/${this.clinic()?.slug}` : null));
   /** To hide what a person cannot use. The database decides. */

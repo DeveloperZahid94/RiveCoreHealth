@@ -7,7 +7,7 @@ import { startApp } from './testing';
 const PUBLIC = [
   'GET /health', 'GET /ready',
   ...['staff', 'platform'].flatMap((r) => ['sign-in', 'code', 'refresh', 'sign-out', 'forgot-password', 'link', 'set-password'].map((p) => `POST /auth/${r}/${p}`)),
-  'POST /auth/staff/support', 'GET /download/:id', // each only with its own short-lived proof
+  'POST /auth/staff/support', 'POST /auth/staff/email-code', 'POST /auth/staff/email-sign-in', 'GET /download/:id', // each only with its own short-lived proof
   'POST /visit/link', 'POST /visit/confirm',
   ...['code', 'sign-in', 'refresh', 'sign-out'].map((p) => `POST /auth/portal/:slug/${p}`),
   ...['', '/manifest.webmanifest', '/logo', '/practitioners/:id/photo', '/pictures/:id', '/times'].map((p) => `GET /public/clinics/:slug${p}`),
@@ -47,7 +47,7 @@ function routes(): string[] {
 }
 
 it('finds the routes it is meant to protect', () => {
-  expect(routes()).toEqual(expect.arrayContaining([...PUBLIC, 'GET /clinic', 'PUT /branches/:id', 'PUT /settings/:section', 'POST /people', 'POST /files', 'POST /patients/search', 'GET /documents/:id/file', 'PUT /practitioners/:id/schedule', 'POST /appointments', 'GET /branches/:id/live', 'GET /encounters/:id', 'POST /encounters/:id/sign', 'POST /prescriptions/:id/issue', 'POST /invoices/:id/issue', 'POST /payments', 'POST /expenses', 'GET /expense-receipts/:id', 'POST /my/attendance/in', 'GET /shifts/:id/photo/:way', 'PUT /team/:id', 'POST /leave/:id/answer', 'GET /payslips/:id', 'POST /payroll/:id/pay', 'POST /reports/export', 'POST /stock/receipts', 'POST /stock/adjustments', 'POST /prescriptions/:id/dispense', 'POST /sales', 'GET /patients/:id/dental', 'POST /treatment-plans/:id/move', 'GET /branches/:id/online', 'POST /visits', 'GET /people/:id/records', 'GET /files/:id', 'POST /plans/:id/accept', 'POST /clinics/:id/status', 'POST /logs/search', 'POST /copies', 'POST /copies/:id/download', 'POST /imports', 'POST /imports/:id/undo', 'POST /support/:id/answer', 'POST /support/:id/open', 'POST /clinics/:id/delete', 'GET /operations', 'DELETE /account/sessions/:id']));
+  expect(routes()).toEqual(expect.arrayContaining([...PUBLIC, 'GET /clinic', 'PUT /branches/:id', 'PUT /settings/:section', 'POST /people', 'POST /files', 'POST /patients/search', 'GET /documents/:id/file', 'PUT /practitioners/:id/schedule', 'POST /appointments', 'GET /branches/:id/live', 'GET /encounters/:id', 'POST /encounters/:id/sign', 'POST /prescriptions/:id/issue', 'POST /invoices/:id/issue', 'POST /payments', 'POST /expenses', 'GET /expense-receipts/:id', 'POST /my/attendance/in', 'GET /shifts/:id/photo/:way', 'PUT /team/:id', 'POST /leave/:id/answer', 'GET /payslips/:id', 'POST /payroll/:id/pay', 'POST /reports/export', 'POST /stock/receipts', 'POST /stock/adjustments', 'POST /prescriptions/:id/dispense', 'POST /sales', 'GET /patients/:id/dental', 'POST /treatment-plans/:id/move', 'GET /branches/:id/online', 'POST /visits', 'GET /people/:id/records', 'GET /files/:id', 'POST /plans/:id/accept', 'POST /clinics/:id/status', 'PUT /clinics/:id/channels/email', 'POST /clinics/:id/channels/:channel/test', 'POST /logs/search', 'POST /copies', 'POST /copies/:id/download', 'POST /imports', 'POST /imports/:id/undo', 'POST /support/:id/answer', 'POST /support/:id/open', 'POST /clinics/:id/delete', 'GET /operations', 'DELETE /account/sessions/:id']));
 });
 
 describe.each(['staff', 'platform', 'portal'] as const)('the %s realm', (area) => {

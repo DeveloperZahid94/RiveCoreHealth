@@ -25,6 +25,8 @@ export const clinicSchema = z.object({
   supportUntil: z.string().nullable(),
   /** Has a website that anybody can open. */
   website: z.boolean(),
+  /** The Super Admin has set up WhatsApp for this clinic. */
+  whatsapp: z.boolean(),
   /** Sign out after this long without activity. */
   idleMinutes: z.number().int(),
   /** The owner has put the first-run checklist away. */

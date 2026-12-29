@@ -47,6 +47,16 @@ export async function linkMailedTo(email: string, subject: string): Promise<stri
   }).toPass({ timeout: 15_000 });
   return link;
 }
+/** An email with this subject arrived; who it says it is from. */
+export async function mailed(email: string, subject: string): Promise<string> {
+  let from = '';
+  await expect(async () => {
+    const { messages } = await (await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:"${email}" subject:"${subject}"`)}`)).json();
+    expect(messages.length).toBeGreaterThan(0);
+    from = messages[0].From.Address;
+  }).toPass({ timeout: 25_000 });
+  return from;
+}
 /** On a phone the navigation is behind the menu button. */
 export const openFromMenu = async (page: Page, link: string) => {
   const menu = page.getByRole('button', { name: 'Menu', exact: true });

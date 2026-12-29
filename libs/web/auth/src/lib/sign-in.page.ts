@@ -6,6 +6,7 @@ import type { CodeStep, SignInResult } from '@rivecore/contracts';
 import { Alert, Field, InputDirective, Reveal } from '@rivecore/ui';
 import { FormState, injectPasswordAuth, TranslatePipe } from '@rivecore/web-core';
 import { AuthFrame } from './auth-frame';
+import { EmailCode } from './email-code';
 import { KnownClinic } from './known-clinic';
 import { NewPassword } from './new-password';
 import { SecondStep } from './second-step';
@@ -15,7 +16,7 @@ declare const ngDevMode: unknown;
 
 @Component({
   selector: 'rc-sign-in-page',
-  imports: [Alert, AuthFrame, Field, InputDirective, NewPassword, NgComponentOutlet, ReactiveFormsModule, Reveal, RouterLink, SecondStep, TranslatePipe],
+  imports: [Alert, AuthFrame, EmailCode, Field, InputDirective, NewPassword, NgComponentOutlet, ReactiveFormsModule, Reveal, RouterLink, SecondStep, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (own(); as o) {
@@ -28,6 +29,11 @@ declare const ngDevMode: unknown;
       <rc-auth-frame [heading]="(step.step === 'setup' ? 'auth.setup.title' : 'auth.code.title') | t">
         <rc-second-step [step]="step" (done)="enter()" />
         <button type="button" class="rc-btn rc-btn-quiet" (click)="next.set(undefined)">{{ 'auth.startAgain' | t }}</button>
+      </rc-auth-frame>
+    } @else if (byCode()) {
+      <rc-auth-frame [heading]="'auth.byCode.title' | t">
+        <rc-email-code [email]="typed()" (done)="go($event)" />
+        <button type="button" class="rc-btn rc-btn-quiet" (click)="byCode.set(false)">{{ 'auth.byCode.password' | t }}</button>
       </rc-auth-frame>
     } @else {
       <rc-auth-frame [heading]="'auth.signIn.title' | t">
@@ -42,6 +48,7 @@ declare const ngDevMode: unknown;
           </rc-field>
           <button class="rc-btn rc-btn-primary" [disabled]="state.busy()" [attr.aria-busy]="state.busy()">{{ 'auth.signIn.submit' | t }}</button>
         </form>
+        @if (auth.realm === 'staff') {<button type="button" class="rc-btn" (click)="withCode()">{{ 'auth.signIn.byCode' | t }}</button>}
         <div class="rc-row links">
           <a class="rc-btn rc-btn-quiet" [routerLink]="auth.base + '/forgot-password'">{{ 'auth.signIn.forgot' | t }}</a>
           @if (auth.realm === 'staff' && known.clinic()) {<button type="button" class="rc-btn rc-btn-quiet" (click)="known.forget()">{{ 'auth.signIn.otherClinic' | t }}</button>}
@@ -62,6 +69,9 @@ export default class SignInPage {
   protected readonly own = signal<Extract<SignInResult, { step: 'new_password' }> | undefined>(undefined);
   protected readonly form = inject(NonNullableFormBuilder).group({ email: ['', [Validators.required, Validators.email]], password: ['', Validators.required] });
   protected readonly state = new FormState(this.form);
+  /** Staff can have a code emailed instead of typing the password. */
+  protected readonly byCode = signal(false);
+  protected readonly typed = signal('');
   private readonly router = inject(Router);
   protected readonly demo = signal<Type<unknown> | undefined>(undefined);
   protected readonly demoInputs = { realm: this.auth.realm, pick: (email: string, password: string) => this.form.setValue({ email, password }) };
@@ -76,6 +86,12 @@ export default class SignInPage {
     if (!result) return;
     this.form.controls.password.reset();
     this.go(result);
+  }
+  protected withCode(): void {
+    this.typed.set(this.form.getRawValue().email.trim());
+    this.form.controls.password.reset();
+    this.state.reset();
+    this.byCode.set(true);
   }
   protected go(result: SignInResult): void {
     this.own.set(result.step === 'new_password' ? result : undefined);

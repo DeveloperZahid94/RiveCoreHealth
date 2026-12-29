@@ -233,15 +233,15 @@ BEGIN
         IF NOT coalesce((p_data ->> 'duplicateOk')::boolean, false) AND EXISTS (SELECT 1 FROM core.patient_duplicates(p_data)) THEN
             RAISE EXCEPTION 'This patient may already be registered' USING ERRCODE = 'RC409', HINT = 'possible_duplicate';
         END IF;
-        INSERT INTO patient.patients (tenant_id, branch_id, mrn, full_name, sex, birth_date, birth_estimated, phone, email, address, created_by)
+        INSERT INTO patient.patients (tenant_id, branch_id, mrn, full_name, sex, birth_date, birth_estimated, phone, email, address, wants_whatsapp, created_by)
         VALUES (v_t, v_branch, coalesce(p_data ->> 'mrn', core.next_number('patient')), btrim(p_data ->> 'fullName'), p_data ->> 'sex', v_birth, coalesce((p_data ->> 'birthEstimated')::boolean, false),
-                btrim(p_data ->> 'phone'), lower(p_data ->> 'email'), p_data ->> 'address', core.current_user_id())
+                btrim(p_data ->> 'phone'), lower(p_data ->> 'email'), p_data ->> 'address', coalesce((p_data ->> 'wantsWhatsapp')::boolean, false), core.current_user_id())
         RETURNING id, version INTO v_id, v_version;
     ELSE
         PERFORM core.assert_patient_change(p_id, 'patient.manage');
         SELECT to_jsonb(p) INTO v_old FROM patient.patients p WHERE p.tenant_id = v_t AND p.id = p_id;
         UPDATE patient.patients SET full_name = btrim(p_data ->> 'fullName'), sex = p_data ->> 'sex', birth_date = v_birth, birth_estimated = coalesce((p_data ->> 'birthEstimated')::boolean, false),
-               phone = btrim(p_data ->> 'phone'), email = lower(p_data ->> 'email'), address = p_data ->> 'address', status = coalesce(p_data ->> 'status', status)
+               phone = btrim(p_data ->> 'phone'), email = lower(p_data ->> 'email'), address = p_data ->> 'address', wants_whatsapp = coalesce((p_data ->> 'wantsWhatsapp')::boolean, wants_whatsapp), status = coalesce(p_data ->> 'status', status)
          WHERE tenant_id = v_t AND id = p_id AND version = p_version RETURNING version INTO v_version;
         IF NOT FOUND THEN PERFORM core.raise_stale(true, 'patient'); END IF;
         v_fields := ARRAY(SELECT x.key FROM patient.patients p CROSS JOIN jsonb_each(to_jsonb(p)) x
@@ -282,7 +282,7 @@ BEGIN
     RETURN (
         SELECT jsonb_build_object(
             'id', p.id, 'version', p.version, 'mrn', p.mrn, 'fullName', p.full_name, 'sex', p.sex, 'birthDate', p.birth_date, 'birthEstimated', p.birth_estimated,
-            'phone', p.phone, 'email', p.email, 'address', p.address, 'status', p.status, 'hasPhoto', p.photo_file_id IS NOT NULL,
+            'phone', p.phone, 'email', p.email, 'address', p.address, 'wantsWhatsapp', p.wants_whatsapp, 'status', p.status, 'hasPhoto', p.photo_file_id IS NOT NULL,
             'registeredAt', p.created_at, 'branch', (SELECT b.name FROM core.branches b WHERE b.tenant_id = v_t AND b.id = p.branch_id),
             'noKnownAllergies', p.no_known_allergies, 'restricted', p.restricted,
             'mergedInto', (SELECT jsonb_build_object('id', m.id, 'mrn', m.mrn, 'fullName', m.full_name) FROM patient.patients m WHERE m.tenant_id = v_t AND m.id = p.merged_into),

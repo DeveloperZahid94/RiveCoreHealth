@@ -70,5 +70,14 @@
   "auth.devices.end": "Sign out",
   "auth.devices.endLabel": "Sign out {device}",
   "auth.devices.ended": "Signed out on that device",
-  "auth.toWebsite": "See the website"
+  "auth.toWebsite": "See the website",
+  "auth.signIn.byCode": "Email me a code instead",
+  "auth.byCode.title": "Sign in with a code",
+  "auth.byCode.text": "We email you six digits. No password needed.",
+  "auth.byCode.send": "Email me a code",
+  "auth.byCode.sent": "If {email} can sign in with a code, one is on its way. It works for 5 minutes. Look in the spam folder too.",
+  "auth.byCode.again": "Send a new code",
+  "auth.byCode.againIn": "New code in {n} s",
+  "auth.byCode.other": "Other address",
+  "auth.byCode.password": "Use my password"
 }

@@ -22,6 +22,7 @@ BEGIN
             'nextStep', (SELECT jsonb_build_object('status', n.status, 'at', n.at) FROM core.next_step(t.id) n WHERE n.status IS NOT NULL AND n.at < now() + interval '30 days' AND core.has_permission('settings.manage')),
             -- Has a website that anybody can open.
             'website', core.portal_is_open(t.id),
+            'whatsapp', core.has_whatsapp(t.id),
             'supportUntil', (SELECT u.support_until FROM core.users u WHERE u.id = core.current_user_id()),
             'idleMinutes', core.tenant_settings(t.id) #> '{security,idleMinutes}',
             'setupDone', core.tenant_settings(t.id) #> '{setup,done}',

@@ -6,6 +6,9 @@ export interface Mail {
   subject: string;
   text: string;
   html: string;
+  /** Shown in front of the address, where a clinic sends through the platform's mail server; and where answers go. */
+  fromName?: string;
+  replyTo?: string;
   /** How long its link works. Without it a failed email is not tried again. */
   validMinutes?: number;
 }
@@ -20,9 +23,9 @@ export class SmtpMailer implements Mailer {
   constructor(url: string, private readonly from: string, private readonly logger: Logger, requireTLS = false) {
     this.transport = createTransport({ url, requireTLS, connectionTimeout: 5000, greetingTimeout: 5000, socketTimeout: 10_000 });
   }
-  async send({ to, subject, text, html }: Mail): Promise<boolean> {
+  async send({ to, subject, text, html, fromName, replyTo }: Mail): Promise<boolean> {
     try {
-      await this.transport.sendMail({ from: this.from, to, subject, text, html });
+      await this.transport.sendMail({ from: fromName ? { name: fromName, address: /<([^>]+)>/.exec(this.from)?.[1] ?? this.from } : this.from, to, subject, text, html, ...(replyTo ? { replyTo } : {}) });
       return true;
     } catch (err) {
       // Only the kind of failure: the message can contain the address (P-1).
@@ -65,6 +68,9 @@ export const codeMail = (to: string, clinic: string, code: string): Mail => ({
   validMinutes: 4,
 });
 
+/** From the console, to see whether the clinic's email service works. */
+export const testMail = (to: string, clinic: string): Mail => message(to, `Test email for ${clinic}`, ['This is a test. The email service of this clinic works.', 'Patients get their appointment emails from the same address.'], null, 'Nothing needs to be done.');
+
 /** What `sys.owner_mail_claim` says: about the clinic's account with us, never about patients. */
 export interface OwnerNotice {
   id: string;
@@ -105,11 +111,14 @@ export function ownerMail(n: OwnerNotice, appUrl: string): Mail {
       : n.status === 'suspended' ? `${n.clinic} will be suspended on ${day}, because the subscription is not paid.` : `From ${day} you can only look at the data of ${n.clinic}, because the subscription is not paid.`], n.status === 'suspended' ? copy : null, manage);
 }
 
-/** What `sys.notification_claim` says about one email. No names but the clinic's and, to staff, their own (P-3). */
+/** What `sys.notification_claim` says about one message. No names but the clinic's and, to staff, their own (P-3). */
 export interface AppointmentNotice {
   id: string;
+  tenantId: string;
+  channel: 'email' | 'whatsapp';
+  /** The address, or the phone number as the clinic wrote it. */
   to: string;
-  kind: 'booked' | 'moved' | 'cancelled' | 'reminder' | 'day_sheet' | 'stock' | 'requested' | 'recall';
+  kind: 'booked' | 'confirmed' | 'moved' | 'cancelled' | 'reminder' | 'day_sheet' | 'stock' | 'requested' | 'recall';
   /** The clinic's public address, when its portal is open. */
   portal: string | null;
   clinic: string;
@@ -145,6 +154,7 @@ export function appointmentMail(n: AppointmentNotice, appUrl: string, token: str
   const many = times.length > 1;
   const [subject, intro] = {
     booked: many ? ['Your appointments are booked', 'Your appointments are booked:'] : ['Your appointment is booked', 'Your appointment is booked:'],
+    confirmed: ['Your appointment is confirmed', 'Your appointment is confirmed. We expect you on:'],
     moved: ['Your appointment has a new time', 'Your appointment has a new time:'],
     cancelled: many ? ['Your appointments are cancelled', 'These appointments are cancelled:'] : ['Your appointment is cancelled', 'This appointment is cancelled:'],
     requested: ['We have your request', 'You asked for this time. The clinic will answer by email:'],
@@ -154,4 +164,10 @@ export function appointmentMail(n: AppointmentNotice, appUrl: string, token: str
   const see = n.portal && n.kind !== 'cancelled' ? { button: 'See your appointment', url: `${appUrl}/c/${n.portal}/visits` } : null;
   return message(n.to, subject, [intro, ...times.map(when), `${n.clinic}, ${n.branch}`], n.confirm ? { button: 'I will come', url: `${appUrl}/visit#${token}` } : see,
     n.kind === 'cancelled' ? `For a new appointment, please ${call}.` : `If you cannot come, please ${call}.`);
+}
+
+/** The values of a WhatsApp template, in this order: where, when, and the number to call. The same rule: nobody's name. */
+export function whatsappValues(n: AppointmentNotice): string[] {
+  const times = n.times ?? [], place = `${n.clinic}, ${n.branch}`, phone = n.phone ?? 'the clinic';
+  return n.kind === 'recall' ? [place, phone] : [place, `${times[0] ? when(times[0]) : ''}${times.length > 1 ? ` and ${times.length - 1} more` : ''}`, phone];
 }

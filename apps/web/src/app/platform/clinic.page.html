@@ -117,6 +117,7 @@
 
         @if (api.managesPlans() && !c.isDemo && c.status !== 'closed') {<rc-clinic-payments [clinic]="c" (recorded)="refresh()" />}
       </rc-tab-page>
+      @if (c.status !== 'closed') {<rc-tab-page key="messages" [label]="'platform.clinic.messagesTab' | t"><rc-clinic-messages [clinic]="c" (saved)="saves.update(one)" /></rc-tab-page>}
       @if (c.status !== 'closed') {<rc-tab-page key="support" [label]="'platform.support.title' | t">
         <section class="rc-card rc-stack" aria-labelledby="c-support"><h2 id="c-support">{{ 'platform.support.title' | t }}</h2>
           <p>{{ (c.supportBy === 'owner' ? 'platform.support.ownerDecides' : 'platform.support.weDecide') | t }}</p><rc-support-list [clinic]="c.id" /></section>

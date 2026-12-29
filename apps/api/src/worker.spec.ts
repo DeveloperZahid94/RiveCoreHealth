@@ -7,19 +7,22 @@ import type { FileStore } from './infrastructure/files/file-store';
 import { LiveUpdates } from './infrastructure/live/live-updates';
 import { appointmentMail, type AppointmentNotice, type Mail, passwordResetMail } from './infrastructure/mail/mailer';
 import { RetryingMailer } from './infrastructure/mail/retrying-mailer';
+import { ClinicMessenger } from './infrastructure/messages/clinic-messenger';
 import { Worker } from './worker';
 
-const notice: AppointmentNotice = { id: 'n1', to: 'maria@example.test', kind: 'reminder', clinic: 'Alpha', branch: 'Main', phone: '+1 555', portal: null, confirm: true, times: [{ day: '2027-01-04', time: '09:00' }] };
+const notice: AppointmentNotice = { id: 'n1', tenantId: 't1', channel: 'email', to: 'maria@example.test', kind: 'reminder', clinic: 'Alpha', branch: 'Main', phone: '+1 555', portal: null, confirm: true, times: [{ day: '2027-01-04', time: '09:00' }] };
 
 /** A database that answers from the given functions and remembers what was asked. */
-function setup(answers: Record<string, (...args: never[]) => unknown>, delivered = true) {
+function setup(answers: Record<string, (...args: never[]) => unknown>, delivered = true, fetcher: typeof fetch = () => Promise.reject(new Error('offline'))) {
   const asked: unknown[][] = [], mails: Mail[] = [], removed: string[] = [], log: string[] = [];
   const db = { system: (_m: unknown, work: (call: unknown) => unknown) => Promise.resolve(work(async (fn: string, ...args: never[]) => { asked.push([fn, ...args]); return answers[fn]?.(...args) ?? null; })) } as unknown as Database;
-  const mailer = new RetryingMailer({ send: async (m) => { mails.push(m); return delivered; } }, db, new SecretBox(randomBytes(32)));
+  const box = new SecretBox(randomBytes(32)), logger = pino({}, { write: (l) => void log.push(l) });
+  const mailer = new RetryingMailer({ send: async (m) => { mails.push(m); return delivered; } }, db, box);
+  const messages = new ClinicMessenger({ db, box, mailer, logger, production: true, fetcher });
   const live = new LiveUpdates();
   const files = { remove: async (t: string, id: string) => void removed.push(`${t}/${id}`), removeAll: async (t: string, keep: string | null) => void removed.push(`${t}/* but ${keep}`) } as FileStore;
-  const worker = new Worker({ db, mailer, files, live, appUrl: 'https://app.test', logger: pino({}, { write: (l) => void log.push(l) }) });
-  return { asked, mails, removed, log, live, mailer, worker };
+  const worker = new Worker({ db, mailer, messages, files, live, appUrl: 'https://app.test', logger });
+  return { asked, mails, removed, log, live, mailer, worker, box };
 }
 
 it('writes the email that is due, with a link only its reader knows', async () => {
@@ -124,4 +127,43 @@ it.each([
   expect(mail.subject).toBe(subject);
   expect(mail.text).toContain(text);
   expect(mail.html).not.toContain('visit#');
+});
+
+describe('a clinic with its own services', () => {
+  const brevo = (box: SecretBox) => ({ provider: 'brevo', config: { fromEmail: 'hello@alpha.test', region: 'us' }, sealed: box.encrypt('brevo-key', 't1:email') });
+
+  it('uses them, and falls back on the mail server of the platform when they refuse', async () => {
+    let left = 2, status = 201;
+    const urls: string[] = [];
+    const t = setup({ 'sys.notification_claim': () => (left-- > 0 ? notice : null), 'sys.channel_get': () => brevo(t.box) }, true, (async (url: string) => { urls.push(url); const r = new Response('{"message":"for maria@example.test"}', { status }); status = 401; return r; }) as unknown as typeof fetch);
+    await t.worker.mail();
+    expect(urls).toHaveLength(2);
+    expect(t.mails).toHaveLength(1); // only the refused one
+    expect(t.asked.filter(([fn]) => fn === 'sys.channel_result')).toEqual([['sys.channel_result', 't1', 'email', null], ['sys.channel_result', 't1', 'email', 'key_refused']]);
+    expect(t.asked.filter(([fn]) => fn === 'sys.notification_done').map((a) => a[2])).toEqual([true, true]);
+    expect(t.log.join()).toContain('key_refused');
+    expect(t.log.join()).not.toMatch(/maria|brevo-key/);
+  });
+
+  it('cannot use a key that was sealed for another clinic', async () => {
+    let left = 1;
+    const t = setup({ 'sys.notification_claim': () => (left-- > 0 ? { ...notice, tenantId: 't2' } : null), 'sys.channel_get': () => brevo(t.box) });
+    await t.worker.mail();
+    expect(t.asked).toContainEqual(['sys.channel_result', 't2', 'email', 'key_unreadable']);
+    expect(t.mails).toHaveLength(1);
+  });
+
+  it('writes by WhatsApp with where, when and the number to call, and gives up on a number that is none', async () => {
+    const due = [{ ...notice, channel: 'whatsapp', to: '98765 43210' }, { ...notice, id: 'n2', channel: 'whatsapp', to: 'none' }], bodies: string[] = [];
+    const t = setup({
+      'sys.notification_claim': () => due.shift() ?? null,
+      'sys.channel_get': () => ({ provider: 'meta', config: { country: '91', sender: '12345', templates: { reminder: { name: 'visit_reminder', language: 'en' } } }, sealed: t.box.encrypt('token', 't1:whatsapp') }),
+    }, true, (async (_url: string, init: RequestInit) => { bodies.push(String(init.body)); return new Response('{}', { status: 200 }); }) as unknown as typeof fetch);
+    await t.worker.mail();
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toMatch(/\+919876543210.*visit_reminder.*Alpha, Main.*Monday, 4 January 2027, 09:00.*\+1 555/);
+    expect(t.mails).toEqual([]);
+    expect(t.asked).toContainEqual(['sys.notification_done', 'n1', true, null, false]);
+    expect(t.asked).toContainEqual(['sys.notification_done', 'n2', false, 'bad_number', true]);
+  });
 });

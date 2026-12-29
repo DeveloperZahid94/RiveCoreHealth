@@ -211,6 +211,48 @@ BEGIN
     RETURN jsonb_build_object('step', CASE WHEN a.totp_confirmed_at IS NULL THEN 'setup' ELSE 'code' END, 'email', p.email);
 END $$;
 
+-- ---- A code by email instead of the password -----------------------------------------------
+-- For staff, where the clinic's email is on. As strong as a password link by email, which everybody has
+-- already; where two-step sign-in is on it is still asked for afterwards.
+
+-- Who to send the code to, or NULL. The API answers the same either way (P-5).
+CREATE OR REPLACE FUNCTION sys.auth_email_code_request(p_email text, p_code bytea) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE p auth.people%ROWTYPE;
+BEGIN
+    SELECT * INTO p FROM auth.people x WHERE realm = 'staff' AND email = lower(btrim(p_email)) AND active AND blocked IS NULL AND NOT temporary
+       AND NOT EXISTS (SELECT 1 FROM core.users u WHERE u.id = x.subject_id AND u.support_until IS NOT NULL)
+       AND NOT EXISTS (SELECT 1 FROM core.message_channels c WHERE c.tenant_id = x.tenant_id AND c.channel = 'email' AND NOT (c.enabled AND c.sign_in_codes));
+    IF NOT FOUND THEN RETURN NULL; END IF;
+    PERFORM 1 FROM auth.accounts WHERE id = p.account_id FOR UPDATE;
+    IF EXISTS (SELECT 1 FROM auth.sign_in_codes WHERE account_id = p.account_id AND created_at > now() - interval '30 seconds')
+       OR (SELECT count(*) FROM auth.sign_in_codes WHERE account_id = p.account_id AND created_at > now() - interval '1 hour') >= 6 THEN RETURN NULL; END IF;
+    INSERT INTO auth.sign_in_codes (account_id, code_hash, expires_at) VALUES (p.account_id, p_code, now() + interval '5 minutes');
+    RETURN jsonb_build_object('email', p.email, 'clinic', p.organisation, 'tenantId', p.tenant_id);
+END $$;
+
+-- The account whose code this is; NULL: wrong, used or too old. A wrong one counts like a wrong password.
+CREATE OR REPLACE FUNCTION sys.auth_email_code_use(p_email text, p_code bytea) RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE v uuid;
+BEGIN
+    SELECT p.account_id INTO v FROM auth.people p WHERE p.realm = 'staff' AND p.email = lower(btrim(p_email)) AND p.active AND NOT p.temporary;
+    IF v IS NULL THEN RETURN NULL; END IF;
+    PERFORM 1 FROM auth.accounts WHERE id = v AND (locked_until IS NULL OR locked_until <= now()) FOR UPDATE;
+    IF NOT FOUND THEN RETURN NULL; END IF;
+    IF EXISTS (SELECT 1 FROM auth.sign_in_codes WHERE account_id = v AND code_hash = p_code AND used_at IS NULL AND expires_at > now() AND attempts < 5) THEN
+        UPDATE auth.sign_in_codes SET used_at = now() WHERE account_id = v AND used_at IS NULL;
+        RETURN v;
+    END IF;
+    UPDATE auth.sign_in_codes SET attempts = attempts + 1 WHERE account_id = v AND used_at IS NULL AND expires_at > now();
+    PERFORM sys.auth_failed(v);
+    RETURN NULL;
+END $$;
+
 -- ---- Two-step sign-in -------------------------------------------------------------------
 
 -- The account behind an open challenge, for the API to check the code against.

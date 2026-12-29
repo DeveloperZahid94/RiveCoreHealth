@@ -5,6 +5,7 @@ import { type PatientLine, type Sex, SEXES } from '@rivecore/contracts';
 import { Alert, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
 import { FormState, protectUnsaved, TranslatePipe } from '@rivecore/web-core';
 import { ClinicApi } from '../clinic-api';
+import { ClinicStore } from '../clinic.store';
 import { injectSaved } from '../forms';
 import { PatientApi } from '../patient-api';
 import { type Birth, BirthField, validBirth } from './birth-field';
@@ -33,6 +34,7 @@ import { AgePipe, SEX_LABEL } from './patient-text';
             <rc-field [label]="'staff.patient.branch' | t" [error]="state.error('branchId')" [required]="true"><select rcInput formControlName="branchId"><option value="">{{ 'staff.choose' | t }}</option>@for (b of branches.value(); track b.id) {<option [value]="b.id">{{ b.name }}</option>}</select></rc-field>
           }
         </div>
+        @if (store.whatsapp()) {<label class="rc-check"><input type="checkbox" formControlName="wantsWhatsapp" />{{ 'staff.patient.whatsapp' | t }}</label>}
         @if (duplicates().length) {
           <section class="rc-stack" role="alert" aria-labelledby="dup">
             <h2 id="dup">{{ 'staff.patient.maybeKnown' | t }}</h2>
@@ -61,12 +63,13 @@ export default class NewPatientPage {
   private readonly clinic = inject(ClinicApi);
   private readonly router = inject(Router);
   private readonly notices = injectSaved();
+  protected readonly store = inject(ClinicStore);
   protected readonly sexes = SEXES;
   protected readonly sexLabel = SEX_LABEL;
   protected readonly branches = resource({ loader: () => this.clinic.branches() });
   protected readonly form = inject(NonNullableFormBuilder).group({
     fullName: ['', [Validators.required, Validators.minLength(2)]], sex: ['' as Sex | '', Validators.required], birth: [{ date: '', estimated: false } as Birth, validBirth],
-    phone: ['', [Validators.required, Validators.minLength(5)]], email: ['', Validators.email], branchId: ['', Validators.required],
+    phone: ['', [Validators.required, Validators.minLength(5)]], email: ['', Validators.email], wantsWhatsapp: [false], branchId: ['', Validators.required],
   });
   protected readonly state = new FormState(this.form);
   /** Patients this may be. Changing the form asks again. */

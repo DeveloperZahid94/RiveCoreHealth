@@ -12,6 +12,8 @@ const code = z.string().trim().min(6).max(40);
 export const signInSchema = z.object({ email: z.string().trim().min(1).max(254), password: z.string().min(1).max(200) });
 export const codeSchema = z.object({ challenge: token, code });
 export const forgotPasswordSchema = z.object({ email });
+/** Staff: six digits by email instead of the password. Asking for one takes the same body as a forgotten password. */
+export const emailCodeSchema = z.object({ email, code: z.string().trim().regex(/^\d{3}\s?\d{3}$/).transform((s) => s.replace(/\s/, '')) });
 export const linkSchema = z.object({ token });
 export const setPasswordSchema = z.object({ token, password: newPassword });
 export const changePasswordSchema = z.object({ currentPassword: z.string().min(1).max(200), newPassword });

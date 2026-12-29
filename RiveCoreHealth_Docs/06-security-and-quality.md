@@ -37,6 +37,8 @@ See [02-solution-architecture.md](02-solution-architecture.md) section 2.8. Addi
 - Password policy: minimum 12 characters, checked against a breached-password list, no forced rotation. The check asks Have I Been Pwned and sends only the first 5 characters of a hash. It is on in production (`PASSWORD_BREACH_CHECK`); if the service is down, the password is accepted.
 - Password change and reset end all other sessions.
 - TOTP secrets are encrypted at rest with a key held outside the database (`DATA_ENCRYPTION_KEY`). Losing the key means everyone with two-step sign-in must set it up again, so keep it with the backups' keys, not with the backups. Recovery codes are single-use and hashed.
+- A clinic's keys for its email and WhatsApp service are encrypted with the same key and never shown again (02, section 2.12).
+- Staff can sign in with a code by email instead of the password. Whoever reads the mailbox can then get in, as with a password reset link; two-step sign-in still follows where it is on.
 - Platform console: TOTP mandatory (`PLATFORM_TWO_STEP`; may be off only in development: the API does not start in production without it), optional IP allow-list, shorter session lifetime.
 - Signing out in one tab signs out the other tabs.
 - Proving it is you again (stop two-step sign-in, copy of the data, delete a clinic) needs the password and, where it is on, a code. Wrong ones count toward the lock, and a code works once.
@@ -64,7 +66,7 @@ See [02-solution-architecture.md](02-solution-architecture.md) section 2.8. Addi
 | Consent | Recorded per type, with withdrawal; marketing messages need an explicit opt-in |
 | Minimal exposure | No patient data in URLs, logs, job payloads, realtime events, error messages or analytics |
 | Staff at work | Picture and place only at the moment of a check-in, after the person agreed, seen by them and their managers, deleted after the time the clinic set (AT-2, AT-10). A person can check in without them and write why. Some countries forbid or limit this: part of the legal review |
-| Messages | Email reminders carry no clinical detail: clinic, date, time only |
+| Messages | Email and WhatsApp messages carry no clinical detail: clinic, date, time only. WhatsApp only to patients who agreed. The chosen service sees address or number: the clinic needs a data agreement with it |
 | Retention | Tenant setting with a platform minimum; archive, not delete |
 | Non-production data | Staging and development use synthetic data only |
 | Breach response | Runbook: contain, assess with audit and access logs, notify clinics, record: [11](11-runbooks.md) section 11.7 |
@@ -166,7 +168,7 @@ Two reviewers who did not write the code read it, one the database and one the A
 | Staff could merge a real record into one a stranger had made online, and the stranger would have seen it | Merging closes such links until staff confirm them |
 | A stolen session could stop two-step sign-in with the password alone | It needs a code as well, and wrong ones count |
 | Disabling a console admin left their open visit to a clinic running | It ends at once |
-| One clinic could keep all database connections busy | A limit per clinic (2.14) |
+| One clinic could keep all database connections busy | A limit per clinic (2.15) |
 | An unknown email address could be told from a known one by time | The same steps for both |
 
 **Accepted, with the reason**
@@ -175,7 +177,7 @@ Two reviewers who did not write the code read it, one the database and one the A
 |---|---|
 | Five wrong passwords lock an account for 15 minutes, so a stranger can lock somebody out | Guessing is the greater danger. "Forgot password" unlocks at once |
 | A stranger can use up the 6 portal codes an hour of an address they know | Codes already sent stay valid, and reception can book |
-| One API server | Enough for the first clinics; a restart takes seconds. The next step is in 2.15 |
+| One API server | Enough for the first clinics; a restart takes seconds. The next step is in 2.16 |
 | Style attributes are allowed by the browser's policy | Angular needs them; scripts are not allowed |
 
 **Open before launch**

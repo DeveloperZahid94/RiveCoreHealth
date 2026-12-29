@@ -49,7 +49,7 @@ New here? Read 12 first. To build, start with 1, 8 and 9.
 - **Tenancy**: a tenant is one clinic business with one or more branches. Patients are shared across a tenant's branches.
 - **Categories**: dental, general and other specialties are data packs, with the tooth chart as the one custom tool in v1.
 - **Apps**: one Angular app with three route areas (staff `/`, patient portal `/c/:slug`, Super Admin `/platform`) and one Express API in an Nx monorepo.
-- **Messages**: email only in v1, for reminders, invitations and patient sign-in codes. No SMS.
+- **Messages**: email for reminders, invitations and sign-in codes; WhatsApp for patients who agree. Each clinic can have its own service. No SMS.
 - **Database**: PostgreSQL, SQL-first. All data access through stored functions; the API role can only execute functions.
 - **Isolation**: verified token context, checks in every function, row-level security with composite keys.
 - **Infrastructure**: PostgreSQL only at v1 (job rows and a transactional outbox, served by a worker in the API). Redis when there is more than one API instance.

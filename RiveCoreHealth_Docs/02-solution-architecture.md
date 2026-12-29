@@ -42,7 +42,7 @@ Each decision has its reason, so it can be challenged on purpose instead of drif
 | Realtime | Server-sent events, fed by the outbox (2.10) |
 | Authentication | Argon2id passwords; EdDSA JWT access tokens (`jose`); opaque rotating refresh tokens; TOTP |
 | File storage | `Storage` interface: local disk in development, S3-compatible bucket in production |
-| Email | Provider adapter over SMTP; Mailpit in development. No SMS in v1 |
+| Messages | Email over SMTP or a provider's API, WhatsApp through Meta or Twilio, per clinic (2.12); Mailpit in development. No SMS in v1 |
 | Tests | Vitest (unit, API), SQL tests run as the API role, Playwright (end to end) |
 | Load tests | k6 |
 | Containers | Docker, nginx in front |
@@ -179,6 +179,7 @@ A tenant, branch or patient ID in a URL or body is only ever a *request*. It is 
 | Two-step sign-in | TOTP is mandatory for platform admins, optional for clinic staff, and can be required by the clinic for chosen roles: those people set it up at their next sign-in and cannot turn it off. `PLATFORM_TWO_STEP=off` lifts it for platform admins during development; when the setting is missing it is on |
 | Idle limit | Set by the clinic, 5 to 240 minutes, 30 by default. The app asks "still there?" in the last minute, then signs out; time while the browser was closed or asleep counts. It guards an unattended screen and runs in the browser: the server only knows the session length above |
 | Patient sign-in | Email address and one-time code, see [05](05-patient-portal.md) |
+| Staff sign-in with a code | Instead of the password: six digits by email, valid 5 minutes and once, 5 attempts, one every 30 seconds and 6 an hour. A wrong one counts like a wrong password. Two-step sign-in still follows. Not for platform admins, support visits or temporary passwords. The Super Admin can switch it off for a clinic. An unknown address gets the same answer |
 | Invitations | Staff join by a single-use email link (7 days) and set their own password. Reset links work for 30 minutes. The token is after the `#`, so it never reaches a server log |
 | Temporary password | Instead of an invitation, or for somebody who cannot get in, whoever manages the person can give a temporary password. The server makes it, shows it once and keeps only its hash; it works for 7 days. Signing in with it never opens a session: it gives a single-use token (30 minutes) to choose an own password, which has to be a different one. Giving it ends the old password, open links and sessions, and is in the audit log. Nobody can give one to themselves, and only an owner can give one to an owner |
 | Suspended clinic | Staff cannot sign in and their sessions end. The owner can sign in but only sees a notice. A closed clinic: nobody |
@@ -207,7 +208,7 @@ A tenant, branch or patient ID in a URL or body is only ever a *request*. It is 
 | Job | Trigger |
 |---|---|
 | Take events from the outbox | Every second |
-| Send appointment email; try again after 1, 4, 9 and 16 minutes, then the patient is on the "to remind" list | Every 10 seconds |
+| Send appointment email and WhatsApp; try again after 1, 4, 9 and 16 minutes, then the patient is on the "to remind" list | Every 10 seconds |
 | Retry other email (invitations, links): encrypted while it waits, dropped when its link has expired | Every 10 seconds |
 | Plan reminders and the practitioners' morning email | Every minute |
 | Release expired booking holds | Every 30 seconds |
@@ -220,7 +221,27 @@ A tenant, branch or patient ID in a URL or body is only ever a *request*. It is 
 
 The database decides what is due and hands each row to one worker, so a job can run too often but never twice. Each job reports its last success and failure to `core.job_runs`, shown in the console under Operations. Jobs are idempotent and carry only IDs. No patient data goes into job names, payload logs or error messages.
 
-## 2.12 Files and documents
+## 2.12 Message channels
+
+A clinic has two channels, email and WhatsApp (`core.message_channels`). Only the Super Admin sets them, in the console on the clinic's page, tab **Messages**.
+
+| Message to the patient | Goes out when |
+|---|---|
+| Booked | Reception books a visit, or the portal books one that needs no approval |
+| Requested | The patient asks for a visit that the clinic has to approve |
+| Confirmed | Reception confirms the visit or approves the request. Not when patients say themselves that they will come |
+| Moved, cancelled | Reception or the patient changes or cancels the visit |
+| Reminder, check-up due | At the times the clinic set |
+
+- **Who gets it.** `core.reach` alone decides: email if there is an address, WhatsApp if the clinic has it on for this message, there is a phone number and the patient agreed (`wants_whatsapp`, off until somebody ticks it).
+- **Email.** Without a setting the platform's own server sends. With one, the clinic's service sends invitations, sign-in codes and patient email in the clinic's name. If it fails, the platform's server takes the message, and the console shows what went wrong.
+- **WhatsApp.** Meta and Twilio accept a message to a patient only as a template they approved. The console takes one template per message and says which words go into it: `{{1}}` clinic and branch, `{{2}}` day and time, `{{3}}` phone of the clinic; for a check-up `{{1}}` clinic and `{{2}}` phone. There is no replacement when WhatsApp fails; email goes out separately.
+- **Keys.** Sealed with `DATA_ENCRYPTION_KEY` and bound to the clinic and channel. Nobody can read one back: the console shows the last four characters. Keys are not in copies or backups, so a restored clinic is set up again.
+- **An own SMTP server** has to be a public address in production: the API refuses private and local ones.
+- **Sending in code.** For a clinic only through `ClinicMessenger`. Its errors are short codes of ours; the words of the service are shown to the Super Admin in a test and stored nowhere.
+- **Not included.** Delivery receipts, replies of patients, WhatsApp through Brevo. Patients of demo clinics are invented and get no messages.
+
+## 2.13 Files and documents
 
 | Class | Examples | Storage | Access |
 |---|---|---|---|
@@ -231,11 +252,11 @@ The API reaches files only through `FileStore`. Today that is a folder on the se
 
 Uploads are checked by magic bytes against an allow-list (PDF, JPEG, PNG, WebP, DICOM later), size-limited, images re-encoded, and counted against the plan's storage limit. Every clinical download is written to the access log.
 
-## 2.13 Printing
+## 2.14 Printing
 
 Prescriptions, invoices, receipts, dispensing labels and visit summaries are HTML print layouts with print CSS, in A4/A5 and 80 mm receipt widths. PDFs for sharing are produced on the server from the same templates, so a printed and a shared document are identical.
 
-## 2.14 Environments and deployment
+## 2.15 Environments and deployment
 
 | Environment | Purpose |
 |---|---|
@@ -252,7 +273,7 @@ The API refuses to start in production with unsafe settings: two-step sign-in fo
 
 Migrations run from the pipeline through one runner: one run at a time, each file in its own transaction, never as a superuser.
 
-## 2.15 Scaling path
+## 2.16 Scaling path
 
 | Signal | Step |
 |---|---|

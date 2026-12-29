@@ -214,5 +214,7 @@
   "staff.log.payrollExtraCancelled": "Bonus, deduction or advance removed",
   "staff.log.payrollApproved": "Salaries approved",
   "staff.log.payrollReopened": "Salaries reopened",
-  "staff.log.payrollPaid": "Salaries paid"
+  "staff.log.payrollPaid": "Salaries paid",
+  "staff.log.channelSaved": "Email or WhatsApp service changed",
+  "staff.log.channelTested": "Test message sent by RiveCoreHealth"
 }

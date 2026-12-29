@@ -16,6 +16,7 @@ Multi-tenant clinic management. `RiveCoreHealth_Docs/` is the reference: read `0
 - Stock changes only through `core.stock_move`. A posting function calls `core.stock_lock(lines)` first, before it looks up the idempotency key (fixed lock order, no deadlocks).
 - No patient data in URLs, logs, job payloads, events or error messages. Synthetic data only.
 - Uploaded files go through `FileStore` and `cleanFile` in the API, and are served only after a database function allows it. A table that stores a patient id must be added to `app.patient_merge` and `app.patient_unmerge`.
+- Messages (docs 2.12): send for a clinic only through `ClinicMessenger`; who gets a patient message is `core.reach` alone. Keys of services are sealed, never returned, logged or stored in an error.
 - One Angular app: `apps/web/src/app/{staff,portal,platform}` are separate lazy bundles and never import each other. Shared code goes in `libs/`.
 - Portal: a function that takes a patient id calls `core.assert_patient_link(id, record)`; records also call `core.assert_fresh_code()`. What works without signing in is a `sys` function that enters the clinic through `auth.portal_enter(slug)`.
 - Do not import Zod schemas in code the web app loads first (`libs/web/core`, `libs/web/ui`, `app.*`): it triples the first load.

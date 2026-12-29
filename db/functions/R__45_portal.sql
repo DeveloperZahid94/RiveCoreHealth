@@ -360,7 +360,7 @@ BEGIN
     END IF;
     -- An earlier code keeps working for its five minutes, or a stranger could cancel it by asking for another.
     INSERT INTO auth.email_codes (tenant_id, email, code_hash, expires_at) VALUES (v_t, p_email, p_code, now() + interval '5 minutes');
-    RETURN (SELECT jsonb_build_object('clinic', name) FROM core.tenants WHERE id = v_t);
+    RETURN (SELECT jsonb_build_object('clinic', name, 'tenantId', id) FROM core.tenants WHERE id = v_t);
 END $$;
 
 -- Opens a session, and the account at the first time. NULL: wrong, used up or too old.
@@ -416,6 +416,8 @@ BEGIN
         'address', (SELECT p.address FROM patient.portal_links l JOIN patient.patients p ON p.tenant_id = l.tenant_id AND p.id = l.patient_id WHERE l.tenant_id = a.tenant_id AND l.account_id = a.id AND l.relation = 'self' AND l.ended_at IS NULL),
         'wantsReminders', coalesce((SELECT bool_and(p.wants_reminders) FROM core.portal_links() l JOIN patient.patients p ON p.tenant_id = l.tenant_id AND p.id = l.patient_id), true),
         'wantsRecalls', coalesce((SELECT bool_and(p.wants_recalls) FROM core.portal_links() l JOIN patient.patients p ON p.tenant_id = l.tenant_id AND p.id = l.patient_id), true),
+        'wantsWhatsapp', coalesce((SELECT bool_and(p.wants_whatsapp) FROM core.portal_links() l JOIN patient.patients p ON p.tenant_id = l.tenant_id AND p.id = l.patient_id), false),
+        'whatsapp', core.has_whatsapp(a.tenant_id),
         'people', (SELECT coalesce(jsonb_agg(jsonb_build_object('patientId', p.id, 'fullName', p.full_name, 'birthDate', p.birth_date, 'relation', l.relation, 'verified', l.verified_at IS NOT NULL, 'closed', core.portal_grown_up(l))
                                              ORDER BY l.relation <> 'self', l.id), '[]')
                      FROM patient.portal_links l JOIN patient.patients p ON p.tenant_id = l.tenant_id AND p.id = l.patient_id WHERE l.tenant_id = a.tenant_id AND l.account_id = a.id AND l.ended_at IS NULL))
@@ -489,10 +491,10 @@ BEGIN
     UPDATE patient.portal_accounts SET phone = btrim(p_data ->> 'phone') WHERE tenant_id = v_t AND id = core.current_account();
     FOR v_id IN
         UPDATE patient.patients p SET phone = CASE WHEN l.relation = 'self' OR p.phone = v_old THEN btrim(p_data ->> 'phone') ELSE p.phone END, address = CASE WHEN l.relation = 'self' THEN nullif(btrim(p_data ->> 'address'), '') ELSE p.address END,
-               wants_reminders = (p_data ->> 'wantsReminders')::boolean, wants_recalls = (p_data ->> 'wantsRecalls')::boolean
+               wants_reminders = (p_data ->> 'wantsReminders')::boolean, wants_recalls = (p_data ->> 'wantsRecalls')::boolean, wants_whatsapp = coalesce((p_data ->> 'wantsWhatsapp')::boolean, p.wants_whatsapp)
           FROM core.portal_links() l WHERE p.tenant_id = v_t AND p.id = l.patient_id RETURNING p.id
     LOOP
-        PERFORM core.audit('patient.updated', 'patient', v_id, '{"fields": ["phone", "address", "wants_reminders", "wants_recalls"]}');
+        PERFORM core.audit('patient.updated', 'patient', v_id, '{"fields": ["phone", "address", "wants_reminders", "wants_recalls", "wants_whatsapp"]}');
     END LOOP;
 END $$;
 
@@ -745,7 +747,7 @@ BEGIN
     IF NOT a.needs_approval THEN RETURN; END IF; -- somebody was faster
     UPDATE sched.appointments SET needs_approval = false WHERE tenant_id = a.tenant_id AND id = a.id RETURNING * INTO a;
     PERFORM core.appointment_event(a, 'approved');
-    PERFORM core.appointment_mail(a, 'booked');
+    PERFORM core.appointment_mail(a, 'confirmed');
     PERFORM core.emit('portal.changed', '{}', a.branch_id);
 END $$;
 

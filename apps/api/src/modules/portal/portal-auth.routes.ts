@@ -7,10 +7,11 @@ import { hashToken, newCode, newToken, type SecretBox } from '../../common/secur
 import type { SessionGuard } from '../../common/security/session-guard';
 import { ACCESS_TOKEN_TTL_SECONDS, type TokenService } from '../../common/security/tokens';
 import type { Database } from '../../infrastructure/database/db';
-import { codeMail, type Mailer } from '../../infrastructure/mail/mailer';
+import { codeMail } from '../../infrastructure/mail/mailer';
+import type { ClinicMessenger } from '../../infrastructure/messages/clinic-messenger';
 import { slugParam } from './public.routes';
 
-export interface PortalAuthDeps { db: Database; tokens: TokenService; guard: SessionGuard; box: SecretBox; mailer: Mailer }
+export interface PortalAuthDeps { db: Database; tokens: TokenService; guard: SessionGuard; box: SecretBox; messages: ClinicMessenger }
 interface PatientSession { sessionId: string; subjectId: string; tenantId: string; fullName: string; email: string; expiresAt: string; codeAt: string }
 
 const COOKIE = 'rc_patient';
@@ -24,7 +25,7 @@ const badCode = () => {
  * /auth/portal/{clinic}/...: a code by email instead of a password (docs 5.5). An account
  * belongs to one clinic, so its cookie travels to that clinic's address only.
  */
-export function portalAuthRoutes({ db, tokens, guard, box, mailer }: PortalAuthDeps, production: boolean) {
+export function portalAuthRoutes({ db, tokens, guard, box, messages }: PortalAuthDeps, production: boolean) {
   const router = Router();
   const at = '/auth/portal/:slug';
   const options = (slug: string): CookieOptions => ({ httpOnly: true, secure: production, sameSite: 'strict', path: `${API_BASE}/auth/portal/${slug}` });
@@ -43,8 +44,8 @@ export function portalAuthRoutes({ db, tokens, guard, box, mailer }: PortalAuthD
 
   router.post(`${at}/code`, asking, async (req, res) => {
     const slug = slugParam(req), { email } = portalCodeRequestSchema.parse(req.body), code = newCode();
-    const { clinic } = await db.system(requestMeta(req), (call) => call<{ clinic: string }>('sys.portal_code_request', slug, email, mac(slug, email, code)));
-    void mailer.send(codeMail(email, clinic, code)); // the same answer in the same time for every address
+    const { clinic, tenantId } = await db.system(requestMeta(req), (call) => call<{ clinic: string; tenantId: string }>('sys.portal_code_request', slug, email, mac(slug, email, code)));
+    void messages.mail(tenantId, codeMail(email, clinic, code)); // the same answer in the same time for every address
     res.status(202).end();
   });
   router.post(`${at}/sign-in`, ...trying, async (req, res) => {

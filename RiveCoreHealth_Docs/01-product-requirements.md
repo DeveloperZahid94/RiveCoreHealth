@@ -26,8 +26,8 @@ The earlier baseline tried to cover hospitals (wards, beds, nursing, emergency, 
 | Billing, payments and expenses | Patient deposits, cashier shifts | |
 | Attendance, leave and salaries of the staff | Payroll taxes, bank files, shift planning | Statutory payroll |
 | Patient portal with online booking | Tenant custom domains | |
-| Reports, email notifications, audit | Native mobile apps | |
-| | SMS and WhatsApp messages | |
+| Reports, notifications by email and WhatsApp, audit | Native mobile apps | |
+| | SMS messages | |
 
 In v1, lab and imaging results are handled as uploaded patient documents attached to the visit.
 
@@ -138,6 +138,7 @@ Requirement IDs are used in the delivery plan and in test names.
 | SA-14 | Subscription lifecycle with stepped access: past due, read-only, suspended. A clinic is never cut off from reading its records without warning. See [10](10-workflows-and-operations.md) section 10.3 |
 | SA-15 | Create demo clinics filled with synthetic data for sales and training |
 | SA-16 | Manage website templates (design, colours, words, kind of clinic) and give one to a clinic. See [05](05-patient-portal.md) section 5.11 |
+| SA-17 | Set the email service and the WhatsApp service of one clinic, and send a test. See [02](02-solution-architecture.md) section 2.12 |
 
 ### Clinic setup (CS)
 
@@ -340,7 +341,7 @@ See [05-patient-portal.md](05-patient-portal.md).
 
 | ID | Requirement |
 |---|---|
-| NA-1 | Email through a provider adapter; templates per clinic with safe placeholders. The adapter interface leaves room for SMS later |
+| NA-1 | Patients are told by email, and by WhatsApp where the clinic has it and the patient agreed: booked, requested, confirmed, moved, cancelled, reminder, check-up due. Which service sends is set per clinic (SA-17) |
 | NA-2 | In-app notifications for staff |
 | NA-3 | Audit log of every change: who, what, when, branch, before and after for key fields |
 | NA-4 | Access log of who opened a patient's clinical record |
@@ -444,7 +445,7 @@ These do not block the build. Defaults are in place.
 | Decision | Default until confirmed |
 |---|---|
 | Launch country and health-data law | Privacy-by-design baseline in [06](06-security-and-quality.md); legal review before go-live |
-| Email provider | Email over SMTP through an adapter; a transactional email service is chosen in Phase 4. SMS is not in v1 |
+| Message services | The platform's own email server for every clinic, unless the Super Admin sets another service for it: Brevo, SendGrid, Mailgun, Postmark, Resend or an SMTP server. WhatsApp through Meta or Twilio. SMS is not in v1 |
 | Online payment provider | Not in v1. Payments are recorded by staff |
 | Diagnosis coding | Free text with optional ICD-10 |
 | Medicine master list | Seeded generic list that each clinic edits |

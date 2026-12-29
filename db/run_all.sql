@@ -26,6 +26,7 @@
 \i db/migrations/V019__temporary_password.sql
 \i db/migrations/V020__clinic_currency.sql
 \i db/migrations/V021__person_modules.sql
+\i db/migrations/V022__message_channels.sql
 \i db/functions/R__10_core_helpers.sql
 \i db/functions/R__20_sys_auth.sql
 \i db/functions/R__25_accounts_for_clinics.sql
@@ -56,6 +57,7 @@
 \i db/functions/R__56_demo_clinic.sql
 \i db/functions/R__60_platform.sql
 \i db/functions/R__61_platform_operations.sql
+\i db/functions/R__62_platform_channels.sql
 \i db/seed/R__10_reference_data.sql
 \i db/seed/R__15_clinical_reference.sql
 \i db/seed/R__20_category_packs.sql

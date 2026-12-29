@@ -6,3 +6,4 @@ export * from './lib/csv';
 export * from './lib/stock';
 export * from './lib/teeth';
 export * from './lib/imports';
+export * from './lib/phone';

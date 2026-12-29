@@ -1,15 +1,18 @@
 import type { Logger } from 'pino';
+import type { PatientMessage } from '@rivecore/contracts';
 import { hashToken, newToken } from './common/security/secrets';
 import type { Call, Database } from './infrastructure/database/db';
 import { type ExportJob, writeExport } from './infrastructure/exports/clinic-export';
 import type { FileStore } from './infrastructure/files/file-store';
 import type { LiveEvent, LiveUpdates } from './infrastructure/live/live-updates';
-import { appointmentMail, type AppointmentNotice, ownerMail, type OwnerNotice } from './infrastructure/mail/mailer';
+import { appointmentMail, type AppointmentNotice, ownerMail, type OwnerNotice, whatsappValues } from './infrastructure/mail/mailer';
 import type { RetryingMailer } from './infrastructure/mail/retrying-mailer';
+import type { ClinicMessenger } from './infrastructure/messages/clinic-messenger';
 
 export interface WorkerDeps {
   db: Database;
   mailer: Pick<RetryingMailer, 'send' | 'retry'>;
+  messages: Pick<ClinicMessenger, 'mail' | 'whatsapp'>;
   files: FileStore;
   live: LiveUpdates;
   appUrl: string;
@@ -53,8 +56,13 @@ export class Worker {
       const token = newToken();
       const notice = await this.system((call) => call<AppointmentNotice | null>('sys.notification_claim', hashToken(token)));
       if (!notice) break;
-      const sent = await this.d.mailer.send(appointmentMail(notice, this.d.appUrl, token));
-      await this.system((call) => call('sys.notification_done', notice.id, sent));
+      if (notice.channel === 'whatsapp') {
+        const sent = await this.d.messages.whatsapp(notice.tenantId, notice.to, notice.kind as PatientMessage, whatsappValues(notice));
+        await this.system((call) => call('sys.notification_done', notice.id, sent.ok, sent.ok ? null : sent.error, !sent.ok && !!sent.final));
+      } else {
+        const sent = await this.d.messages.mail(notice.tenantId, appointmentMail(notice, this.d.appUrl, token));
+        await this.system((call) => call('sys.notification_done', notice.id, sent));
+      }
     }
     while (!this.stopped) {
       const notice = await this.system((call) => call<OwnerNotice | null>('sys.owner_mail_claim'));

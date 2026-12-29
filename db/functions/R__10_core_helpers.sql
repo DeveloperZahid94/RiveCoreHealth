@@ -264,7 +264,7 @@ AS $$
     FROM core.tenants t CROSS JOIN jsonb_each('{
         "profile":  {"legalName": null, "taxNumber": null, "phone": null, "email": null, "website": null},
         "security": {"idleMinutes": 30, "twoStepRoles": [], "supportBy": "owner"},
-        "booking":  {"slotMinutes": 15, "reminderHours": [24], "emails": true, "recallEmails": false, "daySheet": false, "noShow": false},
+        "booking":  {"slotMinutes": 15, "reminderHours": [24], "emails": true, "whatsapp": true, "recallEmails": false, "daySheet": false, "noShow": false},
         "portal":   {"open": false, "approval": false, "prices": false, "noticeHours": 2, "daysAhead": 60, "cancelHours": 24, "dailyLimit": 2, "guardianAge": 18, "policy": null},
         "site":     {"template": null, "look": null, "team": true, "texts": {}, "sections": [], "blocks": [], "pictures": {}},
         "paper":    {"design": "classic", "color": "teal", "teeth": true, "plan": true, "prices": true},
@@ -275,6 +275,26 @@ AS $$
         "attendance": {"selfie": true, "location": true, "ask": true, "keepDays": 90, "weeklyOff": [7], "from": "09:00", "to": "18:00", "lateMinutes": 10, "halfBelow": 4, "overtimeAfter": 9, "dayRate": "working"},
         "setup":    {"done": false}}') d
     WHERE t.id = p_tenant
+$$;
+
+-- Has the Super Admin set up WhatsApp for this clinic?
+CREATE OR REPLACE FUNCTION core.has_whatsapp(p_tenant uuid) RETURNS boolean
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$ SELECT EXISTS (SELECT 1 FROM core.message_channels c WHERE c.tenant_id = p_tenant AND c.channel = 'whatsapp' AND c.enabled) $$;
+
+-- How a patient hears about this: 'email', 'whatsapp', both or neither. The Super Admin sets the channels up, the clinic
+-- chooses what it sends, the patient agrees to WhatsApp.
+CREATE OR REPLACE FUNCTION core.reach(p_tenant uuid, p_kind text, p_email text, p_whatsapp boolean) RETURNS SETOF text
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+    SELECT x.channel
+      FROM (SELECT core.tenant_settings(p_tenant) -> 'booking' AS b) s
+     CROSS JOIN (VALUES ('email', 'emails'), ('whatsapp', 'whatsapp')) AS x (channel, setting)
+      LEFT JOIN core.message_channels c ON c.tenant_id = p_tenant AND c.channel = x.channel
+     WHERE CASE x.channel WHEN 'email' THEN p_email IS NOT NULL AND coalesce(c.enabled, true) ELSE p_whatsapp AND c.enabled AND p_kind = ANY (c.kinds) END
+       AND CASE WHEN p_kind = 'recall' THEN (s.b ->> 'recallEmails')::boolean AND (x.channel = 'email' OR (s.b ->> 'whatsapp')::boolean) ELSE (s.b ->> x.setting)::boolean END
 $$;
 
 -- Teeth are stored in FDI numbers. "Universal" is 1 to 32 and A to T.

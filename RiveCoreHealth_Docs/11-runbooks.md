@@ -125,7 +125,7 @@ Change a secret when somebody who knew it leaves, or when it may have been seen.
 | `RIVECORE_OWNER_PASSWORD`, `POSTGRES_SUPERUSER_PASSWORD` | The same, for `rivecore_owner` and `postgres` | Nothing |
 | `SMTP_URL` | New password at the email provider | Nothing: waiting email goes out later |
 | `BACKUP_KEY` | New value. **Keep the old one** until the last set made with it is gone, 30 days | Nothing |
-| `DATA_ENCRYPTION_KEY` | Avoid it unless it leaked. It locks the secrets of authenticator apps and email that waits | Everybody with two-step sign-in needs a recovery code, or a reset by the clinic's owner or another Super Admin. Email that waited is not sent |
+| `DATA_ENCRYPTION_KEY` | Avoid it unless it leaked. It locks the secrets of authenticator apps, the clinics' keys for email and WhatsApp, and email that waits | Enter the keys again on each clinic's Messages tab; until then its email goes out through the platform's server and its WhatsApp messages do not. Everybody with two-step sign-in needs a recovery code, or a reset by the clinic's owner or another Super Admin. Email that waited is not sent |
 
 Leaked database password or key: change it first, then go to 11.7.
 

@@ -19,6 +19,7 @@ import type { Database } from './infrastructure/database/db';
 import type { FileStore } from './infrastructure/files/file-store';
 import type { LiveUpdates } from './infrastructure/live/live-updates';
 import type { Mailer } from './infrastructure/mail/mailer';
+import type { ClinicMessenger } from './infrastructure/messages/clinic-messenger';
 import { importRoutes } from './modules/administration/import.routes';
 import { administrationRoutes } from './modules/administration/administration.routes';
 import { accountRoutes, authRoutes } from './modules/auth/auth.routes';
@@ -40,6 +41,7 @@ import { portalAuthRoutes } from './modules/portal/portal-auth.routes';
 import { portalRoutes } from './modules/portal/portal.routes';
 import { publicRoutes } from './modules/portal/public.routes';
 import { operationsRoutes } from './modules/platform/operations.routes';
+import { channelRoutes } from './modules/platform/channels.routes';
 import { platformRoutes } from './modules/platform/platform.routes';
 import { schedulingRoutes, visitRoutes } from './modules/scheduling/scheduling.routes';
 
@@ -48,13 +50,14 @@ export interface AppDeps {
   db: Database;
   tokens: TokenService;
   mailer: Mailer;
+  messages: ClinicMessenger;
   files: FileStore;
   box: SecretBox;
   live: LiveUpdates;
   logger: Logger;
 }
 
-export function createApp({ env, db, tokens, mailer, files, box, live, logger }: AppDeps) {
+export function createApp({ env, db, tokens, mailer, messages, files, box, live, logger }: AppDeps) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', env.TRUST_PROXY);
@@ -98,7 +101,7 @@ export function createApp({ env, db, tokens, mailer, files, box, live, logger }:
   const production = env.NODE_ENV === 'production';
   const guard = new SessionGuard(db);
   const deps: SignInDeps = {
-    db, tokens, guard, mailer, box, appUrl: env.APP_URL,
+    db, tokens, guard, mailer, messages, box, appUrl: env.APP_URL,
     platformTwoStep: env.PLATFORM_TWO_STEP === 'on',
     checkBreaches: env.PASSWORD_BREACH_CHECK ? env.PASSWORD_BREACH_CHECK === 'on' : production,
   };
@@ -119,10 +122,10 @@ export function createApp({ env, db, tokens, mailer, files, box, live, logger }:
   api.use('/portal', authenticate(tokens, guard, 'patient'));
   api.use('/staff', importRoutes(db)); // files with many rows: its own limit
   api.use(compression(), express.json({ limit: '100kb' }));
-  api.use(authRoutes('staff', staff, production), authRoutes('platform', platform, production), visitRoutes(db, production), publicRoutes(db, files, production), portalAuthRoutes({ db, tokens, guard, box, mailer }, production));
+  api.use(authRoutes('staff', staff, production), authRoutes('platform', platform, production), visitRoutes(db, production), publicRoutes(db, files, production), portalAuthRoutes({ db, tokens, guard, box, messages }, production));
   api.use('/staff', accountRoutes('staff', staff, production), clinicRoutes(db), setupRoutes(db, files), staffRoutes(db, guard, staff), patientRoutes(db, files), schedulingRoutes(db, guard, live), clinicalRoutes(db, files), billingRoutes(db), expenseRoutes(db, files), teamRoutes(db, files), inventoryRoutes(db), pharmacyRoutes(db), dentalRoutes(db), portalInboxRoutes(db, files), administrationRoutes(db, guard, staff, downloads, production));
   api.use('/portal', portalRoutes(db, files, guard, production));
-  api.use('/platform', accountRoutes('platform', platform, production), platformRoutes(db, guard, staff, platform), operationsRoutes(db, files, guard, platform, downloads, production));
+  api.use('/platform', accountRoutes('platform', platform, production), platformRoutes(db, guard, staff, platform), operationsRoutes(db, files, guard, platform, downloads, production), channelRoutes(db, box, messages, production));
 
   app.use(API_BASE, api);
   app.use(notFoundHandler);

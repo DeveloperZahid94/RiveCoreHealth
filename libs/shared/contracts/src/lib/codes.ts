@@ -167,3 +167,14 @@ export type RxColor = (typeof RX_COLORS_LIST)[number];
 /** People who sign in with a password. Patients use a code by email (Phase 9). */
 export type AuthRealm = 'staff' | 'platform';
 export const PASSWORD_MIN = 12;
+
+/** Services a clinic can send with, set by the Super Admin (docs 2.12). */
+export const EMAIL_PROVIDERS = ['platform', 'brevo', 'sendgrid', 'mailgun', 'postmark', 'resend', 'smtp'] as const;
+export type EmailProvider = (typeof EMAIL_PROVIDERS)[number];
+export const WHATSAPP_PROVIDERS = ['meta', 'twilio'] as const;
+export type WhatsappProvider = (typeof WHATSAPP_PROVIDERS)[number];
+export const CHANNELS = ['email', 'whatsapp'] as const;
+export type Channel = (typeof CHANNELS)[number];
+/** The messages to patients. */
+export const PATIENT_MESSAGES = ['booked', 'confirmed', 'moved', 'cancelled', 'requested', 'reminder', 'recall'] as const;
+export type PatientMessage = (typeof PATIENT_MESSAGES)[number];

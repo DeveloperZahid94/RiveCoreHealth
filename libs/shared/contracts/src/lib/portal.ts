@@ -54,7 +54,7 @@ export const portalCodeSchema = z.object({ email, code: z.string().trim().regex(
 
 // ---- The account and its people
 export const portalMeSchema = z.object({
-  email: z.string(), fullName: z.string().nullable(), phone: z.string().nullable(), address: z.string().nullable(), wantsReminders: z.boolean(), wantsRecalls: z.boolean(),
+  email: z.string(), fullName: z.string().nullable(), phone: z.string().nullable(), address: z.string().nullable(), wantsReminders: z.boolean(), wantsRecalls: z.boolean(), wantsWhatsapp: z.boolean(), /** The clinic can send by WhatsApp. */ whatsapp: z.boolean(),
   people: z.array(z.object({
     patientId: z.uuid(), fullName: z.string(), birthDate: z.string(), relation: z.enum(PORTAL_RELATIONS), /** The clinic has confirmed that the account may see the record. */ verified: z.boolean(),
     /** Old enough to have an account of their own. */ closed: z.boolean(),
@@ -67,7 +67,7 @@ export const portalPersonInputSchema = z.object({
   phone: z.union([z.literal('').transform(() => null), text(40, 5)]).nullish().transform((v) => v ?? null), /** Whoever books for somebody else. */ holderName: optionalText(160),
 }).refine((p) => p.relation !== 'self' || p.phone, { path: ['phone'], message: 'Enter a phone number' });
 export type PortalPersonInput = z.input<typeof portalPersonInputSchema>;
-export const portalMeInputSchema = z.object({ phone: text(40, 5), address: optionalText(500), wantsReminders: z.boolean(), wantsRecalls: z.boolean() });
+export const portalMeInputSchema = z.object({ phone: text(40, 5), address: optionalText(500), wantsReminders: z.boolean(), wantsRecalls: z.boolean(), wantsWhatsapp: z.boolean().optional() });
 export type PortalMeInput = z.input<typeof portalMeInputSchema>;
 
 // ---- Appointments

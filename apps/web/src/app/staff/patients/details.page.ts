@@ -42,7 +42,7 @@ export default class DetailsPage {
   });
   protected readonly form = this.fb.group({
     fullName: ['', [Validators.required, Validators.minLength(2)]], sex: ['unknown' as Sex], birth: [{ date: '', estimated: false } as Birth, validBirth],
-    phone: ['', [Validators.required, Validators.minLength(5)]], email: ['', Validators.email], address: [''], status: ['active' as PatientStatus],
+    phone: ['', [Validators.required, Validators.minLength(5)]], email: ['', Validators.email], wantsWhatsapp: [false], address: [''], status: ['active' as PatientStatus],
     identifiers: this.fb.group<Record<IdentifierKind, string>>({ national_id: '', passport: '', insurance: '', other: '' }),
     contacts: this.fb.array([this.contact()]),
   });

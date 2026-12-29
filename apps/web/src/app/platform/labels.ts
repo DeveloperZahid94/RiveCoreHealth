@@ -51,6 +51,8 @@ export const ACTION_LABEL: Record<string, string> = {
   'category.saved': 'platform.action.categorySaved',
   'medicine.saved': 'platform.action.medicineSaved',
   'site_template.saved': 'platform.action.siteTemplateSaved',
+  'clinic.channel_saved': 'platform.action.channelSaved',
+  'clinic.channel_tested': 'platform.action.channelTested',
   'clinic.website_given': 'platform.action.websiteGiven',
   'clinic.website_changed': 'platform.action.websiteChanged',
   'clinic.website_picture': 'platform.action.websitePicture',

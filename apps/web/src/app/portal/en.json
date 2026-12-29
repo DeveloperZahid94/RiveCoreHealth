@@ -244,8 +244,8 @@
   "portal.me.contact": "How we reach you",
   "portal.me.email": "Email",
   "portal.me.address": "Address",
-  "portal.me.reminders": "Remind me of visits by email",
-  "portal.me.recalls": "Tell me by email when a check-up is due",
+  "portal.me.reminders": "Remind me of visits",
+  "portal.me.recalls": "Tell me when a check-up is due",
   "portal.me.save": "Save",
   "portal.me.saved": "Saved",
   "portal.me.signedIn": "Signed in",
@@ -318,5 +318,6 @@
   "portal.site.openUntil": "Open now, until {time}",
   "portal.site.opensAt": "Closed now, opens at {time}",
   "portal.site.opensOn": "Closed now, opens {day} at {time}",
-  "portal.site.closedNow": "Closed now"
+  "portal.site.closedNow": "Closed now",
+  "portal.me.whatsapp": "Write to me by WhatsApp on this number too"
 }

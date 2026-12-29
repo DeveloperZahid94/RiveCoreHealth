@@ -162,8 +162,9 @@
   "staff.portalBox.unverified": "Appointments only",
   "staff.portalBox.closed": "Closed: old enough for an own account",
   "staff.portalBox.check": "Check",
-  "staff.portalBox.reminders": "Gets reminders by email",
+  "staff.portalBox.reminders": "Gets reminders",
   "staff.portalBox.noReminders": "Wants no reminders",
-  "staff.portalBox.recalls": "Gets emails about check-ups",
-  "staff.portalBox.noRecalls": "Wants no emails about check-ups"
+  "staff.portalBox.recalls": "Is told when a check-up is due",
+  "staff.portalBox.noRecalls": "Wants no messages about check-ups",
+  "staff.patient.whatsapp": "Agreed to messages by WhatsApp on this number"
 }

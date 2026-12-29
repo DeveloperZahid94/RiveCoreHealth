@@ -9,9 +9,10 @@ import type { Database } from './infrastructure/database/db';
 import { DiskFileStore } from './infrastructure/files/file-store';
 import { LiveUpdates } from './infrastructure/live/live-updates';
 import type { Mail } from './infrastructure/mail/mailer';
+import { ClinicMessenger } from './infrastructure/messages/clinic-messenger';
 
 /** Test helper: the real app on a random port, with throwaway keys. */
-export async function startApp(db: Database, settings: NodeJS.ProcessEnv = {}) {
+export async function startApp(db: Database, settings: NodeJS.ProcessEnv = {}, fetcher?: typeof fetch) {
   const pem = generateKeyPairSync('ed25519', {
     privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
     publicKeyEncoding: { type: 'spki', format: 'pem' },
@@ -27,12 +28,15 @@ export async function startApp(db: Database, settings: NodeJS.ProcessEnv = {}) {
   const mails: Mail[] = [];
   const mailer = { send: async (mail: Mail) => mails.push(mail) > 0 };
   const live = new LiveUpdates();
-  const app = createApp({ env, db, tokens, mailer, live, box: new SecretBox(env.DATA_ENCRYPTION_KEY), files: new DiskFileStore(env.FILES_DIR), logger: pino({ level: 'info' }, { write: (line) => void log.push(line) }) });
+  const box = new SecretBox(env.DATA_ENCRYPTION_KEY), logger = pino({ level: 'info' }, { write: (line) => void log.push(line) });
+  // Without a `fetcher` no test can reach a real message service.
+  const messages = new ClinicMessenger({ db, box, mailer, logger, production: false, fetcher: fetcher ?? (() => Promise.reject(new Error('No service in tests'))) });
+  const app = createApp({ env, db, tokens, mailer, messages, live, box, files: new DiskFileStore(env.FILES_DIR), logger });
   const server = app.listen(0);
   await new Promise((r) => server.once('listening', r));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {
-    app, tokens, log, mails, live,
+    app, tokens, log, mails, live, mailer, messages,
     request: (method: string, path: string, token?: string, body?: unknown, headers: Record<string, string> = {}) =>
       fetch(base + path, {
         method,

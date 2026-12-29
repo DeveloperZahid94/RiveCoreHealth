@@ -94,6 +94,7 @@ Staff and platform admins. Each account belongs to exactly one of the two: a `us
 | `sessions` | Device label, last used, end |
 | `refresh_tokens` | Hashed; the family of a session, for reuse detection |
 | `one_time_tokens` | Invitations, password resets, choosing an own password after a temporary one, and the step between password and code: hashed, single-use, with expiry |
+| `sign_in_codes` | Codes by email for staff: keyed hash, attempts, expiry (V022) |
 
 Failed sign-ins and locks are written to the audit log of the clinic or the platform, not to a table of their own.
 
@@ -105,8 +106,9 @@ Failed sign-ins and locks are written to the audit log of the clinic or the plat
 | `access_log` | Append-only. Who opened which patient's clinical record |
 | `outbox` | Events for realtime and jobs, claimed with `FOR UPDATE SKIP LOCKED` |
 | `media_files` | MIME, size, SHA-256, who uploaded it, what it is used as (set once). The bytes are in the file store under tenant and file id |
-| `notifications` | Email about appointments: kind, appointment, time it speaks of, status, attempts, hash of the confirm link. The text is written when it is sent, from what is true then; nothing personal is stored |
+| `notifications` | Email and WhatsApp messages about appointments: channel, kind, appointment, time it speaks of, status, attempts, hash of the confirm link. The text is written when it is sent, from what is true then; nothing personal is stored |
 | `mail_retries` | Other email that could not be sent, encrypted, with an expiry |
+| `message_channels` | Email and WhatsApp service of a clinic: provider, settings, sealed key and its last four characters, which messages, last success and failure (V022). `rivecore_exec` can read only whether a channel is on and for what |
 | `exports` | Copies of a clinic's or one patient's data, and backups before deletion: who asked, status, size, checksum, row counts, until when. The archive is in the file store |
 | `support_grants` | Requests to look into a clinic: who, why, how long, whether with patients, who answered |
 | `subscription_payments`, `owner_mails` | What the clinic paid for the product, entered by hand; warnings to owners, sent once |
@@ -134,7 +136,7 @@ Failed sign-ins and locks are written to the audit log of the clinic or the plat
 
 | Table | Notes |
 |---|---|
-| `patients` | MRN, name, sex, date of birth (or estimated flag), phone, email, address, photo, status, registering branch, "no known allergies" (asked, and none), `restricted`, `merged_into` |
+| `patients` | MRN, name, sex, date of birth (or estimated flag), phone, email, address, photo, status, registering branch, "no known allergies" (asked, and none), `restricted`, `merged_into`, `wants_whatsapp` (agreed to messages there) |
 | `identifiers` | National ID, passport, insurance, other: one of each. National ID and passport are unique in the clinic |
 | `contacts` | Emergency contact, next of kin, guardian |
 | `health_items` | One table for allergies, alerts, conditions, current medication, operations, family and social history: a kind, a name, a detail, a severity for allergies. Ended, never deleted |

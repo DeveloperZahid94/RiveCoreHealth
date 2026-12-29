@@ -1,6 +1,6 @@
 import { type CookieOptions, type Request, type Response, Router } from 'express';
 import {
-  API_BASE, type AuthRealm, changePasswordSchema, codeSchema, confirmCodeSchema, confirmPasswordSchema, deviceSchema,
+  API_BASE, type AuthRealm, changePasswordSchema, codeSchema, confirmCodeSchema, confirmPasswordSchema, deviceSchema, emailCodeSchema,
   forgotPasswordSchema, linkInfoSchema, linkSchema, proofSchema, setPasswordSchema, signInSchema, supportCodeSchema, type TwoStepState,
 } from '@rivecore/contracts';
 import { idParam, requestMeta } from '../../common/http';
@@ -81,6 +81,15 @@ export function authRoutes(realm: AuthRealm, signIn: SignIn, production: boolean
     answer(res, await signIn.setPassword(token, password, meta(req)));
   });
   if (realm === 'staff') {
+    router.post(`${at}/email-code`, ...limits, async (req, res) => {
+      const { email } = forgotPasswordSchema.parse(req.body);
+      void signIn.askEmailCode(email, meta(req)).catch(() => req.log.error('A sign-in code could not be made'));
+      res.status(202).end();
+    });
+    router.post(`${at}/email-sign-in`, ...limits, async (req, res) => {
+      const { email, code } = emailCodeSchema.parse(req.body);
+      answer(res, await signIn.withEmailCode(email, code, meta(req)));
+    });
     router.post(`${at}/support`, ...limits, async (req, res) => {
       answer(res, await signIn.withSupportCode(supportCodeSchema.parse(req.body).code, meta(req)));
     });

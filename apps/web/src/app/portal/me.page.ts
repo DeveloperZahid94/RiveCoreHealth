@@ -31,7 +31,8 @@ import { DayPipe, RELATION } from './portal-text';
             <rc-field [label]="'portal.person.phone' | t" [error]="state.error('phone')" [required]="true"><input rcInput type="tel" autocomplete="tel" maxlength="40" formControlName="phone" /></rc-field>
             <rc-field [label]="'portal.me.address' | t" [error]="state.error('address')"><textarea rcInput rows="3" autocomplete="street-address" maxlength="500" formControlName="address"></textarea></rc-field>
             <div><label class="rc-check"><input type="checkbox" formControlName="wantsReminders" />{{ 'portal.me.reminders' | t }}</label>
-              <label class="rc-check"><input type="checkbox" formControlName="wantsRecalls" />{{ 'portal.me.recalls' | t }}</label></div>
+              <label class="rc-check"><input type="checkbox" formControlName="wantsRecalls" />{{ 'portal.me.recalls' | t }}</label>
+              @if (m.whatsapp) {<label class="rc-check"><input type="checkbox" formControlName="wantsWhatsapp" />{{ 'portal.me.whatsapp' | t }}</label>}</div>
             <div><button class="rc-btn rc-btn-primary" [disabled]="state.busy()" [attr.aria-busy]="state.busy()">{{ 'portal.me.save' | t }}</button></div>
           </form>
         }
@@ -56,14 +57,14 @@ export default class MePage {
   protected readonly adding = signal(false);
   protected readonly leaving = signal(false);
   private readonly dialog = viewChild.required<Dialog>('dialog');
-  protected readonly form = inject(NonNullableFormBuilder).group({ phone: ['', [Validators.required, Validators.minLength(5)]], address: [''], wantsReminders: [true], wantsRecalls: [true] });
+  protected readonly form = inject(NonNullableFormBuilder).group({ phone: ['', [Validators.required, Validators.minLength(5)]], address: [''], wantsReminders: [true], wantsRecalls: [true], wantsWhatsapp: [false] });
   protected readonly state = new FormState(this.form);
 
   constructor() {
     effect(() => {
       if (!this.me.hasValue() || this.form.dirty) return;
-      const { phone, address, wantsReminders, wantsRecalls } = this.me.value();
-      this.form.reset({ phone: phone ?? '', address: address ?? '', wantsReminders, wantsRecalls });
+      const { phone, address, wantsReminders, wantsRecalls, wantsWhatsapp } = this.me.value();
+      this.form.reset({ phone: phone ?? '', address: address ?? '', wantsReminders, wantsRecalls, wantsWhatsapp });
     });
   }
   protected added(): void {

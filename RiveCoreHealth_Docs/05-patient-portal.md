@@ -14,7 +14,7 @@ The portal is the `/c/:slug` area of the one Angular app. It is a separate lazy 
 | PP-6 | See issued prescriptions and documents the clinic has released |
 | PP-7 | See invoices and outstanding balance |
 | PP-8 | Update contact details and notification preferences |
-| PP-9 | Receive confirmations and reminders by email |
+| PP-9 | Receive confirmations and reminders by email, and by WhatsApp where the clinic offers it and the patient agrees |
 | PP-11 | Find the clinic through a modern website that works on every screen size, and sign in there to "My page": next visit, balance, estimates to answer |
 | PP-12 | Download a prescription as a PDF file, and any X-ray or document the clinic has released, at any time: from "My page", from the visit it belongs to, or from Records |
 | PP-10 | Online payment *(later)* |

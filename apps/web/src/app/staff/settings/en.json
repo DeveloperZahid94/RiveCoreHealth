@@ -252,9 +252,9 @@
   "staff.booking.title": "Booking",
   "staff.booking.step": "Times are offered every",
   "staff.booking.stepHint": "Also the lines of the calendar.",
-  "staff.booking.patients": "Emails to patients",
+  "staff.booking.patients": "Messages to patients",
   "staff.booking.emails": "Email patients about booking, changes and cancellation, and send reminders",
-  "staff.booking.emailsText": "The emails name the clinic, the day and the time, never the service or the practitioner.",
+  "staff.booking.emailsText": "The messages name the clinic, the day and the time, never the service or the practitioner.",
   "staff.booking.reminders": "Reminders (up to 3)",
   "staff.booking.days3": "3 days before",
   "staff.booking.days2": "2 days before",
@@ -324,7 +324,7 @@
   "staff.chart.extracted": "Extracted",
   "staff.chart.bridge": "Part of a bridge",
   "staff.chart.implant": "Implant",
-  "staff.booking.recallEmails": "Email patients when a check-up is due",
+  "staff.booking.recallEmails": "Tell patients when a check-up is due",
   "staff.branch.portal": "Patients can book here online",
   "staff.person.about": "About, for the booking page",
   "staff.person.aboutHint": "Two or three sentences patients can read.",
@@ -397,5 +397,6 @@
   "staff.rxDesign.plan": "Treatment plan",
   "staff.rxDesign.prices": "Prices in the treatment plan",
   "staff.rxDesign.alsoText": "The pharmacy sees them too. Only plans that were shown to the patient appear.",
-  "staff.rxDesign.preview": "This is how it will look"
+  "staff.rxDesign.preview": "This is how it will look",
+  "staff.booking.whatsapp": "Also by WhatsApp, to patients who agreed to it"
 }
