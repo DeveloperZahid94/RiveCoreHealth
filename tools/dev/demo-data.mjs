@@ -269,6 +269,50 @@ async function addPatientFiles() {
   return files.length + 1;
 }
 
+/** Attendance, leave and salaries of the staff: last month paid, this month running. Added once, with the modules switched on. */
+async function addTeam() {
+  const tenant = await one(`SELECT id FROM core.tenants WHERE slug = 'demo'`);
+  if (await one('SELECT user_id FROM hr.people WHERE tenant_id = $1 LIMIT 1', [tenant])) return 0;
+  await db.query(`INSERT INTO core.tenant_features (tenant_id, feature_code, enabled) SELECT $1, f, true FROM unnest(ARRAY['expenses', 'attendance', 'payroll']) f ON CONFLICT (tenant_id, feature_code) DO UPDATE SET enabled = true`, [tenant]);
+  await as('app.tenant_id', tenant);
+  const user = (email) => one('SELECT id FROM core.users WHERE tenant_id = $1 AND email = $2', [tenant, email]);
+  await as('app.user_id', await user('owner@demo.test'));
+  const branchId = (await call('app.branch_list')).find((b) => b.name === 'Main')?.id, { version, attendance } = await call('app.settings_get');
+  if (!branchId) return 0;
+  await call('app.settings_update', version, 'attendance', { ...attendance, weeklyOff: [6, 7] });
+  const day = (n, from = Date.now()) => new Date(from + n * 86_400_000).toISOString().slice(0, 10), today = day(0), thisMonth = `${today.slice(0, 7)}-01`, lastMonth = `${day(-1, Date.parse(thisMonth)).slice(0, 7)}-01`;
+  await call('app.team_place_set', branchId, { lat: 40.7128, lng: -74.006, radius: 200 }); // a public square
+  await call('app.holiday_set', `${Number(today.slice(0, 4)) + 1}-01-01`, "New Year's Day", [branchId]);
+  const team = [['dentist', 'monthly', '6200', null], ['doctor', 'monthly', '5800', null], ['manager', 'monthly', '3900', null], ['reception', 'monthly', '2400', '18'], ['pharmacy', 'daily', '140', null], ['cashier', 'hourly', '16.50', '22']];
+  let n = 0;
+  for (const [i, [name, kind, rate, overtimeRate]] of team.entries()) {
+    const id = await user(`${name}@demo.test`);
+    if (!id) continue;
+    await call('app.team_person_save', id, null, { attendance: true, again: name !== 'cashier', branchId, startedOn: lastMonth, endedOn: null, weeklyOff: null, from: null, to: null });
+    await call('app.pay_save', id, null, { kind, rate, overtimeRate, extraDays: false, additions: name === 'manager' ? [{ name: 'Phone', amount: '40' }] : [], deductions: kind === 'monthly' ? [{ name: 'Pension', amount: '120' }] : [] });
+    for (let d = lastMonth, k = 0; d < today; d = day(1, Date.parse(d)), k++) {
+      if ([0, 6].includes(new Date(d).getUTCDay()) || (k + i * 5) % 23 === 9) continue; // now and then somebody is absent
+      const late = (k * 7 + i * 3) % 11 === 0 ? 35 : (k + i) % 6, away = (k + i) % 19 === 4;
+      await db.query(`INSERT INTO hr.shifts (tenant_id, user_id, branch_id, day, in_at, out_at, in_lat, in_lng, in_accuracy, in_away_m, in_note) VALUES ($1, $2, $3, $4::date, ($4::date + time '08:55' + make_interval(mins => $5)) AT TIME ZONE 'UTC', ($4::date + time '18:02' + make_interval(mins => $6)) AT TIME ZONE 'UTC', $7, -74.006, 12, $8, 'The camera of this computer is broken')`,
+        [tenant, id, branchId, d, late, (k * 5 + i) % 25, away ? 40.7328 : 40.7129, away ? 2224 : 11]);
+      n++;
+    }
+  }
+  const types = (await call('app.team_list')).types, paid = types.find((t) => t.paid), leave = (from, days, note) => ({ typeId: paid.id, firstDay: day(from), lastDay: day(from + days), halfDay: false, note });
+  if (paid) {
+    const monday = ((8 - new Date().getUTCDay()) % 7) + 14, reception = await user('reception@demo.test'), cashier = await user('cashier@demo.test');
+    if (reception) await call('app.leave_add', reception, leave(monday, 4, 'Family holiday'));
+    if (cashier) {
+      await as('app.user_id', cashier);
+      await call('app.leave_ask', leave(monday + 1, 1, 'Moving house'));
+      await as('app.user_id', await user('owner@demo.test'));
+    }
+  }
+  const run = await call('app.payroll_approve', branchId, lastMonth), { methods } = await call('app.payroll_get', branchId, lastMonth);
+  await call('app.payroll_pay', run, (await call('app.payroll_get', branchId, lastMonth)).run.version, today, methods[0].id);
+  return n;
+}
+
 /** The clinic, set up through the same functions the app uses. */
 async function addClinic() {
   const tenant = (await call('plat.tenant_create', {
@@ -329,9 +373,9 @@ try {
       WHERE admin_id = $3 OR user_id IN (${users})`, [staff, hash, admin]);
   const patients = await addPatients(), appointments = await addAppointments(), visits = await addVisits(), stock = await addStock(), invoices = await addBilling(), teeth = await addTeeth();
   await openPortal();
-  const files = await addPatientFiles();
+  const files = await addPatientFiles(), days = await addTeam();
   await db.query('COMMIT');
-  console.log(`${isNew ? 'Demo clinic added' : 'The demo clinic was already there; sign-in repaired'}. ${patients} patients and ${appointments} appointments and ${visits} visits and ${invoices} invoices and ${stock} batches and ${teeth} marks on teeth and ${files} files for a patient added. ${rowCount} accounts, password: ${accounts.password}`);
+  console.log(`${isNew ? 'Demo clinic added' : 'The demo clinic was already there; sign-in repaired'}. ${patients} patients and ${appointments} appointments and ${visits} visits and ${invoices} invoices and ${stock} batches and ${teeth} marks on teeth and ${files} files for a patient and ${days} days at work added. ${rowCount} accounts, password: ${accounts.password}`);
   console.log('Patient portal: http://localhost:4300/c/demo as maria.lopez@patients.demo.test (sign-in codes arrive at http://localhost:8027)');
 } catch (e) {
   console.error(e);

@@ -61,7 +61,7 @@ export class ShortcutList {
   protected readonly store = inject(ClinicStore);
 }
 
-const TOPIC: [string, string][] = [['/appointments', 'appointments'], ['/patients', 'patients'], ['/visits', 'visits'], ['/billing', 'billing'], ['/pharmacy', 'pharmacy'], ['/inventory', 'stock'], ['/reports', 'reports'], ['/settings', 'settings']];
+const TOPIC: [string, string][] = [['/appointments', 'appointments'], ['/patients', 'patients'], ['/visits', 'visits'], ['/billing', 'billing'], ['/pharmacy', 'pharmacy'], ['/inventory', 'stock'], ['/reports', 'reports'], ['/expenses', 'expenses'], ['/my', 'time'], ['/team', 'team'], ['/settings', 'settings']];
 
 /** Listens on every staff page. Letters typed into a field, or while a dialog is open, are only letters. */
 @Component({

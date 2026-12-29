@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject, resource, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SITE_DESIGNS, SITE_LOOKS, type SiteDesign, type SiteLook, type SiteTemplate } from '@rivecore/contracts';
-import { Alert, DESIGN_LABEL, Dialog, Field, Icon, InputDirective, LoadState, LOOK_LABEL, sitePicture, SiteWords, siteWords, siteWordsForm } from '@rivecore/ui';
+import { Alert, Dialog, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
 import { FormState, I18n, ToastService, TranslatePipe } from '@rivecore/web-core';
+import { DESIGN_LABEL, LOOK_LABEL, sitePicture, SiteWords, siteWords, siteWordsForm } from '@rivecore/web-site';
 import { PlatformApi } from './platform-api';
 
 /** The templates clinics choose their website from (docs 5.11): a design, colours and words. */

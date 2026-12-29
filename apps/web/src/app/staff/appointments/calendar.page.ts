@@ -195,5 +195,4 @@ export default class CalendarPage {
     this.data.reload();
     this.panel()?.refresh();
   }
-  protected label = (a: Calendar['appointments'][number]) => `${a.from} ${a.patient.fullName}, ${a.service}, ${this.i18n.t(statusOf(a).label)}`;
 }

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { workspaceRoot } from '@nx/devkit';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { addPrescription, addTestClinic, addVisitToBill, closedLongAgo, openTestClinic, openTestPortal, remindNow, writePrescription } from '../../../tools/db/test-data.mjs';
+import { addPrescription, addTestClinic, addVisitToBill, closedLongAgo, giveModules, openTestClinic, openTestPortal, remindNow, writePrescription } from '../../../tools/db/test-data.mjs';
 
 export const PASSWORD = 'copper lantern drift';
 const MAIL = process.env['MAIL_URL'] ?? 'http://localhost:8027';
@@ -87,6 +87,8 @@ export const newClinic = async (page: Page, planCode?: string) => {
 };
 /** The same clinic, ready to work, with the links that sign its people in. */
 export const openClinicFor = (run: string) => openTestClinic(process.env['DATABASE_MIGRATION_URL'] as string, run);
+/** What the Super Admin switches on for one clinic. */
+export const modules = (run: string, ...features: string[]) => giveModules(process.env['DATABASE_MIGRATION_URL'] as string, run, ...features);
 /** Only the receptionist's. */
 export const openClinic = async (run: string) => `/set-password#${(await openClinicFor(run)).receptionist}`;
 export const sendReminder = (run: string) => remindNow(process.env['DATABASE_MIGRATION_URL'] as string, run);

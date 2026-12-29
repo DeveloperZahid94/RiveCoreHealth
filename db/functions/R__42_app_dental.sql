@@ -83,6 +83,26 @@ AS $$
              WHERE i.tenant_id = p.tenant_id AND i.plan_id = p.id) t
 $$;
 
+-- What goes on a prescription beside the medicines, if the clinic wants it: the teeth as they were on that day, without the notes,
+-- and the treatment plans the patient was given. Never a draft.
+CREATE OR REPLACE FUNCTION core.rx_dental(r emr.prescriptions) RETURNS jsonb
+LANGUAGE plpgsql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE s jsonb := core.tenant_settings(r.tenant_id); v_day date := (r.issued_at AT TIME ZONE core.branch_tz(r.branch_id))::date;
+BEGIN
+    IF NOT core.has_feature('dental') THEN RETURN NULL; END IF;
+    RETURN jsonb_build_object('numbering', s #>> '{dental,numbering}', 'day', v_day,
+        'conditions', (SELECT coalesce(jsonb_agg(jsonb_build_object('code', c.code, 'name', c.name, 'slot', c.slot, 'symbol', c.symbol, 'treatment', c.treatment, 'covers', c.covers) ORDER BY c.position), '[]') FROM emr.dental_conditions c),
+        'records', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'tooth', d.tooth, 'surfaces', to_jsonb(d.surfaces), 'code', d.condition_code, 'day', d.day, 'removedOn', x.day, 'thisVisit', d.encounter_id = r.encounter_id AND d.encounter_id IS NOT NULL) ORDER BY d.day, d.id), '[]')
+                      FROM emr.dental_records d LEFT JOIN emr.dental_records x ON x.tenant_id = d.tenant_id AND x.removes_id = d.id
+                     WHERE d.tenant_id = r.tenant_id AND d.patient_id = r.patient_id AND d.removes_id IS NULL AND d.day <= v_day AND (s #> '{paper,teeth}')::boolean),
+        'plans', (SELECT coalesce(jsonb_agg(jsonb_build_object('name', x.l -> 'name', 'status', x.l -> 'status', 'day', coalesce(x.l ->> 'presentedOn', x.l ->> 'day'), 'net', x.l -> 'net', 'tax', x.l -> 'tax', 'total', x.l -> 'total',
+                                 'items', (SELECT coalesce(jsonb_agg(jsonb_build_object('phase', i -> 'phase', 'name', i -> 'name', 'tooth', i -> 'tooth', 'surfaces', i -> 'surfaces', 'chartCode', i -> 'chartCode', 'toothText', i -> 'toothText', 'quantity', i -> 'quantity', 'amount', i -> 'amount', 'doneOn', i -> 'doneOn') ORDER BY n), '[]')
+                                             FROM jsonb_array_elements(x.l -> 'items') WITH ORDINALITY AS e (i, n))) ORDER BY x.id DESC), '[]')
+                    FROM (SELECT p.id, core.plan_line(p) AS l FROM emr.treatment_plans p WHERE p.tenant_id = r.tenant_id AND p.patient_id = r.patient_id AND p.status IN ('presented', 'accepted') AND (s #> '{paper,plan}')::boolean ORDER BY p.id DESC LIMIT 3) x));
+END $$;
+
 -- The patient first, then the plan, like everything else about a patient.
 CREATE OR REPLACE FUNCTION core.plan_take(p_id uuid, p_version int) RETURNS emr.treatment_plans
 LANGUAGE plpgsql VOLATILE

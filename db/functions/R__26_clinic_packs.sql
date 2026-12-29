@@ -49,6 +49,9 @@ BEGIN
         (p_tenant, 'patient', 'P-'), (p_tenant, 'invoice', 'INV-'), (p_tenant, 'receipt', 'RCT-'), (p_tenant, 'purchase_order', 'PO-'), (p_tenant, 'prescription', 'RX-'), (p_tenant, 'credit_note', 'CN-');
     INSERT INTO bill.payment_methods (tenant_id, name, kind) VALUES
         (p_tenant, 'Cash', 'cash'), (p_tenant, 'Card', 'card'), (p_tenant, 'Bank transfer', 'transfer');
+    INSERT INTO bill.expense_categories (tenant_id, code, name) VALUES
+        (p_tenant, 'rent', 'Rent'), (p_tenant, 'salaries', 'Salaries'), (p_tenant, 'utilities', 'Utilities'), (p_tenant, 'supplies', 'Supplies'), (p_tenant, 'other', 'Other');
+    INSERT INTO hr.leave_types (tenant_id, name, paid, days_per_year) VALUES (p_tenant, 'Annual leave', true, 12), (p_tenant, 'Sick leave', true, 8), (p_tenant, 'Unpaid leave', false, NULL);
 END $$;
 
 COMMIT;

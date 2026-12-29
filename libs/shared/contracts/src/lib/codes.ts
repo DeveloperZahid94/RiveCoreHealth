@@ -5,7 +5,7 @@ export const PERMISSIONS = [
   'appointment.manage', 'appointment.overbook',
   'emr.view', 'emr.vitals', 'emr.write', 'emr.sign', 'rx.write', 'rx.view',
   'pharmacy.dispense', 'inventory.view', 'inventory.manage', 'inventory.adjust',
-  'billing.create', 'billing.collect', 'billing.discount', 'billing.refund', 'expense.manage',
+  'billing.create', 'billing.collect', 'billing.discount', 'billing.refund', 'expense.manage', 'attendance.manage', 'payroll.manage',
   'report.operations', 'report.own', 'report.finance', 'audit.view',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
@@ -23,13 +23,11 @@ export type PaymentKind = (typeof PAYMENT_KINDS)[number];
 export const NUMBER_KINDS = ['patient', 'prescription', 'invoice', 'receipt', 'credit_note', 'purchase_order'] as const;
 export type NumberKind = (typeof NUMBER_KINDS)[number];
 
-export const EXPENSE_CATEGORIES = ['rent', 'salaries', 'utilities', 'supplies', 'other'] as const;
-export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 /** From the amounts, except the first two. `credited`: taken back in full. */
 export const INVOICE_STATUSES = ['draft', 'void', 'issued', 'partly_paid', 'paid', 'credited'] as const;
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
 /** Reports that can be saved as a file. */
-export const REPORT_KINDS = ['revenue', 'collections', 'outstanding', 'profit', 'prescriptions', 'stock', 'expiry', 'movement', 'purchases', 'pharmacy', 'controlled', 'appointments', 'patients', 'branches', 'trends'] as const;
+export const REPORT_KINDS = ['revenue', 'collections', 'outstanding', 'profit', 'prescriptions', 'stock', 'expiry', 'movement', 'purchases', 'pharmacy', 'controlled', 'appointments', 'patients', 'branches', 'trends', 'expenses', 'attendance', 'salaries'] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 
 export const SEXES = ['female', 'male', 'other', 'unknown'] as const;
@@ -93,7 +91,7 @@ export type PlanStatus = (typeof PLAN_STATUSES)[number];
 export const PLAN_ACTIONS = ['present', 'reopen', 'accept', 'decline', 'stop', 'void', 'revise'] as const;
 export type PlanAction = (typeof PLAN_ACTIONS)[number];
 
-export const FEATURES = ['appointments', 'emr', 'dental', 'inventory', 'pharmacy', 'billing', 'portal', 'reports'] as const;
+export const FEATURES = ['appointments', 'emr', 'dental', 'inventory', 'pharmacy', 'billing', 'portal', 'reports', 'expenses', 'attendance', 'payroll'] as const;
 export type Feature = (typeof FEATURES)[number];
 
 /** What was changed, or which records were opened. */
@@ -126,8 +124,41 @@ export type SiteDesign = (typeof SITE_DESIGNS)[number];
 export const SITE_LOOKS = ['pearl', 'midnight', 'mint', 'rose'] as const;
 export type SiteLook = (typeof SITE_LOOKS)[number];
 /** The words of a website and how long each may be. */
-export const SITE_TEXTS = { headline: 70, intro: 200, techTitle: 50, techText: 300, smileTitle: 50, smileText: 200, closing: 70 } as const;
+export const SITE_TEXTS = {
+  headline: 70, intro: 200, treatmentsTitle: 50, techTitle: 50, techText: 300, smileTitle: 50, smileText: 200, promise1Title: 40, promise1Text: 160, promise2Title: 40, promise2Text: 160, promise3Title: 40, promise3Text: 160,
+  teamTitle: 50, contactTitle: 50, contactText: 200, closing: 70, closingText: 100,
+} as const;
 export type SiteText = keyof typeof SITE_TEXTS;
+/** The parts of a website under its first screen, in the order they start with. A clinic turns them off, moves them and puts its own between them. */
+export const SITE_SECTIONS = ['treatments', 'technology', 'change', 'promises', 'team', 'contact', 'closing'] as const;
+export type SiteSectionKey = (typeof SITE_SECTIONS)[number];
+/** The simple design has only these of them. */
+export const SIMPLE_SECTIONS: readonly SiteSectionKey[] = ['treatments', 'team', 'contact'];
+/** Parts that a clinic adds itself: a picture with text, a gallery, questions with answers. */
+export const SITE_BLOCKS = ['story', 'gallery', 'faq'] as const;
+export type SiteBlockKind = (typeof SITE_BLOCKS)[number];
+/** Places for a picture of the clinic instead of the template's. A treatment has the place of its id. */
+export const SITE_PLACES = ['hero', 'technology', 'before', 'after', 'promise1', 'promise2', 'promise3'] as const;
+export type SitePlace = (typeof SITE_PLACES)[number];
+
+export interface SiteSection { id: string; on: boolean }
+/** The parts in the clinic's order. New ones of the design, which it has not seen yet, stand where the design has them. */
+export function siteSections(saved: readonly SiteSection[], blocks: readonly { id: string }[], known: readonly string[] = SITE_SECTIONS): SiteSection[] {
+  const all = [...known, ...blocks.map((b) => b.id)], kept = saved.filter((s, i) => all.includes(s.id) && saved.findIndex((x) => x.id === s.id) === i);
+  for (const id of all) {
+    if (kept.some((s) => s.id === id)) continue;
+    const before = known.slice(0, Math.max(0, known.indexOf(id))).reverse().find((k) => kept.some((s) => s.id === k));
+    kept.splice(before ? kept.findIndex((s) => s.id === before) + 1 : known.includes(id) ? 0 : kept.length, 0, { id, on: true });
+  }
+  return kept;
+}
+
+
+/** How a prescription looks on paper: libs/web/paper. */
+export const RX_DESIGNS = ['classic', 'wave', 'column', 'ribbon', 'elegant', 'fresh'] as const;
+export type RxDesign = (typeof RX_DESIGNS)[number];
+export const RX_COLORS_LIST = ['teal', 'ocean', 'violet', 'rose', 'forest', 'gold'] as const;
+export type RxColor = (typeof RX_COLORS_LIST)[number];
 
 /** People who sign in with a password. Patients use a code by email (Phase 9). */
 export type AuthRealm = 'staff' | 'platform';

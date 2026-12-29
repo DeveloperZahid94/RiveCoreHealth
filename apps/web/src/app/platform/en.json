@@ -351,5 +351,11 @@
   "platform.sites.first": "The first that fits this kind of clinic",
   "platform.sites.giveNow": "Give this template",
   "platform.action.siteTemplateSaved": "Website template saved",
-  "platform.action.websiteGiven": "Website template given to a clinic"
+  "platform.action.websiteGiven": "Website template given to a clinic",
+  "platform.action.websiteChanged": "Website of a clinic changed",
+  "platform.action.websitePicture": "Website picture of a clinic changed",
+  "platform.website.title": "Website of {name}",
+  "platform.website.text": "Everything this clinic's website shows. The clinic can change it too, and sees your changes in its activity log.",
+  "platform.website.see": "See the website",
+  "platform.website.edit": "Edit the website"
 }

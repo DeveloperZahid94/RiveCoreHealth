@@ -15,9 +15,13 @@ INSERT INTO core.features (code, name) VALUES
     ('pharmacy', 'Pharmacy'),
     ('billing', 'Billing'),
     ('portal', 'Patient portal'),
-    ('reports', 'Reports')
+    ('reports', 'Reports'),
+    ('expenses', 'Expenses'),
+    ('attendance', 'Attendance and leave'),
+    ('payroll', 'Salaries')
 ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name;
 UPDATE core.features SET requires = 'inventory' WHERE code = 'pharmacy';
+UPDATE core.features SET requires = 'attendance' WHERE code = 'payroll';
 
 -- Clinic categories (docs 1.5). What each one brings (templates, services) comes with its pack.
 INSERT INTO core.clinic_categories (code, name, feature_code, position) VALUES
@@ -45,12 +49,14 @@ SELECT m.plan_code, m.feature_code FROM (VALUES
     ('starter', 'appointments'),
     ('starter', 'emr'),
     ('starter', 'billing'),
+    ('starter', 'expenses'),
     ('clinic', 'appointments'),
     ('clinic', 'emr'),
     ('clinic', 'dental'),
     ('clinic', 'inventory'),
     ('clinic', 'pharmacy'),
     ('clinic', 'billing'),
+    ('clinic', 'expenses'),
     ('clinic', 'portal'),
     ('multi_branch', 'appointments'),
     ('multi_branch', 'emr'),
@@ -58,6 +64,7 @@ SELECT m.plan_code, m.feature_code FROM (VALUES
     ('multi_branch', 'inventory'),
     ('multi_branch', 'pharmacy'),
     ('multi_branch', 'billing'),
+    ('multi_branch', 'expenses'),
     ('multi_branch', 'portal'),
     ('multi_branch', 'reports')
 ) m (plan_code, feature_code) JOIN new_plans n ON n.code = m.plan_code;
@@ -86,6 +93,8 @@ INSERT INTO core.permissions (code, description) VALUES
     ('billing.discount', 'Give discounts above the limit'),
     ('billing.refund', 'Refund and credit'),
     ('expense.manage', 'Record expenses'),
+    ('attendance.manage', 'See and correct attendance, answer leave requests'),
+    ('payroll.manage', 'See and pay salaries'),
     ('report.operations', 'See operational reports'),
     ('report.own', 'See own activity reports'),
     ('report.finance', 'See financial reports'),
@@ -195,6 +204,12 @@ DELETE FROM core.role_permissions x WHERE role_code !~ '^support' AND (role_code
     ('admin', 'expense.manage'),
     ('branch_manager', 'expense.manage'),
     ('accountant', 'expense.manage'),
+    ('owner', 'attendance.manage'),
+    ('admin', 'attendance.manage'),
+    ('branch_manager', 'attendance.manage'),
+    ('owner', 'payroll.manage'),
+    ('admin', 'payroll.manage'),
+    ('accountant', 'payroll.manage'),
     ('owner', 'report.operations'),
     ('admin', 'report.operations'),
     ('branch_manager', 'report.operations'),
@@ -288,6 +303,12 @@ INSERT INTO core.role_permissions (role_code, permission_code) VALUES
     ('admin', 'expense.manage'),
     ('branch_manager', 'expense.manage'),
     ('accountant', 'expense.manage'),
+    ('owner', 'attendance.manage'),
+    ('admin', 'attendance.manage'),
+    ('branch_manager', 'attendance.manage'),
+    ('owner', 'payroll.manage'),
+    ('admin', 'payroll.manage'),
+    ('accountant', 'payroll.manage'),
     ('owner', 'report.operations'),
     ('admin', 'report.operations'),
     ('branch_manager', 'report.operations'),

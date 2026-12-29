@@ -111,19 +111,5 @@
   "staff.collect.taken": "Taken",
   "staff.collect.givenBack": "Given back",
   "staff.collect.net": "Net",
-  "staff.collect.nothing": "No payments in this time.",
-  "staff.expense.title": "Expenses",
-  "staff.expense.text": "For the profit estimate. Do not enter stock purchases here: their cost counts when an item is sold.",
-  "staff.expense.add": "Add expense",
-  "staff.expense.category": "Category",
-  "staff.expense.note": "Note",
-  "staff.expense.reversed": "Reversed",
-  "staff.expense.reverse": "Reverse",
-  "staff.expense.reverseText": "The entry stays visible and no longer counts. Then add it again correctly.",
-  "staff.expense.none": "No expenses in this time.",
-  "staff.expense.rent": "Rent",
-  "staff.expense.salaries": "Salaries",
-  "staff.expense.utilities": "Utilities",
-  "staff.expense.supplies": "Supplies",
-  "staff.expense.other": "Other"
+  "staff.collect.nothing": "No payments in this time."
 }

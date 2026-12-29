@@ -257,6 +257,10 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 
 **Staff area and console, new look**, 28 December 2026: grouped side navigation with a rail for tablets and a thumb bar for phones, section menus for Settings and Reports, tabs on Today, one clinic, one branch, clinic, billing and website settings and Operations, tiles for figures, tables as cards on phones, dialogs from below on phones. No function or permission changed. Described in [07](07-ui-ux-design-system.md) 7.4 to 7.10.
 
+**Look and content chosen by the clinic**, 29 December 2026: sign-in pages in the look of the clinic; the website's parts, words and pictures set by the clinic or the Super Admin; designs for prescriptions with teeth and treatment plan.
+
+**Expenses, attendance, leave and salaries** (EX, AT, LV, PY), 29 December 2026: three modules, migrations V016 to V018. Expenses are on wherever Billing was; attendance and salaries are given by the Super Admin. Before the first clinic uses pictures and places: legal review (6.5). Next: planning of shifts, an app icon that opens the check-in, holidays of a country at once.
+
 ## 9.6 First ten working days
 
 1. Create the Nx workspace with the API and the one web app.

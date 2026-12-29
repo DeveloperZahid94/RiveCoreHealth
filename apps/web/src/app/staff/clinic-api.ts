@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
   API_BASE, type Branch, type BranchDetail, type BranchInput, type ExceptionInput, type Invited, type NumberKind, type PaymentKind, type Person, type PractitionerInput,
-  type PractitionerItem, type Role, type RoomKind, type Saved, type Schedule, type Service, type Settings, type SettingsSection, type Setup, type SiteChoice, type StaffReference,
+  type PractitionerItem, type Role, type RoomKind, type Saved, type Schedule, type Service, type Settings, type SettingsSection, type Setup, type SiteChoice, type SitePicture, type StaffReference,
 } from '@rivecore/contracts';
 import type { Period } from '@rivecore/ui';
 import { firstValueFrom } from 'rxjs';
@@ -28,6 +28,13 @@ export class ClinicApi {
   settings = () => this.get<Settings>('settings');
   saveSettings = (section: SettingsSection, version: number, data: object) => this.put<{ version: number }>(`settings/${section}`, { version, ...data });
   siteTemplates = () => this.get<SiteChoice>('site-templates');
+  sitePictures = () => this.get<SitePicture[]>('site-pictures');
+  addSitePicture = (file: File) => firstValueFrom(this.http.post<{ id: string }>(this.url('site-pictures'), file, { headers: { 'content-type': 'application/octet-stream' } }));
+  sitePicture = (id: string) => firstValueFrom(this.http.get(this.url(`site-pictures/${id}`), { responseType: 'blob' }));
+  describeSitePicture = (id: string, alt: string) => this.put(`site-pictures/${id}`, { alt });
+  removeSitePicture = (id: string) => firstValueFrom(this.http.delete(this.url(`site-pictures/${id}`)));
+  /** The browser keeps a website for a minute: whoever changed it sees the new one at once. */
+  refreshSite = (slug: string) => fetch(`${API_BASE}/public/clinics/${slug}`, { cache: 'reload' }).catch(() => undefined);
   saveNumbers = (kind: NumberKind, data: { prefix: string; digits: number; nextValue: number }) => this.put(`numbers/${kind}`, data);
   saveTax = (id: string | null, data: { version?: number; name: string; rate?: string; archived?: boolean }) => this.save('tax-rates', id, data);
   savePaymentMethod = (id: string | null, data: { version?: number; name: string; kind: PaymentKind; archived?: boolean }) => this.save('payment-methods', id, data);

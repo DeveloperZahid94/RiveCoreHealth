@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { optionalText } from './clinic';
-import { EXPENSE_CATEGORIES, INVOICE_STATUSES, PAYMENT_KINDS, REPORT_KINDS } from './codes';
+import { INVOICE_STATUSES, PAYMENT_KINDS, REPORT_KINDS } from './codes';
 import { patientLineSchema } from './patient';
 
-/** Invoices, payments, expenses and financial reports (docs 1.7: BL-1 to BL-9, RP-3, RP-8). Amounts are decimal text (F-1). */
+/** Invoices, payments and financial reports (docs 1.7: BL-1 to BL-8, RP-3, RP-8). Amounts are decimal text (F-1). */
 
 const version = z.number().int().positive();
 const count = z.number().int();
@@ -110,14 +110,6 @@ export const receiptSchema = z.object({
 });
 export type Receipt = z.infer<typeof receiptSchema>;
 
-// ---- Expenses
-export const expenseInputSchema = z.object({ branchId: z.uuid(), day, category: z.enum(EXPENSE_CATEGORIES), amount, methodId: z.uuid(), note: optionalText(300) });
-export type ExpenseInput = z.input<typeof expenseInputSchema>;
-export const expensesSchema = z.object({
-  total: money, rows: z.array(z.object({ id: z.uuid(), day: z.string(), category: z.enum(EXPENSE_CATEGORIES), amount: money, method: z.string(), note: text, by: z.string(), reversed: z.boolean() })),
-});
-export type Expenses = z.infer<typeof expensesSchema>;
-
 // ---- Reports
 export const periodSchema = z.object({ from: day, to: day, branchId: z.uuid().optional() });
 const share = z.object({ name: z.string().nullable(), revenue: money });
@@ -139,7 +131,7 @@ export type OutstandingReport = z.infer<typeof outstandingReportSchema>;
 export const profitReportSchema = z.object({
   revenue: money, costOfGoods: money, expenses: money, profit: money,
   months: z.array(z.object({ month: z.string(), revenue: money, costOfGoods: money, expenses: money, profit: money })),
-  byCategory: z.array(z.object({ category: z.enum(EXPENSE_CATEGORIES), amount: money })),
+  byCategory: z.array(z.object({ name: z.string(), amount: money })),
 });
 export type ProfitReport = z.infer<typeof profitReportSchema>;
 export const reportExportSchema = periodSchema.extend({ report: z.enum(REPORT_KINDS) });

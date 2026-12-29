@@ -40,6 +40,15 @@ function shapes(tooth: number, m: ToothMark): Shape[] {
   return [{ d: WHOLE[m.symbol] ?? '', look: `${m.symbol === 'ring' || m.symbol === 'bridge' ? 'thick' : 'stroke'} ${look}` }];
 }
 
+const CROWN = 'M2 36H38V72H2ZM2 36L12 46H28L38 36M2 72L12 62H28L38 72M12 46V62M28 46V62';
+/** It is not there any more, or was never. */
+const isGone = (marks: readonly ToothMark[]) => marks.some((m) => m.slot === 'presence' && m.layer !== 'planned' && ['cross', 'bridge', 'screw'].includes(m.symbol));
+/** One tooth to draw elsewhere, such as on paper: 40 x 76, as in the upper jaw. */
+export const toothDrawing = (tooth: number, marks: readonly ToothMark[]) => ({
+  root: twoRoots(tooth) ? ROOTS.two : ROOTS.one, crown: CROWN, gone: isGone(marks),
+  shapes: marks.flatMap((m) => shapes(tooth, m).map(({ d, look }) => ({ d, look: look.split(' ')[0] as 'area' | 'tint' | 'stroke' | 'thick', layer: m.layer, finding: m.finding }))),
+});
+
 /**
  * The teeth as the dentist sees them (docs 7.5). Tap teeth to choose them; arrow keys go from tooth to
  * tooth, Space chooses. What is chosen and what a tooth has is also in its name, so nothing is told by
@@ -56,7 +65,7 @@ function shapes(tooth: number, m: ToothMark): Shape[] {
             <button type="button" [attr.data-tooth]="t.tooth" [tabindex]="t.tooth === stop() ? 0 : -1" [attr.aria-pressed]="chosen().includes(t.tooth)" [attr.aria-label]="t.name" [class.lower]="!t.upper"
               (click)="toggled.emit(t.tooth)" (focus)="at.set(t.tooth)" (keydown)="key($event, t.tooth)">
               <svg viewBox="0 0 40 76" aria-hidden="true"><g [attr.transform]="t.upper ? null : 'matrix(1 0 0 -1 0 76)'">
-                <g [class.gone]="t.gone"><path class="base" [attr.d]="t.root" /><path class="base" d="M2 36H38V72H2ZM2 36L12 46H28L38 36M2 72L12 62H28L38 72M12 46V62M28 46V62" /></g>
+                <g [class.gone]="t.gone"><path class="base" [attr.d]="t.root" /><path class="base" [attr.d]="crown" /></g>
                 @for (s of t.shapes; track $index) {<path [attr.class]="s.look" [attr.d]="s.d" />}
               </g></svg>
               <span aria-hidden="true">{{ t.number }}</span>
@@ -93,6 +102,7 @@ export class ToothChart {
   readonly chosen = input<readonly number[]>([]);
   readonly toggled = output<number>();
   protected readonly at = signal<number | null>(null);
+  protected readonly crown = CROWN;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   private readonly shown = computed(() => {
@@ -106,7 +116,7 @@ export class ToothChart {
       const marks = this.marks().get(tooth) ?? [], number = toothLabel(tooth, this.numbering());
       return {
         tooth, number, upper: isUpper(tooth), root: twoRoots(tooth) ? ROOTS.two : ROOTS.one,
-        gone: marks.some((m) => m.slot === 'presence' && m.layer !== 'planned' && ['cross', 'bridge', 'screw'].includes(m.symbol)),
+        gone: isGone(marks),
         shapes: marks.flatMap((m) => shapes(tooth, m)), name: [`${number}, ${this.describe()(tooth)}`, ...marks.map((m) => m.label)].join('; '),
       };
     }),

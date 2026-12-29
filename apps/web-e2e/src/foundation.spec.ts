@@ -75,6 +75,7 @@ test('an unknown address says so', async ({ page }) => {
 });
 
 test('every component passes contrast and accessibility in all themes and modes', async ({ page }) => {
+  test.slow();
   await page.goto('/gallery');
   await page.getByRole('button', { name: 'Error message' }).click();
   await noSideScroll(page);

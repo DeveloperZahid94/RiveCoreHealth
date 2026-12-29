@@ -27,6 +27,8 @@ import { clinicRoutes } from './modules/clinic/clinic.routes';
 import { setupRoutes } from './modules/clinic/setup.routes';
 import { staffRoutes } from './modules/clinic/staff.routes';
 import { billingRoutes } from './modules/billing/billing.routes';
+import { expenseRoutes } from './modules/expenses/expenses.routes';
+import { teamRoutes } from './modules/team/team.routes';
 import { inventoryRoutes } from './modules/inventory/inventory.routes';
 import { pharmacyRoutes } from './modules/pharmacy/pharmacy.routes';
 import { clinicalRoutes } from './modules/clinical/clinical.routes';
@@ -118,9 +120,9 @@ export function createApp({ env, db, tokens, mailer, files, box, live, logger }:
   api.use('/staff', importRoutes(db)); // files with many rows: its own limit
   api.use(compression(), express.json({ limit: '100kb' }));
   api.use(authRoutes('staff', staff, production), authRoutes('platform', platform, production), visitRoutes(db, production), publicRoutes(db, files, production), portalAuthRoutes({ db, tokens, guard, box, mailer }, production));
-  api.use('/staff', accountRoutes('staff', staff, production), clinicRoutes(db), setupRoutes(db), staffRoutes(db, guard, staff), patientRoutes(db, files), schedulingRoutes(db, guard, live), clinicalRoutes(db, files), billingRoutes(db), inventoryRoutes(db), pharmacyRoutes(db), dentalRoutes(db), portalInboxRoutes(db, files), administrationRoutes(db, guard, staff, downloads, production));
+  api.use('/staff', accountRoutes('staff', staff, production), clinicRoutes(db), setupRoutes(db, files), staffRoutes(db, guard, staff), patientRoutes(db, files), schedulingRoutes(db, guard, live), clinicalRoutes(db, files), billingRoutes(db), expenseRoutes(db, files), teamRoutes(db, files), inventoryRoutes(db), pharmacyRoutes(db), dentalRoutes(db), portalInboxRoutes(db, files), administrationRoutes(db, guard, staff, downloads, production));
   api.use('/portal', portalRoutes(db, files, guard, production));
-  api.use('/platform', accountRoutes('platform', platform, production), platformRoutes(db, guard, staff, platform), operationsRoutes(db, guard, platform, downloads, production));
+  api.use('/platform', accountRoutes('platform', platform, production), platformRoutes(db, guard, staff, platform), operationsRoutes(db, files, guard, platform, downloads, production));
 
   app.use(API_BASE, api);
   app.use(notFoundHandler);

@@ -110,7 +110,7 @@ BEGIN
             END IF;
         END LOOP;
     END LOOP;
-    IF core.has_feature('billing') THEN
+    IF core.has_feature('expenses') THEN
         FOR i IN 0 .. 2 LOOP
             d := greatest((date_trunc('month', v_today::timestamp) - make_interval(months => i))::date, v_today - 80);
             FOR x IN SELECT * FROM (VALUES ('rent', 420, 'Main branch'), ('utilities', 60 + 7 * i, 'Electricity'), ('supplies', 45 + 12 * i, 'Gloves and paper')) y (category, amount, note) LOOP

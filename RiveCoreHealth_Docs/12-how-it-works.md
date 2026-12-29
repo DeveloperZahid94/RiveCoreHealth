@@ -46,7 +46,10 @@ A walk-in patient skips steps 1 and 2. A clinic without a pharmacy stops at the 
 | **Dental** | Tooth chart and treatment plans | A plan has a root canal now and a crown next month. When a visit with the root canal is signed, the chart and the bill are updated |
 | **Stock** | Medicines and materials by batch and expiry date | 10 capsules expire in March and 100 in December. A sale of 14 takes the 10 first, then 4 of the others |
 | **Pharmacy** | Prescriptions to hand out, and counter sales | Painkillers can be sold at the counter. A prescription-only medicine cannot |
-| **Billing** | Invoices, payments, refunds, expenses | A wrong invoice is not edited. A credit note corrects it, so the history stays honest |
+| **Billing** | Invoices, payments, refunds | A wrong invoice is not edited. A credit note corrects it, so the history stays honest |
+| **Expenses** | What the clinic spends, what is still to pay, receipts, bills that repeat | The rent of 1,200 is entered by itself on the first of each month and stays under "to pay" until it is paid |
+| **Attendance** | Check-in with a picture and the location, leave, holidays | Rosa checks in at 09:12. The rules say late after ten minutes, so the day is marked "0:12 late" |
+| **Salaries** | Worked out from attendance, with payslips | A salary of 2,400 in a month of 21 working days. One absent day takes off 114.29 |
 | **Reports** | Appointments, money, stock, prescriptions | Revenue 10,000 − cost of goods 2,000 − expenses 5,000 = estimated profit **3,000** |
 
 ## 12.4 Who can do what
@@ -74,6 +77,8 @@ A person can have several roles. In a small clinic the owner is often also the d
 3. A checklist leads the owner through opening hours, doctors, working times, prices and staff.
 4. Old patient and stock lists can be imported from CSV files. The system shows mistakes first, and an import can be undone.
 5. The owner opens online booking when ready. It is off until then.
+
+**Example: switching on attendance.** The Super Admin opens the clinic, Plan and payments, and ticks Attendance and Salaries. The owner then opens Team, People, chooses who checks in, and sets hours, days off and kinds of leave under Rules. From the next sign-in those people are asked to check in.
 
 The **kind of clinic** brings starting services and note templates. The **plan** decides which parts are switched on and how many branches and staff are allowed.
 

@@ -54,5 +54,15 @@
   "staff.help.safety1": "Never share a password. Everything is recorded under the name of the person who is signed in. Sign out when you leave the computer.",
   "staff.help.safety2": "Turn on two-step sign-in under your name in the header. It protects the clinic also when a password gets known.",
   "staff.help.safety3": "Without internet, a bar at the top says so. Leave the page open: what you were writing is saved when the connection is back.",
-  "staff.help.safety4": "Print the day sheet each morning. With it the clinic can go on through a longer failure. If an error shows a request number, tell it to support."
+  "staff.help.safety4": "Print the day sheet each morning. With it the clinic can go on through a longer failure. If an error shows a request number, tell it to support.",
+  "staff.help.expenses1": "Expenses, Add: write down the amount, the kind and who was paid. Take a photo of the receipt if you have one.",
+  "staff.help.expenses2": "A bill you pay later stays under Only to pay until you add its payments.",
+  "staff.help.expenses3": "Rent and other bills that come back are made for you every time: set them under Repeating.",
+  "staff.help.time1": "Check in and Check out are at the top of every page. You need the camera and your location, or a word why not.",
+  "staff.help.time2": "My time shows your calendar, the holidays, your days of leave and your payslips.",
+  "staff.help.time3": "Ask for leave under My time, Leave. You get the answer there.",
+  "staff.help.team1": "Start under Team, People: choose who checks in. Then set hours, days off and kinds of leave under Rules.",
+  "staff.help.team2": "Forgot to check out? Open the person, choose the day and correct it with a reason.",
+  "staff.help.team3": "Requests for leave wait under Team, Leave.",
+  "staff.help.team4": "Salaries are worked out from attendance. Check them, approve them, then mark them as paid."
 }

@@ -127,7 +127,7 @@ it('gives clinics a website, and lets them choose and write their own', async ()
   await expect(save({ look: 'pink' })).rejects.toThrow('400');
   await expect(save({ texts: { ...words, headline: 'x'.repeat(71) } })).rejects.toThrow('400');
   await save({ template: 'dental_midnight', texts: { ...words, closing: ' See you soon ' } });
-  expect((await ok(owner, 'GET', 'staff/settings')).site).toEqual({ template: 'dental_midnight', look: null, team: true, texts: { closing: 'See you soon' } });
+  expect((await ok(owner, 'GET', 'staff/settings')).site).toEqual({ template: 'dental_midnight', look: null, team: true, texts: { closing: 'See you soon' }, sections: [], blocks: [], pictures: {} });
 
   const give = async (body: object) => call(root1, 'PUT', `platform/clinics/${tenant}/site`, { version: (await ok(root1, 'GET', `platform/clinics/${tenant}`)).version, ...body });
   expect((await give({ template: code })).status).toBe(204);
@@ -137,6 +137,40 @@ it('gives clinics a website, and lets them choose and write their own', async ()
   expect(mine).toMatchObject({ clinics: 1, content: { headline: 'Made by the platform' } });
   await ok(root1, 'PUT', `platform/site-templates/${code}`, { ...template, name: 'Test look two', version: mine.version });
   expect((await give({ template: null })).status).toBe(204);
+});
+
+it('puts the pictures and parts of a clinic on its website, and only those', async () => {
+  const picture = (color: string) => sharp({ create: { width: 2400, height: 1200, channels: 3, background: color } }).png().toBuffer();
+  const add = async (as: string, path: string, color: string) => (await (await t.request('POST', `/api/v1/${path}`, as, await picture(color))).json()).id as string;
+  const [shown, spare, given] = [await add(owner, 'staff/site-pictures', 'teal'), await add(owner, 'staff/site-pictures', 'red'), await add(root1, `platform/clinics/${tenant}/site-pictures`, 'gold')];
+  expect((await t.request('POST', '/api/v1/staff/site-pictures', owner, Buffer.from('%PDF-1.4 not a picture'))).status).toBe(400);
+  await ok(owner, 'PUT', `staff/site-pictures/${shown}`, { alt: 'Our front desk' });
+
+  // The clinic changes words, the platform what stands where: both work on the same website.
+  const words = Object.fromEntries(['headline', 'intro', 'treatmentsTitle', 'techTitle', 'techText', 'smileTitle', 'smileText', 'promise1Title', 'promise1Text', 'promise2Title', 'promise2Text', 'promise3Title', 'promise3Text', 'teamTitle', 'contactTitle', 'contactText', 'closing', 'closingText'].map((k) => [k, null]));
+  const site = { template: null, look: null, team: true, texts: words, sections: [{ id: 'team', on: false }, { id: 'own-desk1', on: true }], blocks: [{ id: 'own-desk1', kind: 'story', title: 'Our desk', text: 'Come in.', pictures: [shown], items: [] }], pictures: { hero: shown } };
+  const write = async (change: object) => call(owner, 'PUT', 'staff/settings/site', { version: (await ok(owner, 'GET', 'staff/settings')).version, ...site, ...change });
+  expect((await write({ pictures: { hero: patientId } })).status).toBeGreaterThanOrEqual(400); // no picture of this clinic
+  expect((await write({ blocks: [{ ...site.blocks[0], id: 'own' }] })).status).toBe(400);
+  expect((await write({})).status).toBeLessThan(300);
+  const seen = await ok(root1, 'GET', `platform/clinics/${tenant}/website`);
+  expect(seen.site).toMatchObject({ sections: site.sections, blocks: site.blocks, pictures: { hero: shown } });
+  expect(seen.pictures.find((p: { id: string }) => p.id === shown)).toEqual({ id: shown, alt: 'Our front desk', used: true });
+  const edit = (version: number) => call(root1, 'PUT', `platform/clinics/${tenant}/website`, { version, ...site, pictures: { hero: shown, technology: given } });
+  expect((await edit(seen.version)).status).toBe(204);
+  expect((await edit(seen.version)).body.error.code).toBe('version_conflict');
+  expect(await refused(owner, 'GET', `platform/clinics/${tenant}/website`)).toEqual([401, 'unauthorized']);
+
+  // Visitors get what the website shows, small enough for a phone. Nothing else.
+  await sql.query(`UPDATE core.tenants SET settings = jsonb_set(settings, '{portal}', coalesce(settings -> 'portal', '{}') || '{"open": true}') WHERE id = $1`, [tenant]);
+  const visit = (id: string) => t.request('GET', `/api/v1/public/clinics/test-${run}/pictures/${id}`);
+  const file = await visit(shown);
+  expect([file.status, file.headers.get('content-type')]).toEqual([200, 'image/webp']);
+  expect((await sharp(Buffer.from(await file.arrayBuffer())).metadata()).width).toBe(1920);
+  expect([(await visit(given)).status, (await visit(spare)).status]).toEqual([200, 404]);
+  expect(await refused(owner, 'DELETE', `staff/site-pictures/${shown}`)).toEqual([422, 'in_use']);
+  await ok(owner, 'DELETE', `staff/site-pictures/${spare}`);
+  expect((await ok(owner, 'GET', 'staff/site-pictures')).map((p: { id: string }) => p.id).sort()).toEqual([shown, given].sort());
 });
 
 it('gives the owner a copy of everything, after the password, and only of this clinic', async () => {
@@ -204,7 +238,8 @@ it('deletes a clinic only with its backup in hand, and can bring it back whole',
   const file = join(temp, 'backup.zip');
   await writeFile(file, bytes);
   const back = await restoreClinic({ file, connectionString: owning, filesDir });
-  expect(back).toMatchObject({ tenantId: tenant, files: 1 });
+  expect(back).toMatchObject({ tenantId: tenant });
+  expect(back.files).toBeGreaterThanOrEqual(3); // the document and the pictures of the website
   expect(await count()).toEqual(before);
   await expect(restoreClinic({ file, connectionString: owning, filesDir })).rejects.toThrow('still there');
   await ok(root1, 'POST', `platform/clinics/${tenant}/status`, { status: 'active', reason: 'They came back' });

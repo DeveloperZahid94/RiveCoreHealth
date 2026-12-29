@@ -2,7 +2,7 @@ import { inject, provideEnvironmentInitializer } from '@angular/core';
 import { type CanActivateFn, Router, type Routes } from '@angular/router';
 import { type NavItem, NotFoundPage, Shell } from '@rivecore/ui';
 import { accountPage, authPages, provideAreaAuth } from '@rivecore/web-auth';
-import { I18n, PlatformAuth, signedIn } from '@rivecore/web-core';
+import { I18n, mayLeave, PlatformAuth, signedIn } from '@rivecore/web-core';
 import en from './en.json';
 import { meLoaded, PlatformApi } from './platform-api';
 
@@ -43,6 +43,7 @@ const routes: Routes = [
               { path: 'clinics/new', canActivate: [superAdmin], loadComponent: () => import('./onboard.page') },
               { path: 'clinics/usage', loadComponent: () => import('./usage.page') },
               { path: 'clinics/:id', loadComponent: () => import('./clinic.page') },
+              { path: 'clinics/:id/website', canDeactivate: [mayLeave], loadComponent: () => import('./website.page') },
               { path: 'plans', loadComponent: () => import('./plans.page') },
               { path: 'support', loadComponent: () => import('./support.page') },
               { path: 'news', loadComponent: () => import('./news.page') },

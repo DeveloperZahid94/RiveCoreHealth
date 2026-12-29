@@ -1,6 +1,6 @@
-import { type Request, Router } from 'express';
+import { type Request, type RequestHandler, Router } from 'express';
 import {
-  announcementInputSchema, announcementSchema, announcementUpdateSchema, backupSchema, categoryCreateSchema, categorySchema, categoryUpdateSchema, clinicDeleteSchema, medicineCreateSchema, medicinePageSchema,
+  announcementInputSchema, announcementSchema, announcementUpdateSchema, backupSchema, categoryCreateSchema, categorySchema, categoryUpdateSchema, clinicDeleteSchema, clinicSiteInput, clinicSiteSchema, sitePictureInput, medicineCreateSchema, medicinePageSchema,
   medicineQuerySchema, medicineUpdateSchema, operationsSchema, proofSchema, subscriptionPaymentInputSchema, subscriptionPaymentSchema, siteGiveSchema, siteTemplateCreateSchema, siteTemplateSchema, siteTemplateUpdateSchema, supportAskSchema, supportGrantSchema, usageSchema,
 } from '@rivecore/contracts';
 import { z } from 'zod';
@@ -12,10 +12,13 @@ import type { Downloads, ReadyFile } from '../../common/security/downloads';
 import { hashToken, newToken } from '../../common/security/secrets';
 import type { SessionGuard } from '../../common/security/session-guard';
 import type { Call, Database } from '../../infrastructure/database/db';
+import type { FileStore } from '../../infrastructure/files/file-store';
+import { sendFile, type StoredFile } from '../../infrastructure/files/send-file';
+import { pictureBody, takeSitePicture } from '../../infrastructure/files/site-picture';
 import type { SignIn } from '../auth/sign-in';
 
 /** Super Admin console, second part: money, support, announcements, catalogue, operations, deletion. */
-export function operationsRoutes(db: Database, guard: SessionGuard, platform: SignIn, downloads: Downloads, production: boolean) {
+export function operationsRoutes(db: Database, files: FileStore, guard: SessionGuard, platform: SignIn, downloads: Downloads, production: boolean) {
   const router = Router();
   const run = <T>(req: Request, work: (call: Call<'plat'>) => Promise<T>) => db.platform(platformContext(req), work);
   const guesses = limiter({ windowMinutes: 15, limit: production ? 10 : 200, message: 'Too many attempts. Please wait a few minutes.', key: (req) => ownIdentity(req, 'platform').subject });
@@ -118,6 +121,38 @@ export function operationsRoutes(db: Database, guard: SessionGuard, platform: Si
   router.put('/clinics/:id/site', async (req, res) => {
     const id = idParam(req), { version, template } = siteGiveSchema.parse(req.body);
     await run(req, (call) => call('plat.tenant_site_set', id, version, template));
+    res.status(204).end();
+  });
+
+  // The words, parts and pictures of one clinic's website, written for it
+  const send = sendFile(files, () => { throw AppError.notFound(); }), uploads = limiter({ windowMinutes: 5, limit: 60, message: 'Many files at once. Please wait a few minutes.', key: (req) => ownIdentity(req, 'platform').subject });
+  const allowed: RequestHandler = async (req, _res, next) => { const id = idParam(req); await run(req, (call) => call('plat.tenant_site_picture_get', id, null)); next(); };
+  const picture = (req: Request) => { const id = String(req.params['picture']); if (!z.uuid().safeParse(id).success) throw AppError.notFound(); return id; };
+  router.get('/clinics/:id/website', async (req, res) => {
+    const id = idParam(req);
+    res.json(clinicSiteSchema.parse(await run(req, (call) => call('plat.tenant_site_get', id))));
+  });
+  router.put('/clinics/:id/website', async (req, res) => {
+    const id = idParam(req), { version, ...site } = clinicSiteInput.parse(req.body);
+    await run(req, (call) => call('plat.tenant_site_save', id, version, site));
+    res.status(204).end();
+  });
+  router.post('/clinics/:id/site-pictures', uploads, allowed, pictureBody, (req, res) => {
+    const tenant = idParam(req);
+    return takeSitePicture(files, tenant, req, res, (id, mime, size, sha256, save) => run(req, async (call) => { await call('plat.tenant_site_picture_add', tenant, id, mime, size, sha256); await save(); }));
+  });
+  router.get('/clinics/:id/site-pictures/:picture', async (req, res) => {
+    const id = idParam(req), file = picture(req);
+    await send(req, res, await run(req, (call) => call<(StoredFile & { tenantId: string }) | null>('plat.tenant_site_picture_get', id, file)));
+  });
+  router.put('/clinics/:id/site-pictures/:picture', async (req, res) => {
+    const id = idParam(req), file = picture(req), { alt } = sitePictureInput.parse(req.body);
+    await run(req, (call) => call('plat.tenant_site_picture_change', id, file, alt));
+    res.status(204).end();
+  });
+  router.delete('/clinics/:id/site-pictures/:picture', async (req, res) => {
+    const id = idParam(req), file = picture(req);
+    await run(req, (call) => call('plat.tenant_site_picture_change', id, file, null));
     res.status(204).end();
   });
 

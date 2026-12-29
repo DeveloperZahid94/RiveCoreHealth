@@ -1,9 +1,10 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, type ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Icon } from '@rivecore/ui';
-import { PatientAuth, TranslatePipe } from '@rivecore/web-core';
+import { I18n, PatientAuth, TranslatePipe } from '@rivecore/web-core';
 import { MoneyPipe } from '../portal-text';
-import { PortalStore } from '../portal.store';
+import { PortalStore, sitePartsOf } from '../portal.store';
+import { SiteBlockView } from './block';
 import { FindUs } from './find-us';
 import { Motion } from './motion';
 import { SceneView } from './scene';
@@ -18,7 +19,7 @@ const TURNS = ['tooth', 'open', 'pair', 'implant'];
 /** The website "Smile" (docs 5.11): a dental clinic's public page with 3D scenes. Everything it says about the clinic comes from the clinic's own data. */
 @Component({
   selector: 'rc-smile-page',
-  imports: [FindUs, Icon, MoneyPipe, RouterLink, SceneView, TranslatePipe],
+  imports: [FindUs, Icon, MoneyPipe, RouterLink, SceneView, SiteBlockView, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.quiet]': '!motion.on()' },
   templateUrl: './smile.page.html',
@@ -29,19 +30,28 @@ export class SmilePage {
   protected readonly auth = inject(PatientAuth);
   protected readonly motion = inject(Motion);
   private readonly injector = inject(Injector);
+  private readonly i18n = inject(I18n);
   protected readonly year = new Date().getFullYear();
   protected readonly marks = Array.from({ length: 19 }, (_, i) => 5 + (i + 1) * 14.5);
   protected readonly sparks = [[128, 170, 2], [176, 262, 3], [214, 236, 1.6], [262, 312, 2.4], [330, 322, 1.8], [402, 318, 2.6], [470, 308, 1.6], [540, 300, 2.8], [600, 250, 1.8], [652, 216, 2.6], [700, 140, 2], [744, 40, 2.4], [60, 40, 1.8]];
   protected readonly moments = [{ at: 0.4, label: 'portal.site.momentTooth' }, { at: 2.4, label: 'portal.site.momentScan' }, { at: 5, label: 'portal.site.momentModel' }, { at: 10, label: 'portal.site.momentSmile' }];
-  protected readonly promises = [
-    { title: 'portal.site.comfort', text: 'portal.site.comfortText', picture: 'smile', wide: true, lens: false }, { title: 'portal.site.precision', text: 'portal.site.precisionText', picture: 'open', wide: false, lens: true },
-    { title: 'portal.site.personal', text: 'portal.site.personalText', picture: 'tooth', wide: false, lens: false },
-  ];
-  protected readonly links = computed(() => {
-    const c = this.store.clinic();
+  /** What the clinic shows, in its order (docs 5.11). */
+  protected readonly parts = computed(() => sitePartsOf(this.store.clinic()));
+  protected has = (id: string) => this.parts().some((p) => p.id === id);
+  /** The clinic's own pictures by their place. */
+  protected readonly own = computed(() => this.store.clinic()?.site.pictures ?? {});
+  protected readonly promises = computed(() => {
+    const t = this.store.clinic()?.site.texts, own = this.own(), say = (key: string) => this.i18n.t(key);
     return [
-      { to: 'treatments', label: 'portal.site.navTreatments', show: !!c?.services.length }, { to: 'technology', label: 'portal.site.navTechnology', show: true },
-      { to: 'about', label: 'portal.site.navAbout', show: !!c?.site.team && !!c.practitioners.length }, { to: 'contact', label: 'portal.site.navContact', show: true },
+      { title: t?.promise1Title || say('portal.site.comfort'), text: t?.promise1Text || say('portal.site.comfortText'), own: own['promise1'], picture: 'smile', wide: true, lens: false },
+      { title: t?.promise2Title || say('portal.site.precision'), text: t?.promise2Text || say('portal.site.precisionText'), own: own['promise2'], picture: 'open', wide: false, lens: true },
+      { title: t?.promise3Title || say('portal.site.personal'), text: t?.promise3Text || say('portal.site.personalText'), own: own['promise3'], picture: 'tooth', wide: false, lens: false },
+    ];
+  });
+  protected readonly links = computed(() => {
+    return [
+      { to: 'treatments', label: 'portal.site.navTreatments', show: this.has('treatments') }, { to: 'technology', label: 'portal.site.navTechnology', show: this.has('technology') },
+      { to: 'about', label: 'portal.site.navAbout', show: this.has('team') }, { to: 'contact', label: 'portal.site.navContact', show: this.has('contact') },
     ].filter((l) => l.show);
   });
   /** The dot on the ring around the tooth: the metal of the look. */

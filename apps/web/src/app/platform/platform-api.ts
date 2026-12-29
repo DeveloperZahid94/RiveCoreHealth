@@ -2,8 +2,8 @@ import { HttpClient, type HttpParams } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import type { CanActivateFn } from '@angular/router';
 import {
-  type Admin, type Announcement, type AnnouncementInput, API_BASE, type AuditList, type Backup, type CatalogueMedicineInput, type Category, type CategoryInput, type ClinicDelete, type ClinicDetail, type ClinicList, type ClinicOnboard, type Download, type Invited, type MedicinePage, type Operations, type Overview, type Plan,
-  type PlanInput, type PlatformMe, type PlatformRole, type Proof, type Reference, type SiteTemplate, type SiteTemplateInput, type SubscriptionPayment, type SubscriptionPaymentInput, type SupportAsk, type SupportGrant, type TenantStatus, type Usage,
+  type Admin, type Announcement, type AnnouncementInput, API_BASE, type AuditList, type Backup, type CatalogueMedicineInput, type Category, type CategoryInput, type ClinicDelete, type ClinicDetail, type ClinicList, type ClinicOnboard, type ClinicSiteData, type Download, type Invited, type MedicinePage, type Operations, type Overview, type Plan,
+  type PlanInput, type PlatformMe, type PlatformRole, type Proof, type Reference, type SiteSettings, type SiteTemplate, type SiteTemplateInput, type SubscriptionPayment, type SubscriptionPaymentInput, type SupportAsk, type SupportGrant, type TenantStatus, type Usage,
 } from '@rivecore/contracts';
 import { idempotencyHeaders } from '@rivecore/web-core';
 import { firstValueFrom } from 'rxjs';
@@ -65,6 +65,14 @@ export class PlatformApi {
   saveMedicine = (now: MedicinePage['items'][number] | null, code: string, input: CatalogueMedicineInput) => (now ? this.put(`medicines/${now.code}`, { ...input, version: now.version }) : this.post('medicines', { ...input, code }));
   siteTemplates = () => this.get<SiteTemplate[]>('site-templates');
   saveSiteTemplate = (now: SiteTemplate | null, code: string, input: SiteTemplateInput) => (now ? this.put(`site-templates/${now.code}`, { ...input, version: now.version }) : this.post('site-templates', { ...input, code }));
+  website = (clinic: string) => this.get<ClinicSiteData>(`clinics/${clinic}/website`);
+  saveWebsite = (clinic: string, version: number, site: SiteSettings) => this.put(`clinics/${clinic}/website`, { version, ...site });
+  addSitePicture = (clinic: string, file: File) => firstValueFrom(this.http.post<{ id: string }>(`${API_BASE}/platform/clinics/${clinic}/site-pictures`, file, { headers: { 'content-type': 'application/octet-stream' } }));
+  sitePicture = (clinic: string, id: string) => firstValueFrom(this.http.get(`${API_BASE}/platform/clinics/${clinic}/site-pictures/${id}`, { responseType: 'blob' }));
+  describeSitePicture = (clinic: string, id: string, alt: string) => this.put(`clinics/${clinic}/site-pictures/${id}`, { alt });
+  removeSitePicture = (clinic: string, id: string) => firstValueFrom(this.http.delete(`${API_BASE}/platform/clinics/${clinic}/site-pictures/${id}`));
+  /** The browser keeps a website for a minute: whoever changed it sees the new one at once. */
+  refreshSite = (slug: string) => fetch(`${API_BASE}/public/clinics/${slug}`, { cache: 'reload' }).catch(() => undefined);
   giveSite = (clinic: string, version: number, template: string | null) => this.put(`clinics/${clinic}/site`, { version, template });
   operations = () => this.get<Operations>('operations');
 

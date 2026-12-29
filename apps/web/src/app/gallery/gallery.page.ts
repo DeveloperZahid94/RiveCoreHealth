@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, DOCUMENT, effect, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { Alert, Avatar, Combobox, Dialog, EmptyState, Field, Icon, InputDirective, type Period, Reveal, SiteWords, siteWordsForm, Stat, TableCards, TabPage, TabPages, ToothChart, type ToothMark, WeekHours, Welcome } from '@rivecore/ui';
+import { Alert, Avatar, Combobox, Dialog, EmptyState, Field, Icon, InputDirective, type Period, Reveal, Stat, TableCards, TabPage, TabPages, ToothChart, type ToothMark, WeekHours, Welcome } from '@rivecore/ui';
 import { ToastService } from '@rivecore/web-core';
+import { SiteWords, siteWordsForm } from '@rivecore/web-site';
 
 /**
  * Component gallery: every shared component in every state (docs 7.13). Development only,

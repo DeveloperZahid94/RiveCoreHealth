@@ -23,7 +23,8 @@ The earlier baseline tried to cover hospitals (wards, beds, nursing, emergency, 
 | Consultation (EMR) and prescriptions | Custom roles per clinic | Full double-entry accounting |
 | Dental charting and treatment plans | Periodontal and orthodontic charts | HL7 FHIR server (data model stays FHIR-friendly) |
 | Inventory and pharmacy | Stock counts, automatic consumables per procedure | |
-| Billing, payments and a simple expense record | Patient deposits, cashier shifts | |
+| Billing, payments and expenses | Patient deposits, cashier shifts | |
+| Attendance, leave and salaries of the staff | Payroll taxes, bank files, shift planning | Statutory payroll |
 | Patient portal with online booking | Tenant custom domains | |
 | Reports, email notifications, audit | Native mobile apps | |
 | | SMS and WhatsApp messages | |
@@ -106,7 +107,10 @@ Each module has a feature code. Plans include modules; Super Admins can override
 | Dental | `dental` | Tooth chart, dental procedures, treatment plans |
 | Inventory | `inventory` | Items, batches, suppliers, purchasing, stock control |
 | Pharmacy | `pharmacy` | Dispensing, counter sales. Needs Inventory |
-| Billing | `billing` | Invoices, payments, refunds, credit notes, expenses |
+| Billing | `billing` | Invoices, payments, refunds, credit notes |
+| Expenses | `expenses` | What the clinic spends: bills to pay, receipts, repeating bills, budgets |
+| Attendance and leave | `attendance` | Check-in and check-out with picture and location, leave, holidays |
+| Salaries | `payroll` | Salaries worked out from attendance, payslips. Needs Attendance |
 | Patient portal | `portal` | Public clinic page, online booking, patient self-service |
 | Advanced reports | `reports` | Branch comparison and trends over time. The basic reports (RP-1 to RP-8) are not a module: each comes with the module it describes, in every plan |
 
@@ -256,7 +260,62 @@ Requirement IDs are used in the delivery plan and in test names.
 | BL-6 | Outstanding balance per patient, visible at reception and on the patient banner |
 | BL-7 | Print and share invoice and receipt |
 | BL-8 | Daily collection report per cashier, method and branch |
-| BL-9 | Expenses: date, branch, category (rent, salaries, utilities, supplies, other), amount, payment method, note. Mistakes are reversed, not edited. A record for reporting, not accounting. Stock purchases are not entered here: their cost is counted when the item is sold |
+
+### Expenses (EX)
+
+A record for reporting, not accounting. A module of its own: the Super Admin gives it with a plan or to one clinic. Stock purchases are not entered here: their cost is counted when the item is sold.
+
+| ID | Requirement |
+|---|---|
+| EX-1 | An expense has a date, branch, category, amount, payee, note and bill number |
+| EX-2 | It is paid at once, in part, or later with a date until when. Later payments are added to it. The list shows what is still to pay and what is overdue |
+| EX-3 | Nothing is edited: an expense or a payment entered by mistake is reversed with a reason, and both stay visible |
+| EX-4 | Up to five receipts for each expense, as photo or PDF, seen only by people who manage expenses |
+| EX-5 | Own categories, with a monthly budget if wanted. Categories in use are archived, not deleted |
+| EX-6 | Payees: the landlord, the electricity company |
+| EX-7 | Repeating bills (every month to every year) are entered by themselves on their day, never twice |
+| EX-8 | Overview by category, payee and month, against the budget. The estimated profit uses the same numbers |
+
+### Attendance (AT)
+
+| ID | Requirement |
+|---|---|
+| AT-1 | A person checks in and out from the top of every page. The time is always the server's, the day is the branch's |
+| AT-2 | The clinic decides whether a picture and the location are asked. Before the first one the person reads what is stored, who sees it and for how long, and agrees |
+| AT-3 | Without a picture or location the person writes why. Nobody is stopped from working by a broken camera |
+| AT-4 | On the first sign-in of the day the question opens by itself. "Not now" closes it for that day |
+| AT-5 | My time: own calendar, hours, leave, holidays, payslips. Nobody sees the attendance of a colleague |
+| AT-6 | Who is here: managers see the day of their branches, live, with pictures, places and who came late |
+| AT-7 | A forgotten or wrong check-in is corrected by a manager with a reason that the person sees. Nobody corrects their own, except the owner. After 16 hours an open check-in counts as forgotten |
+| AT-8 | The month of everybody in one table, with CSV |
+| AT-9 | A manager chooses who takes part, whether once or several times a day, the working hours, days off, first and last day of work |
+| AT-10 | Rules of the clinic: days off, hours, when somebody is late, half a day, overtime, the place of each branch. A check-in away from the branch is marked, never refused. Pictures and places are deleted after a number of days the clinic sets (90 unless changed); the times stay |
+
+### Leave (LV)
+
+| ID | Requirement |
+|---|---|
+| LV-1 | A person asks for leave, a day, half a day or longer, and can withdraw it. Days off and holidays are not counted |
+| LV-2 | A manager approves or refuses. The request shows how many days are left, who else is away and how many appointments are booked |
+| LV-3 | Nobody answers their own request, except the owner |
+| LV-4 | A manager can enter leave for somebody, and cancel approved leave with a reason |
+| LV-5 | More than the days that are left cannot be asked for |
+| LV-6 | Holidays are the closed days of a branch: nobody has to work, and patients cannot book |
+| LV-7 | Kinds of leave with paid or unpaid and days a year. Annual, sick and unpaid leave are there from the start |
+| LV-8 | Another number of days for one person in one year |
+
+### Salaries (PY)
+
+| ID | Requirement |
+|---|---|
+| PY-1 | A salary by month, day or hour, with an amount for overtime and what is added or taken off every month |
+| PY-2 | The month is worked out from attendance, and each line can be checked: absent days, unpaid leave, extra days, overtime. What one day of a monthly salary is: the salary by working days or by all days (a rule of the clinic). Whoever does not check in is paid as if they had come |
+| PY-3 | It shows what stands in the way: no check-out, unanswered requests, no salary set |
+| PY-4 | For one month: a bonus, a deduction, or an advance. An advance is an expense on the day it is paid |
+| PY-5 | Approving makes the payslips and locks the attendance of that month. Marking as paid writes one expense |
+| PY-6 | Reopening needs a reason, withdraws the payslips and reverses the expense. The old ones are kept |
+| PY-7 | Each person sees and prints their own payslips |
+| PY-8 | No taxes and no bank files. An accountant uses the CSV |
 
 ### Patient portal (PP)
 
@@ -315,6 +374,8 @@ Checks use permission codes, never role names. v1 ships fixed roles; custom role
 | `billing.discount` | ✓ | ✓ | ✓ | | | | | | | |
 | `billing.refund` | ✓ | ✓ | | | | | | | | |
 | `expense.manage` | ✓ | ✓ | branch | | | | | | | ✓ |
+| `attendance.manage` | ✓ | ✓ | branch | | | | | | | |
+| `payroll.manage` | ✓ | ✓ | | | | | | | | ✓ |
 | `report.operations` | ✓ | ✓ | ✓ | | | | | | | |
 | `report.own` | | | | ✓ | | | | | | |
 | `report.finance` | ✓ | ✓ | branch | | | | | | | ✓ |
@@ -324,6 +385,7 @@ Checks use permission codes, never role names. v1 ships fixed roles; custom role
 
 Key privacy lines:
 
+- Attendance and leave are seen by the person and by managers of their branch; salaries by the person and by `payroll.manage` only. A branch manager does not see salaries.
 - Reception and cashiers see demographics, appointments and bills, never clinical notes.
 - Allergies and alerts are on the banner for everyone who sees the patient. Conditions, medication, histories and clinical documents (clinical, lab result, X-ray, referral) need `emr.view`. Nurses and doctors record allergies and the medical background; alerts are for everyone with `patient.manage`. Reception can scan a clinical paper in, and then no longer sees it.
 - A pharmacist sees prescriptions and allergies, not consultation notes.
@@ -339,6 +401,7 @@ Plan names and prices are a business decision. The structure is fixed:
 | Branches | 1 | 1 | Many |
 | Staff users | 5 | 15 | Per branch |
 | Modules | Core, Patients, Appointments, Consultation, Billing | Adds Dental, Inventory, Pharmacy, Portal | All, plus Advanced reports |
+| Attendance, Salaries | On request, for one clinic or in a plan | same | same |
 | Storage | Small | Medium | Large |
 
 Every plan includes the basic reports of its modules.

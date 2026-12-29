@@ -312,7 +312,8 @@ BEGIN
     PERFORM sys.t_is(sys.t_one(format('SELECT count(*) FROM patient.patients WHERE tenant_id = %L', b)), '1', 'the other clinic is untouched');
     PERFORM sys.t_is(sys.t_one(format('SELECT count(*) FROM auth.accounts WHERE user_id IN (%L, %L, %L)', ao, doc, guest)), '0', 'nobody of it can sign in');
     PERFORM sys.t_ok(plat.operations_get() #>> '{deletions,0,slug}' = 't012-alpha' AND plat.operations_get() #>> '{deletions,0,admin}' = 'Rita Root', 'who deleted what');
-    r := sys.deleted_files_take(); PERFORM sys.t_ok(r ->> 'tenantId' = a::text AND r ->> 'keep' IS NOT NULL, 'files go, the backup stays');
+    LOOP r := sys.deleted_files_take(); EXIT WHEN r IS NULL OR r ->> 'tenantId' = a::text; END LOOP; -- others may wait from before
+    PERFORM sys.t_ok(r ->> 'tenantId' = a::text AND r ->> 'keep' IS NOT NULL, 'files go, the backup stays');
     PERFORM sys.t_fails(format('SELECT plat.demo_delete(%L)', b), 'not_found');
 
     -- ---- A demo clinic: full, separate, gone after its time ---------------------------------------------------------------------------------

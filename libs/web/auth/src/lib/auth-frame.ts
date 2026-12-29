@@ -17,7 +17,10 @@ const POINTS: Record<'staff' | 'platform', { icon: IconName; text: string }[]> =
     <main>
       <rc-welcome [heading]="(platform ? 'auth.stage.platform' : clinic() ? 'auth.stage.known' : 'auth.stage.staff') | t" [points]="points()" [drawing]="!clinic()?.teeth">
         <p welcomeBrand class="brand">
-          @if (clinic(); as c) {<rc-avatar [name]="c.name" /><span><strong>{{ c.name }}</strong><small>{{ 'app.name' | t }}</small></span>}
+          @if (clinic(); as c) {
+            @if (c.slug) {<a [href]="'/c/' + c.slug"><rc-avatar [name]="c.name" /><span><strong>{{ c.name }}</strong><small>{{ 'auth.toWebsite' | t }}</small></span></a>}
+            @else {<rc-avatar [name]="c.name" /><span><strong>{{ c.name }}</strong><small>{{ 'app.name' | t }}</small></span>}
+          }
           @else {<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg><span><strong>{{ 'app.name' | t }}</strong><small>{{ (platform ? 'auth.area.platform' : 'auth.area.staff') | t }}</small></span>}
         </p>
         @if (clinic()?.teeth) {<img welcomeArt src="/c/site/scan.webp" alt="" width="1100" height="840" />}
@@ -26,7 +29,7 @@ const POINTS: Record<'staff' | 'platform', { icon: IconName; text: string }[]> =
     </main>
   `,
   styles: `
-    .brand { display: flex; align-items: center; gap: var(--rc-space-3); margin: 0; } .brand span { display: grid; min-inline-size: 0; } .brand strong { font-size: var(--rc-text-md); line-height: 1.3; overflow-wrap: anywhere; } small { color: var(--rc-side-text); font-size: var(--rc-text-xs); }
+    .brand, .brand a { display: flex; align-items: center; gap: var(--rc-space-3); margin: 0; } .brand a { min-block-size: var(--rc-target); color: inherit; text-decoration: none; } .brand a:hover strong { text-decoration: underline; text-underline-offset: 4px; } .brand span { display: grid; min-inline-size: 0; } .brand strong { font-size: var(--rc-text-md); line-height: 1.3; overflow-wrap: anywhere; } small { color: var(--rc-side-text); font-size: var(--rc-text-xs); }
     svg, rc-avatar { flex: none; inline-size: 2.5rem; block-size: 2.5rem; border-radius: 12px; background: var(--rc-side-accent); color: var(--rc-side); } svg { padding: 0.5rem; fill: none; stroke: currentColor; stroke-width: 3.5; stroke-linecap: round; }
     img { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: contain; }
     h1 { font-size: var(--rc-text-2xl); letter-spacing: -0.02em; }

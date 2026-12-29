@@ -44,7 +44,7 @@ There is one Angular app. Its three areas live on different routes and share the
 
 ### Staff area (`/`)
 
-Left navigation in three groups: patients and visits, business, manage. Items appear only if the role and plan allow them.
+Left navigation in groups: patients and visits, business, staff, manage. Items appear only if the role and plan allow them.
 
 ```text
 Today            dashboard for the role
@@ -53,12 +53,15 @@ Patients         search · register
 Visits           my open visits · unsigned           (clinicians)
 Pharmacy         to hand out · counter sale · handed out (labels, returns)
 Stock            stock · orders · movements · suppliers and places · medicines and materials
-Billing          to do · invoices · collections · expenses
+Billing          to do · invoices · collections
+Expenses         list · repeating · payees and categories · overview
+My time          calendar · leave · holidays · payslips        (whoever takes part)
+Team             who is here · month · leave · holidays · salaries · people · rules
 Reports
 Settings         clinic · branches · staff · services · schedules · templates · billing · portal · audit
 ```
 
-Top bar, always in sight: the clinic's name, find a patient (`Ctrl+K`), "New" (patient, appointment, walk-in, invoice, sale), my account, sign out.
+Top bar, always in sight: the clinic's name, check in or out (whoever takes part), find a patient (`Ctrl+K`), "New" (patient, appointment, walk-in, invoice, sale), my account, sign out.
 
 Sections with a few pages (Appointments, Billing, Pharmacy, Stock, one patient) show them as a row of links. Settings and Reports have too many for a row: their pages stand in groups beside the page (`rc-section`), and on a small screen behind one button that says where you are.
 
@@ -184,6 +187,12 @@ One frame for all three areas (`rc-welcome`): a stage with the name, a picture a
 - "Issue" explains that the invoice will be locked. Payment follows on the same screen.
 - Cash: type what was handed over and the change is shown. One payment can settle several invoices, oldest first.
 - The balance is on the patient banner. Print: a page, or a receipt 80 mm wide.
+
+### Attendance
+
+- **Check-in**: a dialog with the camera in a circle, the place, one button. It asks by itself once a day. The camera is on only while the dialog is open.
+- **Calendar** (`rc-month-calendar`): each day has a word and an icon beside its colour; on a phone the icon stays and a tap shows the rest.
+- **Salaries**: three steps in sight (check, approve, pay out), one main button for the next one, and each salary line by line.
 
 ### Dashboards
 

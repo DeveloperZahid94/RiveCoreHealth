@@ -1,0 +1,122 @@
+<rc-load-state [of]="page" />
+@if (site(); as s) {
+  @if (state.summary()) {<rc-alert [requestId]="state.requestId()">{{ state.summary() }}</rc-alert>}
+  @for (t of trouble(); track t) {<rc-alert>{{ t }}</rc-alert>}
+  <fieldset class="all" [disabled]="readonly()">
+  <rc-tabs [label]="'site.tabs' | t">
+    <rc-tab-page key="design" [label]="'site.tab.design' | t">
+      <fieldset class="rc-card"><legend>{{ 'site.template' | t }}</legend>
+        <div class="choices">
+          @for (t of page.value()?.choice?.templates; track t.code) {
+            <label class="choice"><input type="radio" name="template" [value]="t.code" [checked]="t.code === code()" (change)="template(t.code)" />
+              <img [src]="preview(t.design, t.look)" alt="" width="480" height="300" loading="lazy" /><span><strong>{{ t.name }}</strong><small>{{ t.description }}</small></span></label>
+          }
+        </div>
+      </fieldset>
+      @if (chosen(); as t) {
+        @if (t.design !== 'simple') {
+          <fieldset class="rc-card looks"><legend>{{ 'site.look' | t }}</legend>
+            <label class="rc-check"><input type="radio" name="look" [checked]="!s.look || s.look === t.look" (change)="look(null)" />{{ 'site.asTemplate' | t: { look: lookLabel[t.look] | t } }}</label>
+            @for (l of looks; track l) {@if (l !== t.look) {<label class="rc-check"><input type="radio" name="look" [checked]="s.look === l" (change)="look(l)" />{{ lookLabel[l] | t }}</label>}}
+          </fieldset>
+        }
+      }
+    </rc-tab-page>
+
+    <rc-tab-page key="content" [label]="'site.tab.content' | t">
+      <section class="rc-card rc-stack" aria-labelledby="site-parts"><h2 id="site-parts">{{ 'site.content' | t }}</h2><p class="rc-muted">{{ 'site.contentText' | t }}</p>
+        <p class="rc-spoken" role="status">{{ said() }}</p>
+        <ol class="parts">
+          <li class="part"><span class="pin"><rc-icon name="home" /></span><span class="name"><strong>{{ 'site.top' | t }}</strong><small>{{ 'site.topText' | t }}</small></span>
+            <button type="button" class="rc-btn" [attr.aria-label]="'site.editName' | t: { name: 'site.top' | t }" (click)="edit('top')">{{ 'site.edit' | t }}</button></li>
+          @for (p of parts(); track p.id) {
+            <li class="part" [class.off]="!p.on">
+              <label class="on"><input type="checkbox" role="switch" [checked]="p.on" (change)="show(p.id, !p.on)" /><span class="rc-spoken">{{ 'site.show' | t: { name: p.name } }}</span></label>
+              <span class="name"><strong>{{ p.name }}</strong>@if (p.kind) {<small>{{ p.kind | t }}</small>}</span>
+              <span class="ways"><button type="button" class="rc-btn rc-btn-quiet rc-btn-icon up" [disabled]="$first" [attr.aria-label]="'site.up' | t: { name: p.name }" (click)="move($index, -1)"><rc-icon name="chevron" /></button>
+                <button type="button" class="rc-btn rc-btn-quiet rc-btn-icon" [disabled]="$last" [attr.aria-label]="'site.down' | t: { name: p.name }" (click)="move($index, 1)"><rc-icon name="chevron" /></button></span>
+              <button type="button" class="rc-btn" [attr.aria-label]="'site.editName' | t: { name: p.name }" (click)="edit(p.id)">{{ 'site.edit' | t }}</button></li>
+          }
+        </ol>
+        @if (s.blocks.length < 12) {<div class="add" role="group" [attr.aria-label]="'site.add' | t"><strong>{{ 'site.add' | t }}</strong>
+          @for (k of kinds; track k) {<button type="button" class="rc-btn" (click)="add(k)"><rc-icon name="plus" />{{ kindLabel[k] | t }}</button>}</div>}
+      </section>
+    </rc-tab-page>
+
+    <rc-tab-page key="pictures" [label]="'site.tab.pictures' | t" [count]="pictures().length">
+      <section class="rc-card rc-stack" aria-labelledby="site-pictures"><h2 id="site-pictures">{{ 'site.pictures.pick' | t }}</h2><p class="rc-muted">{{ 'site.pictures.text' | t }}</p><p class="rc-muted">{{ 'site.consent' | t }}</p>
+        <div><label class="rc-btn rc-btn-primary file" [class.busy]="adding()"><rc-icon name="plus" />{{ (adding() ? 'site.pictures.busy' : 'site.pictures.upload') | t }}<input #file type="file" multiple accept="image/jpeg,image/png,image/webp" [disabled]="adding()" (change)="upload(file)" /></label></div>
+        <ul class="grid">
+          @for (p of pictures().slice(0, shown()); track p.id) {
+            <li><rc-site-thumb [id]="p.id" [read]="read" [alt]="p.alt" />
+              <rc-field [label]="'site.pictures.alt' | t" [hint]="'site.pictures.altHint' | t"><input #alt rcInput maxlength="160" autocomplete="off" [value]="p.alt" (change)="describe(p, alt.value)" /></rc-field>
+              @if (used(p)) {<span class="rc-badge">{{ 'site.pictures.used' | t }}</span>} @else {<button type="button" class="rc-btn rc-btn-quiet" [attr.aria-label]="'site.pictures.removeName' | t: { n: pictures().length - $index }" (click)="remove(p)">{{ 'site.pictures.remove' | t }}</button>}</li>
+          } @empty {<li class="rc-muted">{{ 'site.pictures.none' | t }}</li>}
+        </ul>
+        @if (pictures().length > shown()) {<div><button type="button" class="rc-btn" (click)="shown.set(shown() + 24)">{{ 'site.pictures.more' | t }}</button></div>}
+      </section>
+    </rc-tab-page>
+  </rc-tabs>
+  </fieldset>
+  @if (!readonly()) {
+    <div class="bar" [class.rc-dock]="dirty()"><button type="button" class="rc-btn rc-btn-primary" [disabled]="state.busy()" [attr.aria-busy]="state.busy()" (click)="save()">{{ 'site.save' | t }}</button><span role="status">@if (dirty()) {{{ 'site.unsaved' | t }}}</span></div>
+  }
+}
+
+<rc-dialog #part [heading]="heading()" [wide]="true">
+  @if (site(); as s) {
+    <fieldset class="all rc-stack" [disabled]="readonly()">
+    @if (from[open() ?? '']; as f) {<p class="rc-muted">{{ f | t }}</p>}
+    @for (key of texts(); track key) {
+      <rc-field [label]="textLabel[key] | t" [hint]="'site.length' | t: { n: limit[key] }">
+        @if (limit[key] > 100) {<textarea #area rcInput rows="2" [attr.maxlength]="limit[key]" [value]="s.texts[key] ?? ''" [placeholder]="chosen()?.content?.[key] ?? ''" (input)="word(key, area.value)"></textarea>}
+        @else {<input #line rcInput autocomplete="off" [attr.maxlength]="limit[key]" [value]="s.texts[key] ?? ''" [placeholder]="chosen()?.content?.[key] ?? ''" (input)="word(key, line.value)" />}
+      </rc-field>
+    }
+    @if (places().length) {
+      @if (open() === 'change') {<p class="rc-muted">{{ 'site.consent' | t }}</p>}
+      <ul class="grid small">
+        @for (p of places(); track p.id) {
+          <li><strong>{{ p.name }}</strong>
+            @if (s.pictures[p.id]; as id) {<rc-site-thumb [id]="id" [read]="read" [alt]="altOf(id)" />} @else {<span class="none">{{ 'site.asDesigned' | t }}</span>}
+            <span class="rc-row"><button type="button" class="rc-btn" [attr.aria-label]="'site.chooseFor' | t: { name: p.name }" (click)="choose(p.id)">{{ (s.pictures[p.id] ? 'site.change' : 'site.choose') | t }}</button>
+              @if (s.pictures[p.id]) {<button type="button" class="rc-btn rc-btn-quiet" [attr.aria-label]="'site.removeFor' | t: { name: p.name }" (click)="back(p.id)">{{ 'site.backToDesign' | t }}</button>}</span></li>
+        }
+      </ul>
+    }
+    @if (block(); as b) {
+      <rc-field [label]="'site.block.title' | t"><input #title rcInput maxlength="70" autocomplete="off" [value]="b.title" (input)="write({ title: title.value })" /></rc-field>
+      <rc-field [label]="'site.block.text' | t"><textarea #text rcInput [rows]="b.kind === 'story' ? 6 : 2" maxlength="2000" [value]="b.text" (input)="write({ text: text.value })"></textarea></rc-field>
+      @if (b.kind !== 'faq') {
+        <ul class="grid small">@for (id of b.pictures; track id) {<li><rc-site-thumb [id]="id" [read]="read" [alt]="altOf(id)" /></li>}</ul>
+        <div class="rc-row"><button type="button" class="rc-btn" (click)="choose(null)"><rc-icon name="image" />{{ (b.pictures.length ? 'site.change' : 'site.choose') | t }}</button>
+          @if (b.kind === 'gallery') {<span class="rc-muted">{{ 'site.pictures.count' | t: { n: b.pictures.length } }}</span>}</div>
+      } @else {
+        @for (q of b.items; track $index) {
+          <div class="question rc-stack"><rc-field [label]="'site.block.question' | t"><input #question rcInput maxlength="120" autocomplete="off" [value]="q.title" (input)="item($index, { title: question.value })" /></rc-field>
+            <rc-field [label]="'site.block.answer' | t"><textarea #answer rcInput rows="2" maxlength="800" [value]="q.text" (input)="item($index, { text: answer.value })"></textarea></rc-field>
+            <div><button type="button" class="rc-btn rc-btn-quiet" (click)="dropItem($index)">{{ 'site.block.removeQuestion' | t: { n: $index + 1 } }}</button></div></div>
+        }
+        @if (b.items.length < 20) {<div><button type="button" class="rc-btn" (click)="addItem()"><rc-icon name="plus" />{{ 'site.block.addQuestion' | t }}</button></div>}
+      }
+    }
+    </fieldset>
+  }
+  @if (block() && !readonly()) {<button rcDialogActions type="button" class="rc-btn rc-btn-danger" (click)="deletePart()">{{ 'site.deletePart' | t }}</button>}
+  <button rcDialogActions type="button" class="rc-btn rc-btn-primary" (click)="part.close()">{{ 'site.done' | t }}</button>
+</rc-dialog>
+
+<rc-dialog #picker [heading]="'site.pictures.pick' | t" [wide]="true">
+  <div class="rc-stack">
+    @for (t of trouble(); track t) {<rc-alert>{{ t }}</rc-alert>}
+    <div><label class="rc-btn file" [class.busy]="adding()"><rc-icon name="plus" />{{ (adding() ? 'site.pictures.busy' : 'site.pictures.upload') | t }}<input #more type="file" multiple accept="image/jpeg,image/png,image/webp" [disabled]="adding()" (change)="upload(more)" /></label></div>
+    <ul class="grid small">
+      @for (p of pictures().slice(0, shown()); track p.id) {
+        @let on = taken().includes(p.id);
+        <li><button type="button" class="pick" [class.on]="on" [attr.aria-pressed]="on" [attr.aria-label]="(on && many() ? 'site.pictures.drop' : 'site.pictures.take') | t: { name: nameOf(p) }" (click)="take(p.id)"><rc-site-thumb [id]="p.id" [read]="read" />@if (on) {<span class="tick"><rc-icon name="check" /></span>}</button></li>
+      } @empty {<li class="rc-muted">{{ 'site.pictures.none' | t }}</li>}
+    </ul>
+    @if (pictures().length > shown()) {<div><button type="button" class="rc-btn" (click)="shown.set(shown() + 24)">{{ 'site.pictures.more' | t }}</button></div>}
+  </div>
+  <button rcDialogActions type="button" class="rc-btn" [class.rc-btn-primary]="many()" (click)="picker.close()">{{ (many() ? 'site.done' : 'site.cancel') | t }}</button>
+</rc-dialog>

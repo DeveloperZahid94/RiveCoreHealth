@@ -1,5 +1,7 @@
 {
   "app.name": "RiveCoreHealth",
+  "app.toWebsite": "Open the clinic's website in a new tab",
+  "app.toHome": "To the first page",
   "app.skip": "Skip to content",
   "app.menu": "Menu",
   "app.closeMenu": "Close menu",
@@ -50,19 +52,5 @@
   "error.email": "Enter an email address like name@example.com.",
   "error.minLength": "Use at least {n} characters.",
   "error.range": "Enter a number from {min} to {max}.",
-  "error.format": "Please check the format.",
-  "app.site.pearl": "Pearl: porcelain and ink blue",
-  "app.site.midnight": "Midnight: dark with gold",
-  "app.site.mint": "Mint: fresh white and emerald",
-  "app.site.rose": "Rosé: blush and plum",
-  "app.site.smile": "Smile: 3D scenes for dental clinics",
-  "app.site.simple": "Simple: one clear page",
-  "app.site.headline": "Headline",
-  "app.site.intro": "First sentence",
-  "app.site.techTitle": "Heading over the 3D scan",
-  "app.site.techText": "Text beside the 3D scan",
-  "app.site.smileTitle": "Heading over before and after",
-  "app.site.smileText": "Text over before and after",
-  "app.site.closing": "Last line, over the golden smile",
-  "app.site.length": "Up to {n} characters."
+  "error.format": "Please check the format."
 }

@@ -85,7 +85,7 @@ Clinical content is released on purpose, not by default.
 
 **Files of a visit.** Each visit has a page of its own with what the clinic gave the patient there. A prescription or file belongs to the appointment its consultation came from; without one, to the patient's only appointment of that day. What has no appointment is in Records. The list of visits shows how many there are, never what they are, and only for people the clinic has confirmed.
 
-**Prescriptions as a file.** The browser draws the page and writes the PDF, so every script the phone can show is right and nothing is sent anywhere. The same words are on the screen as text.
+**Prescriptions as a file.** The browser draws the page and writes the PDF, so every script the phone can show is right and nothing is sent anywhere. The same words are on the screen as text. The clinic chooses the design and colour under Settings, Prescriptions, and whether the tooth chart and the treatment plan (with or without prices) stand on it. The teeth are those of the day of the prescription; only plans the patient has been shown appear, never a note. The page printed at the clinic is the same one (`libs/web/paper`).
 
 **Sharing.** Staff tick "The patient can see and download it online" when they add a document or an X-ray, or later in the patient's documents.
 
@@ -157,15 +157,18 @@ The public page of a clinic is a website. The platform offers templates, a clini
 **Who decides what**
 
 1. The platform team adds, copies, edits and withdraws templates under Website templates. At least one must stay for every kind of clinic. It can also give one clinic a template that is not offered to others.
-2. The clinic chooses under Settings, Website: template, colours, whether the team is shown, and its own words. An empty field keeps the template's words.
+2. The clinic chooses under Settings, Website: template, colours, whether the team is shown, its own words, its own pictures for each place and treatment, which parts are shown and in which order, and own blocks (text, pictures, questions and answers). An empty field keeps the template's words. The Super Admin can do the same for a clinic, on the clinic's page in the console, and the clinic sees it in its activity.
 3. A clinic that chooses nothing has the first template that fits its kind. A withdrawn template stays with the clinics that have it.
 
 A change shows within a minute, because the public page is cached that long.
 
 **The design `smile`**: tooth under glass that opens; treatments with search; scan of a tooth that becomes a smile; before and after with a handle; three promises; team; places and hours; a golden smile that asks to book.
 
+The logo leads to the website, everywhere: in the staff area, where it opens in a new tab, on the sign-in pages and in the portal.
+
 **Rules**
 
+- Pictures are re-encoded, so that no location stays in them, and each needs words for people who cannot see it.
 - Facts come only from the clinic's own data. No invented reviews, numbers or awards. "Before and after" is a drawing and says so.
 - Everything can be read and used without 3D. Each scene starts as a picture; the 3D code loads when the scene comes into view, and a device that is slow or has no graphics chip keeps the picture.
 - Movement stops with one button, and does not start for people who ask their device for less motion.

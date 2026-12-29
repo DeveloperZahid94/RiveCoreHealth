@@ -1,16 +1,20 @@
-import { type Request, Router } from 'express';
+import { type Request, type RequestHandler, Router } from 'express';
 import {
   archiveSchema, branchDetailSchema, branchHoursSchema, NUMBER_KINDS, numberFormatInputSchema, paymentMethodInputSchema, paymentMethodUpdateSchema,
   roomInputSchema, roomUpdateSchema, savedSchema, serviceInputSchema, serviceSchema, serviceUpdateSchema, settingsInputs, settingsSchema, siteChoiceSchema, type SettingsSection,
-  setupSchema, taxRateInputSchema, taxRateUpdateSchema, versionSchema,
+  setupSchema, sitePictureInput, sitePictureSchema, taxRateInputSchema, taxRateUpdateSchema, versionSchema,
 } from '@rivecore/contracts';
 import { AppError } from '../../common/errors';
 import { idParam } from '../../common/http';
 import { tenantContext } from '../../common/middleware/authenticate';
+import { limiter } from '../../common/rate-limit';
 import type { Call, Database } from '../../infrastructure/database/db';
+import type { FileStore } from '../../infrastructure/files/file-store';
+import { sendFile, type StoredFile } from '../../infrastructure/files/send-file';
+import { pictureBody, takeSitePicture } from '../../infrastructure/files/site-picture';
 
 /** How the clinic works: settings, opening hours, rooms, services, taxes, payment methods. */
-export function setupRoutes(db: Database) {
+export function setupRoutes(db: Database, files: FileStore) {
   const router = Router();
   const run = <T>(req: Request, work: (call: Call<'app'>) => Promise<T>) => db.tenant(tenantContext(req), work);
   const oneOf = <T extends string>(req: Request, name: string, allowed: readonly T[]): T => {
@@ -22,6 +26,27 @@ export function setupRoutes(db: Database) {
   router.get('/setup', async (req, res) => void res.json(setupSchema.parse(await run(req, (call) => call('app.setup_get')))));
   router.get('/settings', async (req, res) => void res.json(settingsSchema.parse(await run(req, (call) => call('app.settings_get')))));
   router.get('/site-templates', async (req, res) => void res.json(siteChoiceSchema.parse(await run(req, (call) => call('app.site_template_list')))));
+
+  // ---- Pictures of the website
+  const send = sendFile(files, tenantContext), uploads = limiter({ windowMinutes: 5, limit: 60, message: 'Many files at once. Please wait a few minutes.', key: (req) => tenantContext(req).userId });
+  const allowed: RequestHandler = async (req, _res, next) => (await run(req, (call) => call('app.site_picture_list', true)), next()); // before the bytes are taken in
+  router.get('/site-pictures', async (req, res) => void res.json(sitePictureSchema.array().parse(await run(req, (call) => call('app.site_picture_list', false)))));
+  router.post('/site-pictures', uploads, allowed, pictureBody, (req, res) => takeSitePicture(files, tenantContext(req).tenantId, req, res, (id, mime, size, sha256, save) =>
+    run(req, async (call) => { await call('app.site_picture_add', id, mime, size, sha256); await save(); })));
+  router.get('/site-pictures/:id', async (req, res) => {
+    const id = idParam(req);
+    await send(req, res, await run(req, (call) => call<StoredFile | null>('app.site_picture_get', id)));
+  });
+  router.put('/site-pictures/:id', async (req, res) => {
+    const id = idParam(req), { alt } = sitePictureInput.parse(req.body);
+    await run(req, (call) => call('app.site_picture_change', id, alt));
+    res.status(204).end();
+  });
+  router.delete('/site-pictures/:id', async (req, res) => {
+    const id = idParam(req);
+    await run(req, (call) => call('app.site_picture_change', id, null));
+    res.status(204).end();
+  });
   router.put('/settings/:section', async (req, res) => {
     const section = oneOf(req, 'section', Object.keys(settingsInputs) as SettingsSection[]);
     const { version, ...data } = settingsInputs[section].parse(req.body);

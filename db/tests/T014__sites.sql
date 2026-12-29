@@ -29,6 +29,7 @@ DO $$
 DECLARE
     base jsonb := '{"planCode":"multi_branch","currency":"USD","theme":"teal","trialDays":14,"branchName":"Main","timezone":"UTC","ownerName":"Olive Owner"}';
     own jsonb := '{"name":"Only by hand","description":"","design":"smile","look":"mint","category":"dental","content":{"headline":"By hand"},"position":1,"isActive":false}';
+    pa uuid := gen_random_uuid(); pb uuid := gen_random_uuid(); pp uuid := gen_random_uuid(); svc uuid;
     a uuid; b uuid; ao uuid; bo uuid; s jsonb; t jsonb; f text;
 BEGIN
     PERFORM sys.t_admin('a');
@@ -90,6 +91,46 @@ BEGIN
     PERFORM sys.t_is(sys.public_clinic_get('t014-alpha') #>> '{site,look}', 'pearl', 'back to the first that fits');
     SELECT x INTO t FROM jsonb_array_elements(plat.site_template_list()) x WHERE x ->> 'code' = 'simple';
     PERFORM sys.t_fails(format('SELECT plat.site_template_save(''simple'', %s, %L)', t ->> 'version', t || '{"isActive":false}'), 'last_template');
+
+    -- ---- Pictures and own parts: another clinic's ids and a forged context first ---------------------------------------------------------
+    PERFORM sys.t_as(b, bo); PERFORM app.site_picture_add(pb, 'image/webp', 1000, sha256('b'));
+    PERFORM sys.t_as(a, bo);
+    FOREACH f IN ARRAY ARRAY['app.site_picture_list(false)', 'app.site_picture_list(true)', format('app.site_picture_add(%L, ''image/webp'', 1, ''x'')', gen_random_uuid()), format('app.site_picture_change(%L, ''x'')', pb), format('app.site_picture_get(%L)', pb)] LOOP
+        PERFORM sys.t_fails('SELECT ' || f, 'session_ended', 'permission_denied');
+    END LOOP;
+    PERFORM sys.t_as(a, ao); PERFORM app.site_picture_add(pa, 'image/webp', 1000, sha256('a'));
+    PERFORM sys.t_ok(app.site_picture_get(pb) IS NULL AND app.site_picture_get(pa) ->> 'mime' = 'image/webp', 'only its own pictures');
+    PERFORM sys.t_ok(app.site_picture_list(true) = jsonb_build_array(jsonb_build_object('id', pa, 'alt', '', 'used', false)), 'and only those in its list');
+    PERFORM sys.t_fails(format('SELECT app.site_picture_change(%L, ''x'')', pb), 'not_found');
+    PERFORM sys.t_fails(format('SELECT app.site_picture_change(%L, NULL)', pb), 'not_found');
+    PERFORM sys.t_fails(format('SELECT sys.t_choose(%L)', jsonb_build_object('pictures', jsonb_build_object('hero', pb))), 'not_found');
+    PERFORM sys.t_fails(format('SELECT sys.t_choose(%L)', jsonb_build_object('blocks', jsonb_build_array(jsonb_build_object('id', 'own-aaaa', 'pictures', jsonb_build_array(pb))))), 'not_found');
+    PERFORM sys.t_fails(format('SELECT app.site_picture_add(%L, ''application/pdf'', 1, ''x'')', gen_random_uuid()), 'file_type');
+
+    PERFORM app.site_picture_change(pa, ' Our waiting room ');
+    PERFORM sys.t_ok(sys.public_site_picture_get('t014-alpha', pa) IS NULL, 'nobody sees a picture that no page shows');
+    PERFORM sys.t_choose(jsonb_build_object('sections', '[{"id":"team","on":false}]'::jsonb, 'pictures', jsonb_build_object('hero', pa), 'blocks', jsonb_build_array(jsonb_build_object('id', 'own-aaaa', 'kind', 'gallery', 'title', 'Our rooms', 'text', '', 'pictures', jsonb_build_array(pa), 'items', '[]'::jsonb))));
+    s := sys.public_clinic_get('t014-alpha') -> 'site';
+    PERFORM sys.t_ok(s #>> '{pictures,hero}' = pa::text AND s -> 'alts' = jsonb_build_object(pa, 'Our waiting room') AND s #>> '{blocks,0,title}' = 'Our rooms' AND s #>> '{sections,0,on}' = 'false', 'the page has them');
+    PERFORM sys.t_ok(sys.public_site_picture_get('t014-alpha', pa) ->> 'tenantId' = a::text AND sys.public_site_picture_get('t014-beta', pa) IS NULL AND sys.public_site_picture_get('t014-alpha', pb) IS NULL, 'at the address of its clinic only');
+    PERFORM sys.t_fails(format('SELECT app.site_picture_change(%L, NULL)', pa), 'in_use');
+
+    -- ---- The platform team writes it for them --------------------------------------------------------------------------------------------
+    PERFORM sys.t_admin('b'); s := plat.tenant_site_get(a);
+    PERFORM sys.t_ok(s #>> '{site,pictures,hero}' = pa::text AND s #>> '{pictures,0,used}' = 'true' AND s::text LIKE '%t_own%', 'support may look');
+    FOREACH f IN ARRAY ARRAY[format('plat.tenant_site_save(%L, 1, ''{}'')', a), format('plat.tenant_site_picture_add(%L, %L, ''image/webp'', 1, ''x'')', a, pp), format('plat.tenant_site_picture_change(%L, %L, NULL)', a, pa), format('plat.tenant_site_picture_get(%L, NULL)', a)] LOOP
+        PERFORM sys.t_fails('SELECT ' || f, 'permission_denied');
+    END LOOP;
+    PERFORM sys.t_admin('a');
+    PERFORM plat.tenant_site_picture_add(a, pp, 'image/webp', 1000, sha256('p')); PERFORM plat.tenant_site_picture_change(a, pp, 'Front door');
+    PERFORM sys.t_ok(plat.tenant_site_picture_get(a, pp) ->> 'mime' = 'image/webp' AND plat.tenant_site_picture_get(b, pp) IS NULL, 'belongs to that clinic');
+    t := (s -> 'site') || jsonb_build_object('pictures', jsonb_build_object('hero', pp), 'blocks', '[]'::jsonb);
+    PERFORM sys.t_fails(format('SELECT plat.tenant_site_save(%L, %s, %L)', a, (plat.tenant_site_get(a) ->> 'version')::int - 1, t), 'version_conflict');
+    PERFORM sys.t_fails(format('SELECT plat.tenant_site_save(%L, %s, %L)', a, plat.tenant_site_get(a) ->> 'version', t || jsonb_build_object('pictures', jsonb_build_object('hero', pb))), 'not_found');
+    PERFORM plat.tenant_site_save(a, (plat.tenant_site_get(a) ->> 'version')::int, t);
+    PERFORM sys.t_is(sys.public_clinic_get('t014-alpha') #>> '{site,pictures,hero}', pp::text, 'written by the platform team');
+    PERFORM sys.t_as(a, ao); PERFORM app.site_picture_change(pa, NULL);
+    PERFORM sys.t_ok(jsonb_array_length(app.site_picture_list(false)) = 1 AND app.site_picture_get(pa) IS NULL, 'gone, now that nothing shows it');
     RAISE NOTICE 'ALL CHECKS PASSED';
 END $$;
 ROLLBACK;

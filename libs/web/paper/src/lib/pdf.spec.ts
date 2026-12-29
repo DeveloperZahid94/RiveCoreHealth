@@ -1,4 +1,4 @@
-import { toPdf } from './prescription-pdf';
+import { toPdf } from './pdf';
 
 describe('toPdf', () => {
   it('writes a table that points at every object, and a title in any script', () => {

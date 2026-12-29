@@ -27,6 +27,7 @@ export default class SettingsPage {
         { label: 'staff.services.title', link: '/settings/services', show: clinic },
         { label: 'staff.templates.title', link: '/settings/templates', show: clinic && this.store.has('emr') },
         { label: 'staff.rules.title', link: '/settings/clinical', show: clinic && this.store.has('emr') },
+        { label: 'staff.rxDesign.title', link: '/settings/prescriptions', show: clinic && this.store.has('emr') },
         { label: 'staff.teeth.title', link: '/settings/dental', show: clinic && this.store.has('dental') },
       ].filter((p) => p.show) },
       { label: 'staff.settings.groupOnline', pages: [

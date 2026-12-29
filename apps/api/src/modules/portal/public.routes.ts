@@ -51,6 +51,14 @@ export function publicRoutes(db: Database, files: FileStore, production: boolean
     res.setHeader('Cache-Control', 'public, max-age=300');
     await send(req, res, file);
   };
+  // What a picture shows never changes: a new one has a new id.
+  router.get(`${at}/pictures/:id`, looking, async (req, res) => {
+    const slug = slugParam(req), id = idParam(req);
+    const file = await run(req, (call) => call<(StoredFile & { tenantId: string }) | null>('sys.public_site_picture_get', slug, id));
+    if (!file) throw AppError.notFound();
+    res.setHeader('Cache-Control', 'public, max-age=604800');
+    await send(req, res, file);
+  });
   router.get(`${at}/logo`, looking, picture(() => null));
   router.get(`${at}/practitioners/:id/photo`, looking, picture((req) => idParam(req)));
 

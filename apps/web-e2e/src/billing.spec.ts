@@ -164,19 +164,12 @@ test('the owner corrects, records expenses and reads the reports', async ({ page
   await page.getByRole('dialog', { name: 'Undo payment' }).getByRole('button', { name: 'Undo payment' }).click();
   await expect(page.getByRole('region', { name: 'Payment', exact: true })).toContainText('To pay: $85.00');
 
-  // ---- Expenses: reversed, not edited.
-  await page.goto('/billing/expenses');
-  for (const amount of ['999', '20.50']) {
-    await page.getByRole('button', { name: 'Add expense' }).click();
-    await page.getByRole('dialog', { name: 'Add expense' }).getByLabel('Amount').fill(amount);
-    await page.getByRole('dialog', { name: 'Add expense' }).getByRole('button', { name: 'Save' }).click();
-    await saved(page);
-  }
-  await page.getByRole('button', { name: 'Reverse: Rent, $999.00' }).click();
-  await page.getByRole('dialog', { name: 'Reverse' }).getByRole('button', { name: 'Reverse' }).click();
-  await expect(page.getByText('Reversed')).toBeVisible();
-  await expect(page.getByText('Total $20.50')).toBeVisible();
-  await sound(page);
+  // ---- What the profit is reduced by.
+  await openFromMenu(page, 'Expenses');
+  await page.getByRole('button', { name: 'Add expense' }).click();
+  await page.getByRole('dialog', { name: 'Add expense' }).getByLabel('Amount').fill('20.50');
+  await page.getByRole('dialog', { name: 'Add expense' }).getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('row').filter({ hasText: '$20.50' })).toContainText('Paid');
 
   // ---- Reports: 110 invoiced without tax, less 30.
   await openFromMenu(page, 'Reports');

@@ -1,20 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, resource } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import type { ClinicDetail } from '@rivecore/contracts';
-import { Alert, Field, InputDirective, LoadState } from '@rivecore/ui';
+import { RouterLink } from '@angular/router';
+import { Alert, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
 import { FormState, I18n, ToastService, TranslatePipe } from '@rivecore/web-core';
 import { PlatformApi } from './platform-api';
 
 /** Gives a clinic a website template, also one that is not offered to all (docs 5.11). */
 @Component({
   selector: 'rc-clinic-site',
-  imports: [Alert, Field, InputDirective, LoadState, ReactiveFormsModule, TranslatePipe],
+  imports: [Alert, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="rc-card" aria-labelledby="c-site">
       <form class="rc-stack" [formGroup]="form" (ngSubmit)="save()" novalidate>
         <h2 id="c-site">{{ 'platform.sites.give' | t }}</h2>
         <p class="rc-muted">{{ 'platform.sites.giveText' | t }}&ngsp;<a [href]="'/c/' + clinic().slug" target="_blank" rel="noopener">/c/{{ clinic().slug }}</a></p>
+        <p><a class="rc-btn rc-btn-primary" [routerLink]="['/platform/clinics', clinic().id, 'website']"><rc-icon name="globe" />{{ 'platform.website.edit' | t }}</a></p>
         @if (state.summary()) {<rc-alert [requestId]="state.requestId()">{{ state.summary() }}</rc-alert>}
         <rc-load-state [of]="templates" />
         @if (templates.hasValue()) {

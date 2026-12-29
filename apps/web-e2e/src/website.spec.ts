@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { heading, newAdmin, newClinic, openClinicFor, openPortal, openTab, saved, sound } from './helpers';
 
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 /** The website of a dental clinic (docs 5.11): what visitors see, what the clinic chooses, what the platform offers. */
 test('visitors find their way on the website', async ({ page, browser }) => {
   test.slow();
@@ -61,11 +62,25 @@ test('the clinic chooses a template and writes its own words', async ({ page, br
   await expect(page.getByRole('radio', { name: /Signature Dental/ })).toBeChecked();
   await sound(page);
   await page.getByRole('radio', { name: /Midnight Dental/ }).check();
-  await openTab(page, 'Your own words');
-  await page.getByLabel('Headline').fill('Smile, Springfield');
+  await openTab(page, 'Pictures');
+  await page.getByLabel('Add pictures').first().setInputFiles({ name: 'desk.png', mimeType: 'image/png', buffer: PNG });
+  await page.getByLabel('What the picture shows').fill('Our front desk');
   await sound(page);
-  await openTab(page, 'Design and colours');
-  await page.getByLabel('Show our team').uncheck();
+  await openTab(page, 'Content');
+  const part = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Edit First screen' }).click();
+  await part.getByLabel('Headline').fill('Smile, Springfield');
+  await sound(page);
+  await part.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('switch', { name: 'Show Team' }).uncheck();
+  await page.getByRole('button', { name: 'Text with a picture' }).click();
+  await part.getByLabel('Heading').fill('Come and see us');
+  await part.getByRole('button', { name: 'Choose a picture' }).click();
+  await page.getByRole('button', { name: 'Choose picture Our front desk' }).click();
+  await sound(page);
+  await part.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Move Come and see us up' }).click();
+  await sound(page);
   await page.getByRole('button', { name: 'Save' }).click();
   await saved(page);
 
@@ -74,11 +89,17 @@ test('the clinic chooses a template and writes its own words', async ({ page, br
   await heading(visitor, 'Smile, Springfield');
   await expect(visitor.locator('rc-portal-frame')).toHaveAttribute('data-look', 'midnight');
   await expect(visitor.getByRole('heading', { name: 'Our team' })).toHaveCount(0);
+  await expect(visitor.getByRole('heading', { name: 'Come and see us' })).toBeAttached();
+  await visitor.getByRole('img', { name: 'Our front desk' }).scrollIntoViewIfNeeded();
+  await expect(visitor.getByRole('img', { name: 'Our front desk' })).toBeVisible();
+  // The logo of the application leads there too.
+  await expect(page.getByRole('link', { name: /RiveCoreHealth.*website/ })).toHaveAttribute('href', `/c/${slug}`);
   await sound(visitor);
   await visitor.goto(`/c/${slug}/book`);
   await expect(visitor.getByText('Step 1 of 4:')).toBeVisible();
   await sound(visitor); // booking wears the same colours
 
+  await openTab(page, 'Design and colours');
   await page.getByRole('radio', { name: /Simple/ }).check();
   await sound(page);
   await page.getByRole('button', { name: 'Save' }).click();
@@ -121,4 +142,18 @@ test('the platform makes a template and gives it to a clinic', async ({ page, br
   await sound(admin);
   await page.goto(`/c/${slug}`);
   await heading(page, 'Only for you');
+
+  // The platform writes the website for the clinic.
+  await admin.getByRole('link', { name: 'Edit the website' }).click();
+  await openTab(admin, 'Content');
+  await admin.getByRole('button', { name: 'Edit First screen' }).click();
+  await admin.getByRole('dialog').getByLabel('Headline').fill('Written for you');
+  await admin.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+  await sound(admin);
+  await admin.getByRole('button', { name: 'Save' }).click();
+  await saved(admin);
+  // This visitor's browser keeps the old one for a minute; somebody new sees it at once.
+  const visitor = await (await browser.newContext({ ...test.info().project.use, storageState: undefined })).newPage();
+  await visitor.goto(`/c/${slug}`);
+  await heading(visitor, 'Written for you');
 });

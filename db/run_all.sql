@@ -19,6 +19,10 @@
 \i db/migrations/V012__platform.sql
 \i db/migrations/V013__import.sql
 \i db/migrations/V014__websites.sql
+\i db/migrations/V015__site_content.sql
+\i db/migrations/V016__expenses.sql
+\i db/migrations/V017__team.sql
+\i db/migrations/V018__move_team.sql
 \i db/functions/R__10_core_helpers.sql
 \i db/functions/R__20_sys_auth.sql
 \i db/functions/R__25_accounts_for_clinics.sql
@@ -41,6 +45,9 @@
 \i db/functions/R__45_portal.sql
 \i db/functions/R__46_app_import.sql
 \i db/functions/R__47_sites.sql
+\i db/functions/R__48_app_expenses.sql
+\i db/functions/R__49_app_team.sql
+\i db/functions/R__49_app_payroll.sql
 \i db/functions/R__50_sys_jobs.sql
 \i db/functions/R__55_sys_clinics.sql
 \i db/functions/R__56_demo_clinic.sql

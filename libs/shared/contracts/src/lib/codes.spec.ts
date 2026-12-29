@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { branchInputSchema, FEATURES, PERMISSIONS, ROLES, scheduleInputSchema, serviceInputSchema } from '../index';
+import { branchInputSchema, FEATURES, PERMISSIONS, ROLES, scheduleInputSchema, serviceInputSchema, SITE_SECTIONS, siteSections } from '../index';
 
 const seed = readFileSync(resolve(import.meta.dirname, '../../../../../db/seed/R__10_reference_data.sql'), 'utf8');
 const seeded = (table: string) => {
@@ -12,6 +12,14 @@ it('has the same permission, role and module codes as the database', () => {
   expect(seeded('core.permissions')).toEqual([...PERMISSIONS].sort());
   expect(seeded('core.roles')).toEqual([...ROLES].sort());
   expect(seeded('core.features')).toEqual([...FEATURES].sort());
+});
+
+it('keeps the order of a website, and puts new parts where the design has them', () => {
+  const ids = (...args: Parameters<typeof siteSections>) => siteSections(...args).map((s) => s.id);
+  expect(ids([], [])).toEqual([...SITE_SECTIONS]);
+  const saved = [{ id: 'team', on: false }, { id: 'own-a', on: true }, { id: 'treatments', on: true }, { id: 'gone', on: true }, { id: 'team', on: true }];
+  expect(siteSections(saved, [{ id: 'own-a' }], ['treatments', 'change', 'team'])).toEqual([{ id: 'team', on: false }, { id: 'own-a', on: true }, { id: 'treatments', on: true }, { id: 'change', on: true }]);
+  expect(ids([{ id: 'team', on: true }], [{ id: 'own-b' }], ['treatments', 'team'])).toEqual(['treatments', 'team', 'own-b']);
 });
 
 it('strips unknown keys and turns blanks into null (rule A-2)', () => {

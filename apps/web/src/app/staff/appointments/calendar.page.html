@@ -51,10 +51,10 @@
                 @for (w of g.working; track w.top) {<div class="working" [style.inset-block-start.px]="w.top" [style.block-size.px]="w.height"></div>}
                 @if (g.now >= 0 && g.now < height()) {<div class="now" [style.inset-block-start.px]="g.now"></div>}
                 @for (b of g.blocks; track b.a.id) {
-                  <button type="button" [class]="'block ' + b.a.status" [attr.aria-label]="label(b.a)" [attr.aria-current]="open() === b.a.id || null" [draggable]="mayMove(b.a)" (dragstart)="drag($event, b.a)" (click)="show({ open: b.a.id })"
+                  <button type="button" [class]="'block ' + b.a.status" [attr.aria-current]="open() === b.a.id || null" [draggable]="mayMove(b.a)" (dragstart)="drag($event, b.a)" (click)="show({ open: b.a.id })"
                           [style.inset-block-start.px]="b.top" [style.block-size.px]="b.height" [style.inset-inline-start.%]="b.left" [style.inline-size.%]="b.width">
                     <span class="line"><rc-icon [name]="statusOf(b.a).icon" /><strong>{{ b.a.from }} {{ b.a.patient.fullName }}</strong></span>
-                    @if (b.height >= 40) {&ngsp;<span class="line">{{ b.a.service }}</span>}
+                    &ngsp;<span [class]="b.height >= 40 ? 'line' : 'rc-spoken'">{{ b.a.service }}</span>&ngsp;<span class="rc-spoken">{{ statusOf(b.a).label | t }}</span>
                   </button>
                 }
               </div>

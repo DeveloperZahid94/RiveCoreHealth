@@ -52,6 +52,8 @@ export const ACTION_LABEL: Record<string, string> = {
   'medicine.saved': 'platform.action.medicineSaved',
   'site_template.saved': 'platform.action.siteTemplateSaved',
   'clinic.website_given': 'platform.action.websiteGiven',
+  'clinic.website_changed': 'platform.action.websiteChanged',
+  'clinic.website_picture': 'platform.action.websitePicture',
   'auth.signed_out_everywhere': 'platform.action.signedOutEverywhere',
   'auth.two_step_off': 'platform.action.twoStepOff',
 };

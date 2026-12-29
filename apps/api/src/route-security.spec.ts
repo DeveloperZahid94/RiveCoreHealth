@@ -10,7 +10,7 @@ const PUBLIC = [
   'POST /auth/staff/support', 'GET /download/:id', // each only with its own short-lived proof
   'POST /visit/link', 'POST /visit/confirm',
   ...['code', 'sign-in', 'refresh', 'sign-out'].map((p) => `POST /auth/portal/:slug/${p}`),
-  ...['', '/manifest.webmanifest', '/logo', '/practitioners/:id/photo', '/times'].map((p) => `GET /public/clinics/:slug${p}`),
+  ...['', '/manifest.webmanifest', '/logo', '/practitioners/:id/photo', '/pictures/:id', '/times'].map((p) => `GET /public/clinics/:slug${p}`),
   'POST /public/clinics/:slug/hold', 'POST /public/clinics/:slug/hold/release', 'POST /public/recall-emails/get', 'POST /public/recall-emails/stop', 'POST /public/queue-screen',
 ];
 
@@ -47,19 +47,20 @@ function routes(): string[] {
 }
 
 it('finds the routes it is meant to protect', () => {
-  expect(routes()).toEqual(expect.arrayContaining([...PUBLIC, 'GET /clinic', 'PUT /branches/:id', 'PUT /settings/:section', 'POST /people', 'POST /files', 'POST /patients/search', 'GET /documents/:id/file', 'PUT /practitioners/:id/schedule', 'POST /appointments', 'GET /branches/:id/live', 'GET /encounters/:id', 'POST /encounters/:id/sign', 'POST /prescriptions/:id/issue', 'POST /invoices/:id/issue', 'POST /payments', 'POST /reports/export', 'POST /stock/receipts', 'POST /stock/adjustments', 'POST /prescriptions/:id/dispense', 'POST /sales', 'GET /patients/:id/dental', 'POST /treatment-plans/:id/move', 'GET /branches/:id/online', 'POST /visits', 'GET /people/:id/records', 'GET /files/:id', 'POST /plans/:id/accept', 'POST /clinics/:id/status', 'POST /logs/search', 'POST /copies', 'POST /copies/:id/download', 'POST /imports', 'POST /imports/:id/undo', 'POST /support/:id/answer', 'POST /support/:id/open', 'POST /clinics/:id/delete', 'GET /operations', 'DELETE /account/sessions/:id']));
+  expect(routes()).toEqual(expect.arrayContaining([...PUBLIC, 'GET /clinic', 'PUT /branches/:id', 'PUT /settings/:section', 'POST /people', 'POST /files', 'POST /patients/search', 'GET /documents/:id/file', 'PUT /practitioners/:id/schedule', 'POST /appointments', 'GET /branches/:id/live', 'GET /encounters/:id', 'POST /encounters/:id/sign', 'POST /prescriptions/:id/issue', 'POST /invoices/:id/issue', 'POST /payments', 'POST /expenses', 'GET /expense-receipts/:id', 'POST /my/attendance/in', 'GET /shifts/:id/photo/:way', 'PUT /team/:id', 'POST /leave/:id/answer', 'GET /payslips/:id', 'POST /payroll/:id/pay', 'POST /reports/export', 'POST /stock/receipts', 'POST /stock/adjustments', 'POST /prescriptions/:id/dispense', 'POST /sales', 'GET /patients/:id/dental', 'POST /treatment-plans/:id/move', 'GET /branches/:id/online', 'POST /visits', 'GET /people/:id/records', 'GET /files/:id', 'POST /plans/:id/accept', 'POST /clinics/:id/status', 'POST /logs/search', 'POST /copies', 'POST /copies/:id/download', 'POST /imports', 'POST /imports/:id/undo', 'POST /support/:id/answer', 'POST /support/:id/open', 'POST /clinics/:id/delete', 'GET /operations', 'DELETE /account/sessions/:id']));
 });
 
 describe.each(['staff', 'platform', 'portal'] as const)('the %s realm', (area) => {
   const realm: Realm = area === 'portal' ? 'patient' : area;
   it('refuses missing, forged, expired and wrong-realm tokens before the database', async () => {
+    const own = await startApp(db); // thousands of requests: not on the count of the shared app
     const other = await startApp(db); // same code, different keys: a forged signature
     const tokens = [
       undefined,
       'garbage',
       await other.tokens.sign(realm, id),
-      await t.tokens.sign(realm, id, -60),
-      ...(await Promise.all((['staff', 'patient', 'platform'] as Realm[]).filter((r) => r !== realm).map((r) => t.tokens.sign(r, id)))),
+      await own.tokens.sign(realm, id, -60),
+      ...(await Promise.all((['staff', 'patient', 'platform'] as Realm[]).filter((r) => r !== realm).map((r) => own.tokens.sign(r, id)))),
     ];
     await other.close();
     // Express 5 does not expose mount paths, so every known path is tried under every realm.
@@ -70,7 +71,7 @@ describe.each(['staff', 'platform', 'portal'] as const)('the %s realm', (area) =
       for (let i = 0; i < paths.length; i += 100) {
         answers.push(...(await Promise.all(paths.slice(i, i + 100).map(async (r) => {
           const [method, path] = r.split(' ');
-          const res = await t.request(method, `/api/v1/${area}${path.replace(/:\w+/g, randomUUID())}`, token);
+          const res = await own.request(method, `/api/v1/${area}${path.replace(/:\w+/g, randomUUID())}`, token);
           await res.arrayBuffer();
           return [r, res.status];
         }))));
@@ -78,7 +79,8 @@ describe.each(['staff', 'platform', 'portal'] as const)('the %s realm', (area) =
       expect(answers).toEqual(paths.map((r) => [r, 401]));
     }
     expect(touched).toEqual([]);
-  });
+    await own.close();
+  }, 60_000);
 });
 
 it('refuses a valid token whose session has ended', async () => {

@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import {
-  API_BASE, type AppointmentsReport, type BillingOptions, type BillingToday, type BranchesReport, type CollectionsReport, type CreditInput, type ExpenseInput, type Expenses, type Invoice, type InvoiceInput, type InvoicePage, type InvoiceSearch, type OutstandingReport,
+  API_BASE, type AppointmentsReport, type BillingOptions, type BillingToday, type BranchesReport, type CollectionsReport, type CreditInput, type Invoice, type InvoiceInput, type InvoicePage, type InvoiceSearch, type OutstandingReport,
   type PatientBilling, type PatientsReport, type PaymentInput, type ProfitReport, type Receipt, type RefundInput, type ReportKind, type RevenueReport, type TrendsReport,
 } from '@rivecore/contracts';
 import { idempotencyHeaders } from '@rivecore/web-core';
@@ -11,7 +11,7 @@ import { firstValueFrom } from 'rxjs';
 type Id = { id: string };
 export type Period = { from: string; to: string; branchId: string };
 
-/** Invoices, payments, expenses, financial reports. The database calculates every amount. */
+/** Invoices, payments, financial reports. The database calculates every amount. */
 @Injectable({ providedIn: 'root' })
 export class BillingApi {
   private readonly http = inject(HttpClient);
@@ -41,10 +41,6 @@ export class BillingApi {
   pay = (key: string, data: PaymentInput) => this.post<Id>('payments', data, key);
   refund = (key: string, payment: string, data: RefundInput) => this.post<Id>(`payments/${payment}/refunds`, data, key);
   receipt = (id: string) => this.get<Receipt>(`payments/${id}`);
-
-  expenses = (branch: string, from: string, to: string) => this.get<Expenses>(`branches/${branch}/expenses`, { from, to });
-  addExpense = (key: string, data: ExpenseInput) => this.post<Id>('expenses', data, key);
-  reverseExpense = (id: string) => this.post(`expenses/${id}/reverse`);
 
   revenue = (p: Period) => this.get<RevenueReport>('reports/revenue', p);
   collections = (p: Period) => this.get<CollectionsReport>('reports/collections', p);

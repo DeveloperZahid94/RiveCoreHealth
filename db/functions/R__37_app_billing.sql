@@ -1,5 +1,5 @@
 -- =============================================================================
--- Invoices, payments, credit notes, refunds, expenses (docs 1.7, BL-1 to BL-9; rules F-1 to F-8).
+-- Invoices, payments, credit notes, refunds (docs 1.7, BL-1 to BL-8; rules F-1 to F-8).
 -- The database calculates every amount. Everything about one patient's money first locks the
 -- patient, so two payments, or a payment and a merge, cannot meet.
 -- Owned by rivecore_exec, so bound by RLS. Repeatable. Run as rivecore_owner.
@@ -572,63 +572,6 @@ BEGIN
                            FROM bill.payment_allocations a JOIN bill.invoices i ON i.tenant_id = v_t AND i.id = a.invoice_id WHERE a.tenant_id = v_t AND a.payment_id = p.id),
             'refunds', (SELECT coalesce(jsonb_agg(jsonb_build_object('number', r.number, 'day', r.day, 'method', r.method_name, 'amount', r.amount::text, 'reason', r.reason) ORDER BY r.id), '[]') FROM bill.refunds r WHERE r.tenant_id = v_t AND r.payment_id = p.id))
         || core.local_time(p.created_at, core.branch_tz(p.branch_id));
-END $$;
-
--- ---- Expenses (BL-9) ---------------------------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION app.expense_record(p_key uuid, p_data jsonb) RETURNS uuid
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-SET search_path = pg_catalog, pg_temp
-AS $$
-DECLARE v_t uuid := core.current_tenant(); v_branch uuid := (p_data ->> 'branchId')::uuid; v_id uuid;
-BEGIN
-    PERFORM core.assert_tenant_writable();
-    PERFORM core.assert_feature('billing');
-    PERFORM core.assert_permission('expense.manage');
-    PERFORM core.assert_branch(v_branch);
-    IF (p_data ->> 'day')::date > core.branch_today(v_branch) THEN RAISE EXCEPTION 'The day cannot be in the future' USING ERRCODE = 'RC422', HINT = 'day_in_future'; END IF;
-    PERFORM core.payment_method((p_data ->> 'methodId')::uuid);
-    INSERT INTO bill.expenses (tenant_id, branch_id, day, category, amount, method_id, note, idempotency_key, created_by)
-    VALUES (v_t, v_branch, (p_data ->> 'day')::date, p_data ->> 'category', (p_data ->> 'amount')::numeric, (p_data ->> 'methodId')::uuid, nullif(btrim(p_data ->> 'note'), ''), p_key, core.current_user_id())
-    ON CONFLICT (tenant_id, idempotency_key) DO NOTHING RETURNING id INTO v_id;
-    IF v_id IS NULL THEN RETURN (SELECT id FROM bill.expenses WHERE tenant_id = v_t AND idempotency_key = p_key); END IF;
-    PERFORM core.audit('expense.recorded', 'expense', v_id, p_data, v_branch);
-    RETURN v_id;
-END $$;
-
--- The mistake stays visible; its amount is taken back on the same day, so that month is right again.
-CREATE OR REPLACE FUNCTION app.expense_reverse(p_id uuid) RETURNS void
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-SET search_path = pg_catalog, pg_temp
-AS $$
-DECLARE v_t uuid := core.current_tenant(); e bill.expenses%ROWTYPE;
-BEGIN
-    PERFORM core.assert_tenant_writable();
-    PERFORM core.assert_feature('billing');
-    PERFORM core.assert_permission('expense.manage');
-    SELECT * INTO e FROM bill.expenses WHERE tenant_id = v_t AND id = p_id AND branch_id = ANY (core.my_branch_ids()) AND reverses_id IS NULL;
-    IF NOT FOUND THEN PERFORM core.raise_stale(false, 'expense'); END IF;
-    INSERT INTO bill.expenses (tenant_id, branch_id, day, category, amount, method_id, reverses_id, idempotency_key, created_by)
-    VALUES (v_t, e.branch_id, e.day, e.category, -e.amount, e.method_id, e.id, uuidv7(), core.current_user_id()) ON CONFLICT (tenant_id, reverses_id) DO NOTHING;
-    IF NOT FOUND THEN PERFORM core.raise_stale(true, 'expense'); END IF;
-    PERFORM core.audit('expense.reversed', 'expense', e.id, jsonb_build_object('amount', e.amount::text), e.branch_id);
-END $$;
-
-CREATE OR REPLACE FUNCTION app.expense_list(p_branch uuid, p_from date, p_to date) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER
-SET search_path = pg_catalog, pg_temp
-AS $$
-DECLARE v_t uuid := core.current_tenant();
-BEGIN
-    PERFORM core.assert_tenant_readable();
-    PERFORM core.assert_feature('billing');
-    PERFORM core.assert_permission('expense.manage');
-    PERFORM core.assert_branch(p_branch);
-    RETURN jsonb_build_object(
-        'total', (SELECT coalesce(sum(amount), 0.00)::text FROM bill.expenses WHERE tenant_id = v_t AND branch_id = p_branch AND day BETWEEN p_from AND p_to),
-        'rows', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'day', e.day, 'category', e.category, 'amount', e.amount::text, 'method', m.name, 'note', e.note, 'by', u.full_name,
-                            'reversed', EXISTS (SELECT 1 FROM bill.expenses r WHERE r.tenant_id = v_t AND r.reverses_id = e.id)) ORDER BY e.day DESC, e.id DESC), '[]')
-                   FROM bill.expenses e JOIN bill.payment_methods m ON m.tenant_id = v_t AND m.id = e.method_id JOIN core.users u ON u.tenant_id = v_t AND u.id = e.created_by
-                  WHERE e.tenant_id = v_t AND e.branch_id = p_branch AND e.day BETWEEN p_from AND p_to AND e.reverses_id IS NULL));
 END $$;
 
 COMMIT;

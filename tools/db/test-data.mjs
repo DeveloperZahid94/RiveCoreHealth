@@ -39,6 +39,18 @@ export async function addTestClinic(connectionString, { run, name = `Test ${run}
   }
 }
 
+/** As the Super Admin does it: modules that no plan has. */
+export async function giveModules(connectionString, run, ...features) {
+  assertLocal(connectionString);
+  const db = new pg.Client({ connectionString });
+  await db.connect();
+  try {
+    await db.query('INSERT INTO core.tenant_features (tenant_id, feature_code, enabled) SELECT t.id, f, true FROM core.tenants t, unnest($2::text[]) f WHERE t.slug = $1 ON CONFLICT (tenant_id, feature_code) DO UPDATE SET enabled = true', [`${TEST_SLUG}${run}`, features]);
+  } finally {
+    await db.end();
+  }
+}
+
 /** The clinic of addTestClinic, set up: Dr Dana works around the clock. Returns the receptionist's invitation token. */
 export async function openTestClinic(connectionString, run) {
   assertLocal(connectionString);

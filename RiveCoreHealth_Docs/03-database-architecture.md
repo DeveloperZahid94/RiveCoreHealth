@@ -202,8 +202,22 @@ Ledger movement types: `receipt`, `dispense`, `sale`, `patient_return`, `transfe
 | `payment_allocations` | Payment to invoice |
 | `credit_notes`, `credit_note_items` | Corrections after issue |
 | `refunds` | Against a payment, with reason. Kind `refund` gives back what was paid too much after a credit note; `correction` undoes a payment entered by mistake and opens the invoice again. Both take a receipt number |
-| `expenses` | Branch, local date, category, amount, method, note. Append-only; mistakes are reversed by a reversal row |
+| `expenses`, `expense_payments`, `expense_files` | Branch, local date, category, amount, payee, until when; its payments; its receipts. Locked by triggers; mistakes are reversed |
+| `expense_categories`, `payees`, `expense_repeats` | Own categories with a budget, who is paid, bills that repeat |
 | `patient_deposits`, `cash_shifts`, `insurance_*` *(later)* | |
+
+### `hr`
+
+| Table | Notes |
+|---|---|
+| `people` | Who takes part: branch, hours, days off, first and last day, when they agreed to pictures and places. Empty: as the settings of the clinic |
+| `places` | Where a branch is, and how far around counts as there |
+| `shifts` | From a check-in to a check-out, with place, picture and note of each. One open shift for each person |
+| `leave_types`, `leave_allowances`, `leaves` | Kinds, another number of days for one person, requests with their answer |
+| `pay`, `pay_extras` | What somebody earns; what counts for one month only |
+| `pay_runs`, `pay_slips` | An approved month of a branch and its slips, which never change |
+
+`core.team_days` is the only place that says what a day was, `core.pay_calc` the only one that works out a salary. Holidays are `core.branch_holidays`.
 
 ## 3.5 Row-level security
 

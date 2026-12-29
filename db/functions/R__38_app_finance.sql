@@ -134,7 +134,7 @@ BEGIN
         t AS (SELECT m.month, coalesce(r.revenue, 0.00) AS revenue, coalesce(g.goods, 0.00) AS goods, coalesce((SELECT sum(amount) FROM x WHERE x.month = m.month), 0.00) AS expenses FROM m LEFT JOIN r USING (month) LEFT JOIN g USING (month))
         SELECT jsonb_build_object('revenue', sum(revenue)::text, 'costOfGoods', sum(goods)::text, 'expenses', sum(expenses)::text, 'profit', sum(revenue - goods - expenses)::text,
             'months', jsonb_agg(jsonb_build_object('month', to_char(month, 'YYYY-MM'), 'revenue', revenue::text, 'costOfGoods', goods::text, 'expenses', expenses::text, 'profit', (revenue - goods - expenses)::text) ORDER BY month),
-            'byCategory', (SELECT coalesce(jsonb_agg(jsonb_build_object('category', category, 'amount', amount::text) ORDER BY amount DESC), '[]') FROM (SELECT category, sum(amount) AS amount FROM x GROUP BY 1) c WHERE amount <> 0))
+            'byCategory', (SELECT coalesce(jsonb_agg(jsonb_build_object('name', k.name, 'amount', c.amount::text) ORDER BY c.amount DESC), '[]') FROM (SELECT category, sum(amount) AS amount FROM x GROUP BY 1) c JOIN bill.expense_categories k ON k.tenant_id = v_t AND k.code = c.category WHERE c.amount <> 0))
         FROM t);
 END $$;
 
@@ -152,7 +152,8 @@ BEGIN
                           WHEN 'stock' THEN app.report_stock(p_branch) WHEN 'expiry' THEN app.report_expiry(p_branch) WHEN 'movement' THEN app.report_movement(p_branch, p_from, p_to)
                           WHEN 'purchases' THEN app.report_purchases(p_branch, p_from, p_to) WHEN 'pharmacy' THEN app.report_pharmacy(p_branch, p_from, p_to) WHEN 'controlled' THEN app.report_controlled(p_branch, p_from, p_to)
                           WHEN 'appointments' THEN app.report_appointments(p_branch, p_from, p_to) WHEN 'patients' THEN app.report_patients(p_branch, p_from, p_to)
-                          WHEN 'branches' THEN app.report_branches(p_from, p_to) WHEN 'trends' THEN app.report_trends(p_branch, p_from, p_to) END;
+                          WHEN 'branches' THEN app.report_branches(p_from, p_to) WHEN 'trends' THEN app.report_trends(p_branch, p_from, p_to)
+                          WHEN 'expenses' THEN app.report_expenses(p_branch, p_from, p_to) WHEN 'attendance' THEN app.attendance_month_get(p_branch, p_from) WHEN 'salaries' THEN app.payroll_get(p_branch, p_from) END;
     IF v_data IS NULL THEN RAISE EXCEPTION 'Unknown report' USING ERRCODE = 'RC400', HINT = 'invalid_input'; END IF;
     PERFORM core.audit('report.exported', 'report', NULL, jsonb_build_object('report', p_kind, 'from', p_from, 'to', p_to), p_branch);
     RETURN v_data;

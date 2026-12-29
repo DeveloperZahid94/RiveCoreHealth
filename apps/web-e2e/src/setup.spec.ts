@@ -31,6 +31,7 @@ test('a new owner sets up the clinic with the checklist', async ({ page, browser
   await page.getByLabel('Monday, to').blur();
   await page.getByRole('button', { name: 'Save hours and holidays' }).click();
   await expect(page.getByText('The end must be after the start.')).toBeVisible();
+  await expect(page.getByLabel('Monday, from')).toBeFocused(); // the first wrong field; typing earlier would land there
   await page.getByLabel('Monday, to').fill('13:00');
   await page.getByLabel('Monday, to').blur();
   await page.getByRole('button', { name: 'Add hours on Monday' }).click();

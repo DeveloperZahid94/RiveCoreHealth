@@ -200,7 +200,7 @@ test('a patient keeps the prescription and X-ray of a visit', async ({ page, bro
   await p.getByRole('link', { name: /^View the prescription/ }).click();
   await heading(p, 'Prescription RX-00001');
   await sound(p);
-  expect((await keep(/^Download$/)).suggestedFilename()).toBe('Prescription RX-00001.pdf');
+  expect((await keep(/^Download PDF$/)).suggestedFilename()).toBe('Prescription RX-00001.pdf');
 });
 
 test('the clinic answers a request and opens the record', async ({ page, browser }) => {

@@ -132,7 +132,18 @@ BEGIN
     r := app.encounter_get(visit);
     PERFORM sys.t_ok(r #>> '{procedures,0,serviceId}' = fill::text AND r #>> '{procedures,0,toothText}' = '16 MO' AND r #>> '{procedures,0,quantity}' = '1' AND r #>> '{procedures,1,toothText}' = '11 I', 'the plan decides what its item is: ' || (r -> 'procedures')::text);
     PERFORM sys.t_ok(app.treatment_plan_get(plan) ->> 'status' = 'accepted', 'nothing is done before the signature');
+    r := app.prescription_save(visit, NULL, '{"items":[{"name":"Something new 10 mg","dose":"1 tablet","route":"oral","frequency":"as_needed","durationDays":null,"quantity":"10"}]}');
+    PERFORM app.prescription_issue((r ->> 'id')::uuid, (r ->> 'version')::int); k := r ->> 'id';
     PERFORM app.encounter_sign(visit, v);
+
+    -- The prescription on paper: the teeth and the plan, without notes; the clinic decides what stands on it.
+    x := app.prescription_get(k);
+    PERFORM sys.t_ok(x #>> '{paper,design}' = 'classic' AND x #>> '{dental,plans,0,total}' IS NOT NULL AND x #>> '{dental,plans,0,items,0,doneOn}' = today::text AND x::text NOT LIKE '%deep%'
+        AND EXISTS (SELECT 1 FROM jsonb_array_elements(x #> '{dental,records}') e WHERE e ->> 'tooth' = '28' AND e ->> 'thisVisit' = 'true'), 'the teeth on a prescription: ' || (x -> 'dental')::text);
+    PERFORM sys.t_as(a, ao);
+    PERFORM app.settings_update((app.settings_get() ->> 'version')::int, 'paper', '{"design":"wave","color":"rose","teeth":false,"plan":false,"prices":false}');
+    PERFORM sys.t_as(a, doc); x := app.prescription_get(k);
+    PERFORM sys.t_ok(x #>> '{paper,color}' = 'rose' AND x #> '{dental,records}' = '[]' AND x #> '{dental,plans}' = '[]', 'not when the clinic does not want it');
     r := app.dental_chart_get(p1);
     PERFORM sys.t_ok((SELECT count(*) = 3 FROM jsonb_array_elements(r -> 'records') e WHERE e ->> 'status' = 'completed' AND e ->> 'encounterId' = visit::text) AND EXISTS (SELECT 1 FROM jsonb_array_elements(r -> 'records') e WHERE e ->> 'code' = 'extracted' AND e ->> 'tooth' = '28'), 'on the chart: ' || (r -> 'records')::text);
     PERFORM sys.t_ok(r #>> '{plans,0,status}' = 'in_progress' AND r #>> '{plans,0,items,0,doneOn}' = today::text, 'the plan goes on');

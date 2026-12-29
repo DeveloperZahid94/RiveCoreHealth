@@ -45,7 +45,7 @@ See [02-solution-architecture.md](02-solution-architecture.md) section 2.8. Addi
 
 ## 6.4 Application security
 
-- helmet, strict CORS, strict Content-Security-Policy for the web app: scripts only from our own address, none inline, no `eval`. The browser tests run against it and fail on a violation.
+- helmet, strict CORS, strict Content-Security-Policy for the web app: scripts only from our own address, none inline, no `eval`. Camera and location are allowed for our own pages only. The browser tests run against it and fail on a violation.
 - CSRF: Origin allow-list and a custom header on cookie endpoints.
 - Global and per-credential rate limits; tighter limits on sign-in, code request and public availability.
 - Zod validation strips unknown keys, which prevents mass assignment.
@@ -63,6 +63,7 @@ See [02-solution-architecture.md](02-solution-architecture.md) section 2.8. Addi
 | Patient access | Portal shows released records; staff can produce a full export for a patient request |
 | Consent | Recorded per type, with withdrawal; marketing messages need an explicit opt-in |
 | Minimal exposure | No patient data in URLs, logs, job payloads, realtime events, error messages or analytics |
+| Staff at work | Picture and place only at the moment of a check-in, after the person agreed, seen by them and their managers, deleted after the time the clinic set (AT-2, AT-10). A person can check in without them and write why. Some countries forbid or limit this: part of the legal review |
 | Messages | Email reminders carry no clinical detail: clinic, date, time only |
 | Retention | Tenant setting with a platform minimum; archive, not delete |
 | Non-production data | Staging and development use synthetic data only |
@@ -133,6 +134,7 @@ The targets are missed from about 90 requests a second. Measure again on the rea
 7. Inventory manager raises a purchase order and receives it into batches.
 8. Patient books in the portal, reschedules, cancels.
 9. Super Admin suspends the clinic; staff and portal are blocked at once.
+10. A person checks in, asks for leave and gets it; the manager approves and pays the month; the person opens the payslip.
 
 ## 6.11 Operations
 

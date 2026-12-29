@@ -14,7 +14,6 @@ export * from './lib/week-hours';
 export * from './lib/combobox';
 export * from './lib/tooth-chart';
 export * from './lib/tabs';
-export * from './lib/site-words';
 export * from './lib/avatar';
 export * from './lib/section';
 export * from './lib/stat';

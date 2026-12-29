@@ -10,7 +10,7 @@ it('has a text for every key', () => {
   const read = (pattern: string) => globSync(pattern, { cwd: root }).map((f) => readFileSync(resolve(root, f), 'utf8'));
   const known = [...read('apps/web/src/app/**/en.json'), ...read('libs/web/*/src/en.json')].flatMap((s) => Object.keys(JSON.parse(s)));
   const code = [...read('apps/web/src/app/**/*.{ts,html}'), ...read('libs/web/*/src/lib/**/*.{ts,html}')].join('\n');
-  const used = new Set([...code.matchAll(/'((?:app|auth|status|error|staff|portal|platform)\.[\w.]+)'(?!:)/g)].map((m) => m[1]));
+  const used = new Set([...code.matchAll(/'((?:app|auth|status|error|staff|portal|platform|site|paper)\.[\w.]+)'(?!:)/g)].map((m) => m[1]));
   [...PERMISSIONS, 'portal.changed'].forEach((p) => used.delete(p)); // the second is an event
   expect([...used].filter((k) => !known.includes(k))).toEqual([]);
   expect(known.filter((k) => !used.has(k))).toEqual([]);

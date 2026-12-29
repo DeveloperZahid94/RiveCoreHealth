@@ -23,6 +23,5 @@ export default class BillingPage {
     { label: 'staff.bill.work', link: '/billing', show: this.store.bills() },
     { label: 'staff.bill.invoices', link: '/billing/invoices', show: this.store.bills() },
     { label: 'staff.collect.title', link: '/billing/collections', show: this.store.can('billing.collect') || this.store.can('report.finance') },
-    { label: 'staff.expense.title', link: '/billing/expenses', show: this.store.can('expense.manage') },
   ].filter((p) => p.show));
 }

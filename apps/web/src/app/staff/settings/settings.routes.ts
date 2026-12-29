@@ -26,6 +26,7 @@ const routes: Routes = [
       { path: 'schedules', canActivate: [settings], canDeactivate: [mayLeave], loadComponent: () => import('./schedules.page') },
       { path: 'templates', canActivate: [allowed((s) => s.managesClinic() && s.has('emr'))], canDeactivate: [mayLeave], loadComponent: () => import('./templates.page') },
       { path: 'clinical', canActivate: [allowed((s) => s.managesClinic() && s.has('emr'))], canDeactivate: [mayLeave], loadComponent: () => import('./clinical.page') },
+      { path: 'prescriptions', canActivate: [allowed((s) => s.managesClinic() && s.has('emr'))], canDeactivate: [mayLeave], loadComponent: () => import('./rx-design.page') },
       { path: 'dental', canActivate: [allowed((s) => s.managesClinic() && s.has('dental'))], canDeactivate: [mayLeave], loadComponent: () => import('./dental.page') },
       { path: 'booking', canActivate: [allowed((s) => s.managesClinic() && s.has('appointments'))], canDeactivate: [mayLeave], loadComponent: () => import('./booking.page') },
       { path: 'portal', canActivate: [allowed((s) => s.managesClinic() && s.has('portal'))], canDeactivate: [mayLeave], loadComponent: () => import('./portal.page') },

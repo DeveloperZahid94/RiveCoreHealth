@@ -96,9 +96,7 @@
   "staff.paper.print": "Print",
   "staff.paper.visit": "Visit summary",
   "staff.paper.registration": "Registration no. {n}",
-  "staff.paper.issued": "Issued: {day}",
-  "staff.paper.validUntil": "Valid until: {day}",
-  "staff.paper.allergies": "Allergies:",
+  "staff.paper.allergies": "Allergies",
   "staff.paper.noAllergies": "none known",
   "staff.paper.notAsked": "not recorded",
   "staff.signature.title": "My signature",
@@ -106,5 +104,9 @@
   "staff.signature.choose": "Choose a picture",
   "staff.signature.hint": "Sign on white paper and take a photo, or use a scan.",
   "staff.signature.remove": "Remove signature",
-  "staff.consult.planned": "From the plan"
+  "staff.consult.planned": "From the plan",
+  "staff.paper.patient": "Patient",
+  "staff.paper.person": "Sex and age",
+  "staff.paper.issuedOn": "Issued",
+  "staff.paper.until": "Valid until"
 }

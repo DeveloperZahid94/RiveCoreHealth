@@ -14,7 +14,7 @@ import { Icon, type IconName } from './icon';
     <ng-template #body><span class="icon"><rc-icon [name]="icon()" /></span><span class="text"><strong>{{ value() }}</strong>&ngsp;<span>{{ label() }}</span></span></ng-template>
   `,
   styles: `
-    :host { display: block; block-size: 100%; }
+    :host { display: block; container-type: inline-size; block-size: 100%; }
     .rc-card { display: flex; align-items: center; gap: var(--rc-space-3); block-size: 100%; padding: var(--rc-space-4); color: var(--rc-text-muted); text-decoration: none; transition: border-color var(--rc-duration) var(--rc-ease), box-shadow var(--rc-duration) var(--rc-ease); }
     a.rc-card:hover { border-color: var(--rc-brand); box-shadow: var(--rc-shadow-2); }
     .text { min-inline-size: 0; } .text span { display: block; line-height: 1.3; }
@@ -25,7 +25,7 @@ import { Icon, type IconName } from './icon';
     .warning .icon { background: var(--rc-warning-soft); color: var(--rc-warning); }
     .danger .icon { background: var(--rc-danger-soft); color: var(--rc-danger); }
     .info .icon { background: var(--rc-info-soft); color: var(--rc-info); }
-    @media (max-width: 600px) { .rc-card { gap: var(--rc-space-2); padding: var(--rc-space-3); } .icon { inline-size: 2rem; block-size: 2rem; } strong { font-size: var(--rc-text-lg); } }
+    @media (max-width: 600px) { .rc-card { gap: var(--rc-space-2); padding: var(--rc-space-3); } .icon { inline-size: 2rem; block-size: 2rem; } strong { font-size: clamp(0.95rem, 10cqi, var(--rc-text-lg)); } } /* an amount stays on one line in half a phone */
   `,
 })
 export class Stat {

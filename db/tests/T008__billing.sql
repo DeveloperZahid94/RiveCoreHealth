@@ -233,14 +233,14 @@ BEGIN
     ex := app.expense_record(k, x);
     PERFORM sys.t_ok(ex = app.expense_record(k, x), 'one expense per key');
     PERFORM sys.t_fails(format('SELECT app.expense_record(gen_random_uuid(), %L)', x || jsonb_build_object('day', today + 1)), 'day_in_future');
-    PERFORM app.expense_reverse(app.expense_record(gen_random_uuid(), x || '{"amount":"999"}'));
-    PERFORM app.expense_reverse(ex);
-    PERFORM sys.t_fails(format('SELECT app.expense_reverse(%L)', ex), 'version_conflict');
+    PERFORM app.expense_reverse(app.expense_record(gen_random_uuid(), x || '{"amount":"999"}'), 'A typing mistake');
+    PERFORM app.expense_reverse(ex, NULL);
+    PERFORM sys.t_fails(format('SELECT app.expense_reverse(%L, NULL)', ex), 'version_conflict');
     PERFORM app.expense_record(gen_random_uuid(), x);
-    r := app.expense_list(ab, today, today);
+    r := app.expense_list(ab, today, today, '{}');
     PERFORM sys.t_ok(r ->> 'total' = '40.50' AND jsonb_array_length(r -> 'rows') = 3, 'expenses: ' || r::text);
     PERFORM sys.t_as(a, desk);
-    PERFORM sys.t_fails(format('SELECT app.expense_list(%L, %L, %L)', ab, today, today), 'permission_denied');
+    PERFORM sys.t_fails(format('SELECT app.expense_list(%L, %L, %L, ''{}'')', ab, today, today), 'permission_denied');
 
     -- ---- Reports. Revenue: 80 - 80 credited + 100 + 100, less tax; collected 94 + 64 - 33.33 - 64.
     PERFORM sys.t_as(a, acc);
@@ -281,14 +281,14 @@ BEGIN
         format('app.credit_note_issue(%L, gen_random_uuid(), ''{"reason":"x","items":[]}'')', b_inv), format('app.refund_record(%L, gen_random_uuid(), %L)', b_pay, jsonb_build_object('invoiceId', b_inv, 'kind', 'correction', 'amount', '1', 'reason', 'x')),
         format('app.refund_record(%L, gen_random_uuid(), %L)', b_pay, jsonb_build_object('invoiceId', inv2, 'kind', 'correction', 'amount', '1', 'reason', 'x')), format('app.payment_get(%L)', b_pay), format('app.patient_billing_get(%L)', bp), format('app.invoice_list(%L, ''all'', NULL, NULL)', bb),
         format('app.billing_today_get(%L)', bb), format('app.expense_record(gen_random_uuid(), %L)', jsonb_build_object('branchId', bb, 'day', today, 'category', 'rent', 'amount', '1', 'methodId', method)),
-        format('app.expense_record(gen_random_uuid(), %L)', jsonb_build_object('branchId', ab, 'day', today, 'category', 'rent', 'amount', '1', 'methodId', b_method)), format('app.expense_reverse(%L)', b_exp), format('app.expense_list(%L, %L, %L)', bb, today, today),
+        format('app.expense_record(gen_random_uuid(), %L)', jsonb_build_object('branchId', ab, 'day', today, 'category', 'rent', 'amount', '1', 'methodId', b_method)), format('app.expense_reverse(%L, NULL)', b_exp), format('app.expense_list(%L, %L, %L, ''{}'')', bb, today, today),
         format('app.report_revenue(%L, %L, %L)', bb, today, today), format('app.report_collections(%L, %L, %L)', bb, today, today), format('app.report_outstanding(%L)', bb), format('app.report_profit(%L, %L, %L)', bb, today, today), format('app.report_export(''revenue'', %L, %L, %L)', bb, today, today)]
     LOOP PERFORM sys.t_fails('SELECT ' || s, 'not_found'); END LOOP;
     -- A's owner in B's clinic, then nobody at all.
     FOR f IN SELECT unnest(ARRAY[format('app.invoice_draft_from_encounter(%L)', b_visit), format('app.invoice_get(%L)', b_inv), format('app.invoice_save(%L, NULL, NULL, ''{"items":[]}'')', b_inv), format('app.invoice_issue(%L, NULL)', b_inv), format('app.invoice_void(%L, NULL)', b_inv),
         format('app.payment_record(gen_random_uuid(), %L)', jsonb_build_object('branchId', bb, 'patientId', bp)), format('app.credit_note_issue(%L, gen_random_uuid(), ''{}'')', b_inv), format('app.refund_record(%L, gen_random_uuid(), %L)', b_pay, jsonb_build_object('invoiceId', b_inv)),
-        format('app.payment_get(%L)', b_pay), format('app.patient_billing_get(%L)', bp), format('app.invoice_list(%L, ''all'', NULL, NULL)', bb), format('app.billing_today_get(%L)', bb), 'app.billing_options_get()', format('app.expense_reverse(%L)', b_exp),
-        format('app.expense_record(gen_random_uuid(), %L)', jsonb_build_object('branchId', bb)), format('app.expense_list(%L, %L, %L)', bb, today, today), format('app.report_revenue(NULL, %L, %L)', today, today), format('app.report_collections(NULL, %L, %L)', today, today), 'app.report_outstanding(NULL)',
+        format('app.payment_get(%L)', b_pay), format('app.patient_billing_get(%L)', bp), format('app.invoice_list(%L, ''all'', NULL, NULL)', bb), format('app.billing_today_get(%L)', bb), 'app.billing_options_get()', format('app.expense_reverse(%L, NULL)', b_exp),
+        format('app.expense_record(gen_random_uuid(), %L)', jsonb_build_object('branchId', bb)), format('app.expense_list(%L, %L, %L, ''{}'')', bb, today, today), format('app.report_revenue(NULL, %L, %L)', today, today), format('app.report_collections(NULL, %L, %L)', today, today), 'app.report_outstanding(NULL)',
         format('app.report_profit(NULL, %L, %L)', today, today), format('app.report_export(''revenue'', NULL, %L, %L)', today, today)])
     LOOP
         FOR s IN SELECT unnest(ARRAY[b::text, '']) LOOP

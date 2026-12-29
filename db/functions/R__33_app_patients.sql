@@ -114,7 +114,10 @@ SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
     PERFORM core.assert_tenant_writable();
-    IF NOT core.has_permission('patient.manage') THEN PERFORM core.assert_permission('settings.manage'); END IF;
+    -- A receipt, or somebody's own picture at the check-in.
+    IF NOT (core.has_permission('patient.manage') OR core.has_permission('expense.manage') OR EXISTS (SELECT 1 FROM hr.people WHERE tenant_id = core.current_tenant() AND user_id = core.current_user_id() AND attendance)) THEN
+        PERFORM core.assert_permission('settings.manage');
+    END IF;
 END $$;
 
 CREATE OR REPLACE FUNCTION app.media_register(p_id uuid, p_mime text, p_size int, p_sha256 bytea) RETURNS void
@@ -124,7 +127,10 @@ AS $$
 DECLARE v_t uuid := core.current_tenant(); v_max int;
 BEGIN
     PERFORM core.assert_tenant_writable();
-    IF NOT core.has_permission('patient.manage') THEN PERFORM core.assert_permission('settings.manage'); END IF;
+    -- A receipt, or somebody's own picture at the check-in.
+    IF NOT (core.has_permission('patient.manage') OR core.has_permission('expense.manage') OR EXISTS (SELECT 1 FROM hr.people WHERE tenant_id = core.current_tenant() AND user_id = core.current_user_id() AND attendance)) THEN
+        PERFORM core.assert_permission('settings.manage');
+    END IF;
     PERFORM 1 FROM core.tenants WHERE id = v_t FOR UPDATE; -- two uploads cannot both take the last space
     SELECT l.max_storage_mb INTO v_max FROM core.tenant_limits(v_t) l;
     IF (SELECT coalesce(sum(size_bytes), 0) FROM core.media_files WHERE tenant_id = v_t) + p_size > v_max * 1048576::bigint THEN

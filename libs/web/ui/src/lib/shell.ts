@@ -37,7 +37,7 @@ const now = <T>(v: Live<T>): T => (typeof v === 'function' ? (v as () => T)() : 
               [attr.aria-label]="(open() ? 'app.closeMenu' : 'app.menu') | t" (click)="open.set(!open())">
         <rc-icon [name]="open() ? 'close' : 'menu'" />
       </button>
-      <span class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" /><path d="M6 17h5l3-8 5 14 3-6h4" /></svg><strong>{{ 'app.name' | t }}</strong></span>
+      <a class="brand" [href]="siteNow() || auth?.base || '/'" [target]="siteNow() ? '_blank' : '_self'" (click)="home($event)"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" /><path d="M6 17h5l3-8 5 14 3-6h4" /></svg><strong>{{ 'app.name' | t }}</strong><span class="rc-spoken">{{ (siteNow() ? 'app.toWebsite' : 'app.toHome') | t }}</span></a>
       <span class="area">{{ areaNow() | t }}</span>
       @if (tools(); as t) {<div class="tools"><ng-container *ngComponentOutlet="t" /></div>}
       @if (auth && auth.session(); as s) {
@@ -70,7 +70,7 @@ const now = <T>(v: Live<T>): T => (typeof v === 'function' ? (v as () => T)() : 
   styles: `
     :host { --rc-top: var(--rc-head); display: grid; grid-template: 'head head' var(--rc-head) 'nav main' 1fr / var(--rc-nav-width) minmax(0, 1fr); min-block-size: 100dvh; }
     header { grid-area: head; position: sticky; z-index: 20; inset-block-start: 0; display: flex; align-items: center; gap: var(--rc-space-3); padding-inline-end: var(--rc-space-4); background: var(--rc-surface-raised); border-block-end: 1px solid var(--rc-border); }
-    .brand { display: flex; flex: none; align-items: center; align-self: stretch; gap: var(--rc-space-3); box-sizing: border-box; inline-size: var(--rc-nav-width); margin-block-end: -1px; padding-inline: 1.25rem; background: var(--rc-side); color: var(--rc-side-strong); font-size: var(--rc-text-md); letter-spacing: -0.01em; }
+    .brand { display: flex; flex: none; align-items: center; align-self: stretch; gap: var(--rc-space-3); box-sizing: border-box; inline-size: var(--rc-nav-width); margin-block-end: -1px; padding-inline: 1.25rem; background: var(--rc-side); color: var(--rc-side-strong); font-size: var(--rc-text-md); letter-spacing: -0.01em; text-decoration: none; } .brand:hover strong { text-decoration: underline; text-underline-offset: 4px; } .brand:focus-visible { outline-color: var(--rc-side-accent); outline-offset: -4px; }
     .brand svg { flex: none; inline-size: 2rem; block-size: 2rem; } rect { fill: var(--rc-side-raised); } path { fill: none; stroke: var(--rc-side-accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
     .area { overflow: hidden; margin-inline-start: var(--rc-space-3); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
     .tools { flex: none; margin-inline-start: auto; }
@@ -123,6 +123,10 @@ export class Shell {
   /** A language-file key, or the clinic's own name. */
   readonly area = input<Live<string | undefined>>();
   readonly nav = input<Live<readonly NavItem[]>>([]);
+  /** Address of the website that the logo opens, beside the work. Without one it leads to the first page. */
+  readonly site = input<Live<string | null>>(null);
+  protected readonly siteNow = computed(() => now(this.site()));
+  private readonly router = inject(Router);
   /** The area's own buttons in the header, such as a search. */
   readonly tools = input<Type<unknown>>();
   /** What the area says above every page. */
@@ -136,9 +140,14 @@ export class Shell {
   private readonly menu = viewChild.required<ElementRef<HTMLElement>>('menu');
 
   constructor() {
-    inject(Router).events.pipe(takeUntilDestroyed()).subscribe((e) => {
+    this.router.events.pipe(takeUntilDestroyed()).subscribe((e) => {
       if (e instanceof NavigationEnd) this.open.set(false);
     });
+  }
+  protected home(event: MouseEvent): void {
+    if (this.siteNow() || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    void this.router.navigateByUrl(this.auth?.base || '/');
   }
   protected closeMenu(): void {
     if (!this.open()) return;

@@ -6,7 +6,7 @@ BEGIN;
 DO $$
 DECLARE
     v text; v_safe text[]; v_more text[];
-    table_schemas text[] := ARRAY['auth','core','clinic','patient','sched','emr','inv','bill'];
+    table_schemas text[] := ARRAY['auth','core','clinic','patient','sched','emr','inv','bill','hr'];
     api_schemas   text[] := ARRAY['app','portal','plat','sys'];
 BEGIN
     -- T-2: every table with tenant_id (and tenants itself) has enabled + forced RLS and both policies.
@@ -97,7 +97,7 @@ BEGIN
       AND c.oid NOT IN ('core.user_roles'::regclass, 'core.user_branches'::regclass, 'core.branch_hours'::regclass, 'core.branch_holidays'::regclass,
                         'clinic.practitioner_specialties'::regclass, 'clinic.practitioner_services'::regclass, 'clinic.schedules'::regclass,
                         'patient.identifiers'::regclass, 'patient.contacts'::regclass, 'patient.restricted_to'::regclass,
-                        'emr.diagnoses'::regclass, 'emr.encounter_procedures'::regclass, 'emr.prescription_items'::regclass, 'emr.treatment_plan_items'::regclass, 'bill.invoice_items'::regclass, 'inv.purchase_order_items'::regclass, 'core.import_rows'::regclass)
+                        'emr.diagnoses'::regclass, 'emr.encounter_procedures'::regclass, 'emr.prescription_items'::regclass, 'emr.treatment_plan_items'::regclass, 'bill.invoice_items'::regclass, 'hr.places'::regclass, 'hr.leave_allowances'::regclass, 'inv.purchase_order_items'::regclass, 'core.import_rows'::regclass, 'core.site_pictures'::regclass)
       -- Undoing an import: only rows that an import brought.
       AND NOT EXISTS (SELECT 1 FROM pg_policy y WHERE y.polrelid = c.oid AND y.polname = 'imported_only' AND NOT y.polpermissive AND y.polcmd = 'd' AND NOT has_table_privilege('rivecore_exec', c.oid, 'TRUNCATE'))
       AND has_table_privilege('rivecore_exec', c.oid, 'DELETE,TRUNCATE');
@@ -108,6 +108,10 @@ BEGIN
      WHERE k.contype = 'f' AND NOT k.condeferrable
        AND (k.conrelid = 'core.tenants'::regclass OR EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = k.conrelid AND a.attname = 'tenant_id' AND NOT a.attisdropped));
     IF v IS NOT NULL THEN RAISE EXCEPTION 'FAIL D-6: foreign keys that would stop the deletion of a clinic (call core.isolate_table last): %', v; END IF;
+
+    SELECT string_agg(tg.tgrelid::regclass || '.' || tg.tgname, ', ') INTO v FROM pg_trigger tg
+     WHERE NOT tg.tgisinternal AND tg.tgqual IS NULL AND (tg.tgtype & 8) > 0 AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = tg.tgrelid AND a.attname = 'tenant_id' AND NOT a.attisdropped);
+    IF v IS NOT NULL THEN RAISE EXCEPTION 'FAIL D-6: triggers that would stop the deletion of a clinic (WHEN (NOT core.moving_clinic())): %', v; END IF;
 
     -- T-13: a function that writes checks that the clinic may write, itself or in a helper. That also keeps support guests from changing anything.
     v_safe := '{core.assert_tenant_writable}';

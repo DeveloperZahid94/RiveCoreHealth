@@ -282,6 +282,17 @@ BEGIN
     RETURN (SELECT jsonb_build_object('id', id, 'mime', mime, 'tenantId', tenant_id) FROM core.media_files WHERE tenant_id = v_t AND id = v_file);
 END $$;
 
+-- A picture that the clinic's website shows now.
+CREATE OR REPLACE FUNCTION sys.public_site_picture_get(p_slug text, p_file uuid) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE v_t uuid := auth.portal_enter(p_slug, false);
+BEGIN
+    RETURN (SELECT jsonb_build_object('id', f.id, 'mime', f.mime, 'tenantId', f.tenant_id) FROM core.site_pictures s JOIN core.media_files f ON f.tenant_id = s.tenant_id AND f.id = s.file_id WHERE s.tenant_id = v_t AND s.file_id = p_file
+               AND strpos((core.tenant_settings(v_t) -> 'site')::text, p_file::text) > 0);
+END $$;
+
 CREATE OR REPLACE FUNCTION sys.public_availability_get(p_slug text, p_branch uuid, p_service uuid, p_practitioner uuid, p_from date, p_days int) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
@@ -619,7 +630,7 @@ BEGIN
     PERFORM core.assert_patient_link(r.patient_id, true);
     PERFORM core.assert_fresh_code();
     PERFORM core.audit('portal.prescription_opened', 'prescription', r.id, jsonb_build_object('patient', r.patient_id), r.branch_id);
-    RETURN core.portal_prescription(r) || jsonb_build_object('head', core.print_head(r.branch_id, r.practitioner_id) - 'hasSignature' - 'practitionerId',
+    RETURN core.portal_prescription(r) || jsonb_build_object('head', core.print_head(r.branch_id, r.practitioner_id) - 'hasSignature' - 'practitionerId', 'paper', core.tenant_settings(r.tenant_id) -> 'paper', 'dental', core.rx_dental(r),
         'patient', (SELECT jsonb_build_object('fullName', p.full_name, 'birthDate', p.birth_date, 'mrn', p.mrn) FROM patient.patients p WHERE p.tenant_id = r.tenant_id AND p.id = r.patient_id));
 END $$;
 

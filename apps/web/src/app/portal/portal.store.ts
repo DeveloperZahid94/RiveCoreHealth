@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { computed, DOCUMENT, inject, Injectable, isDevMode, signal } from '@angular/core';
 import { type CanActivateFn, Router } from '@angular/router';
-import { API_BASE, type PublicClinic } from '@rivecore/contracts';
+import { API_BASE, type PublicClinic, SIMPLE_SECTIONS, SITE_SECTIONS, siteSections } from '@rivecore/contracts';
 import { ApiError, PatientAuth } from '@rivecore/web-core';
 import { firstValueFrom } from 'rxjs';
 
@@ -15,6 +15,8 @@ export class PortalStore {
 
   /** Address of something public of this clinic. */
   url = (path = '', slug = this.clinic()?.slug) => `${API_BASE}/public/clinics/${slug}${path}`;
+  /** A picture that the clinic put on its website. */
+  picture = (id: string) => this.url(`/pictures/${id}`);
   photo = (practitionerId: string) => this.url(`/practitioners/${practitionerId}/photo`);
 
   async open(slug: string): Promise<boolean> {
@@ -36,6 +38,18 @@ export class PortalStore {
     link.href = this.url('/manifest.webmanifest', slug);
     if (!isDevMode()) void navigator.serviceWorker?.register('/c/sw.js').catch(() => undefined); // an extra, not a need
   }
+}
+
+/** The parts of the website that have something to show, in the clinic's order. Every second picture stands on the other side. */
+export function sitePartsOf(c: PublicClinic | null) {
+  if (!c) return [];
+  const { site } = c, known = site.design === 'simple' ? SIMPLE_SECTIONS : SITE_SECTIONS, order = siteSections(site.sections, site.blocks).filter((s) => (known as readonly string[]).includes(s.id) || site.blocks.some((b) => b.id === s.id));
+  let stories = 0;
+  return order.filter((s) => s.on && (s.id !== 'treatments' || c.services.length) && (s.id !== 'team' || (site.team && c.practitioners.length))).flatMap(({ id }) => {
+    const block = site.blocks.find((b) => b.id === id);
+    if (block && !block.title && !block.text && !block.pictures.length && !block.items.length) return []; // not written yet
+    return [{ id, block, turned: block?.kind === 'story' && stories++ % 2 === 1 }];
+  });
 }
 
 /** Unknown clinics and closed portals lead to one page that says what to do. */

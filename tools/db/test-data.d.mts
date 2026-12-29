@@ -13,3 +13,5 @@ export function addPrescription(connectionString: string, run: string, fullName:
 /** The doctor writes a prescription, today, for a patient who is there already. */
 export function writePrescription(connectionString: string, run: string, fullName: string): Promise<void>;
 export function openTestPortal(connectionString: string, run: string, settings?: { approval?: boolean; prices?: boolean; cancelHours?: number; dailyLimit?: number }): Promise<{ slug: string; services: [string, string] }>;
+/** Switches modules on for one clinic, as the Super Admin does. */
+export function giveModules(connectionString: string, run: string, ...features: string[]): Promise<void>;

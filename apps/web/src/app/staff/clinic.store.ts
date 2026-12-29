@@ -11,6 +11,8 @@ import { firstValueFrom } from 'rxjs';
 export class ClinicStore {
   readonly clinic = signal<Clinic | null>(null);
   readonly name = computed(() => this.clinic()?.name);
+  /** Address of the clinic's website, when it has one: the logo leads there. */
+  readonly website = computed(() => (this.clinic()?.website ? `/c/${this.clinic()?.slug}` : null));
   /** To hide what a person cannot use. The database decides. */
   readonly can = (permission: Permission) => !!this.clinic()?.user.permissions.includes(permission);
   readonly has = (feature: Feature) => !!this.clinic()?.features.includes(feature);
@@ -34,6 +36,11 @@ export class ClinicStore {
   /** Opens invoices. */
   readonly bills = computed(() => this.has('billing') && (this.can('billing.create') || this.can('billing.collect') || this.can('report.finance')));
   readonly finance = computed(() => this.has('billing') && this.can('report.finance'));
+  /** Writes down what the clinic spends. */
+  readonly spends = computed(() => this.has('expenses') && this.can('expense.manage'));
+  /** Answers for the attendance and leave of others. */
+  readonly leads = computed(() => this.has('attendance') && this.can('attendance.manage'));
+  readonly paysPeople = computed(() => this.has('payroll') && this.can('payroll.manage'));
   readonly countsRx = computed(() => this.has('emr') && (this.can('report.operations') || this.can('report.own')));
   readonly countsVisits = computed(() => this.has('appointments') && (this.can('report.operations') || this.can('report.own')));
   readonly countsPatients = computed(() => this.can('report.operations'));
@@ -61,7 +68,7 @@ export class ClinicStore {
     this.clinic.set(clinic);
     this.root.dataset['theme'] = clinic.theme;
     // For the sign-in page of this device. A guest from RiveCoreHealth leaves no trace.
-    if (!clinic.supportUntil) this.known.keep({ name: clinic.name, theme: clinic.theme, teeth: clinic.features.includes('dental') });
+    if (!clinic.supportUntil) this.known.keep({ name: clinic.name, theme: clinic.theme, teeth: clinic.features.includes('dental'), slug: clinic.website ? clinic.slug : null });
   }
 }
 

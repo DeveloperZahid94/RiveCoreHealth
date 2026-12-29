@@ -19,6 +19,8 @@ export const clinicSchema = z.object({
   nextStep: z.object({ status: z.enum(TENANT_STATUSES), at: z.string() }).nullable(),
   /** Set for a support guest of RiveCoreHealth: can only look, until then. */
   supportUntil: z.string().nullable(),
+  /** Has a website that anybody can open. */
+  website: z.boolean(),
   /** Sign out after this long without activity. */
   idleMinutes: z.number().int(),
   /** The owner has put the first-run checklist away. */

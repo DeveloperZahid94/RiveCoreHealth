@@ -231,11 +231,13 @@ AS $$
         "security": {"idleMinutes": 30, "twoStepRoles": [], "supportBy": "owner"},
         "booking":  {"slotMinutes": 15, "reminderHours": [24], "emails": true, "recallEmails": false, "daySheet": false, "noShow": false},
         "portal":   {"open": false, "approval": false, "prices": false, "noticeHours": 2, "daysAhead": 60, "cancelHours": 24, "dailyLimit": 2, "guardianAge": 18, "policy": null},
-        "site":     {"template": null, "look": null, "team": true, "texts": {}},
+        "site":     {"template": null, "look": null, "team": true, "texts": {}, "sections": [], "blocks": [], "pictures": {}},
+        "paper":    {"design": "classic", "color": "teal", "teeth": true, "plan": true, "prices": true},
         "clinical": {"backdateHours": 48, "rxValidDays": 30, "prescriptionNote": null},
         "billing":  {"discountLimit": 10, "taxesIncluded": false, "invoiceNote": null},
         "inventory": {"expiryDays": 90, "digest": false},
         "dental":   {"numbering": "fdi"},
+        "attendance": {"selfie": true, "location": true, "ask": true, "keepDays": 90, "weeklyOff": [7], "from": "09:00", "to": "18:00", "lateMinutes": 10, "halfBelow": 4, "overtimeAfter": 9, "dayRate": "working"},
         "setup":    {"done": false}}') d
     WHERE t.id = p_tenant
 $$;

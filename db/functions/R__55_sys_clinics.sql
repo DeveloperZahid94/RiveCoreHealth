@@ -114,7 +114,7 @@ LANGUAGE sql STABLE
 SET search_path = pg_catalog, pg_temp
 AS $$
     SELECT c.oid::regclass FROM pg_class c JOIN pg_namespace s ON s.oid = c.relnamespace
-     WHERE c.relkind = 'r' AND s.nspname IN ('core', 'clinic', 'patient', 'sched', 'emr', 'inv', 'bill')
+     WHERE c.relkind = 'r' AND s.nspname IN ('core', 'clinic', 'patient', 'sched', 'emr', 'inv', 'bill', 'hr')
        AND (c.oid = 'core.tenants'::regclass OR EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped))
        AND c.oid NOT IN ('core.outbox'::regclass, 'core.exports'::regclass, 'core.owner_mails'::regclass)
        AND (p_kind = 'backup' OR c.oid NOT IN ('core.notifications'::regclass, 'core.tenant_features'::regclass, 'core.subscription_payments'::regclass))

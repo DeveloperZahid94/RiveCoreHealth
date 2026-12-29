@@ -1,6 +1,7 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, inject, Injector, signal, viewChild } from '@angular/core';
 import { Dialog, Icon } from '@rivecore/ui';
 import { TranslatePipe } from '@rivecore/web-core';
+import { CheckButton } from './attendance/check-button';
 import { ClinicStore } from './clinic.store';
 import { NewMenu } from './new-menu';
 import { PatientFinder } from './patients/patient-finder';
@@ -9,10 +10,11 @@ import { ShortcutKeys } from './shortcuts';
 /** In the header of every staff page: find a patient (Ctrl+K), create something new. */
 @Component({
   selector: 'rc-quick-bar',
-  imports: [Dialog, Icon, NewMenu, PatientFinder, ShortcutKeys, TranslatePipe],
+  imports: [CheckButton, Dialog, Icon, NewMenu, PatientFinder, ShortcutKeys, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'key($event)' },
   template: `
+    <rc-check-button />
     @if (store.can('patient.view')) {
       <button type="button" class="rc-btn" aria-keyshortcuts="Control+K" (click)="open()"><rc-icon name="search" /><span>{{ 'staff.quick.find' | t }}</span><kbd aria-hidden="true">Ctrl K</kbd></button>
     }

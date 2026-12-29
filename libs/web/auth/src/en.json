@@ -67,5 +67,6 @@
   "auth.devices.unknown": "Unknown device",
   "auth.devices.end": "Sign out",
   "auth.devices.endLabel": "Sign out {device}",
-  "auth.devices.ended": "Signed out on that device"
+  "auth.devices.ended": "Signed out on that device",
+  "auth.toWebsite": "See the website"
 }

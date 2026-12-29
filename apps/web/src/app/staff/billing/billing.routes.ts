@@ -19,7 +19,7 @@ const routes: Routes = [
           { path: '', pathMatch: 'full', canActivate: [allowed((s) => s.bills())], loadComponent: () => import('./work.page') },
           { path: 'invoices', canActivate: [allowed((s) => s.bills())], loadComponent: () => import('./invoices.page') },
           { path: 'collections', canActivate: [allowed((s) => s.can('billing.collect') || s.can('report.finance'))], loadComponent: () => import('./collections.page') },
-          { path: 'expenses', canActivate: [allowed((s) => s.can('expense.manage'))], loadComponent: () => import('./expenses.page') },
+          { path: 'expenses', redirectTo: '/expenses' },
         ],
       },
       { path: 'new', canActivate: [creates], loadComponent: () => import('./new-invoice.page') },

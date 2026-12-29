@@ -40,6 +40,7 @@ BEGIN
     IF p_section = 'security' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(p_data -> 'twoStepRoles') r WHERE NOT EXISTS (SELECT 1 FROM core.roles x WHERE x.code = r)) THEN
         RAISE EXCEPTION 'Choose roles that exist' USING ERRCODE = 'RC400', HINT = 'invalid_input';
     END IF;
+    IF p_section = 'site' THEN PERFORM core.site_check(core.current_tenant(), p_data); END IF;
     IF p_section = 'site' AND p_data ->> 'template' IS DISTINCT FROM v_old ->> 'template' AND p_data ->> 'template' IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM core.site_templates t WHERE t.code = p_data ->> 'template' AND core.site_offered(core.current_tenant(), t)) THEN
         RAISE EXCEPTION 'Choose a template from the list' USING ERRCODE = 'RC400', HINT = 'invalid_input';

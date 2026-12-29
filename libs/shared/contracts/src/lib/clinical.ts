@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { optionalText } from './clinic';
 import { FIELD_TYPES, FREQUENCIES, LETTER_KINDS, PRESCRIPTION_STATUSES, ROUTES, SEXES, TOOTH_SURFACES } from './codes';
 import { patientLineSchema } from './patient';
+import { rxDentalSchema, rxPaperSchema } from './rx';
 import { ticketSchema } from './scheduling';
 
 /** Visits, vitals, templates, prescriptions (docs 1.7, EM-1 to EM-11). What a person may read is decided in the database. */
@@ -84,7 +85,7 @@ export const printHeadSchema = z.object({
 });
 export type PrintHead = z.infer<typeof printHeadSchema>;
 export const prescriptionDocumentSchema = prescriptionSchema.extend({
-  head: printHeadSchema,
+  head: printHeadSchema, paper: rxPaperSchema, dental: rxDentalSchema.nullable(),
   patient: z.object({ id: z.uuid(), mrn: z.string(), fullName: z.string(), sex: z.enum(SEXES), birthDate: z.string(), birthEstimated: z.boolean(), noKnownAllergies: z.boolean(), allergies: z.array(z.string()) }),
 });
 export type PrescriptionDocument = z.infer<typeof prescriptionDocumentSchema>;

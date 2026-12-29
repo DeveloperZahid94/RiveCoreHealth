@@ -34,6 +34,7 @@ export class Worker {
     this.every(15, 'copies', () => this.copies());
     this.every(60, 'reminders', () => this.system((call) => call('sys.notifications_plan')));
     this.every(600, 'subscriptions', () => this.system((call) => call('sys.subscriptions_advance')));
+    this.every(600, 'repeating bills', () => this.system((call) => call('sys.expenses_repeat')));
     this.every(3600, 'housekeeping', () => this.housekeeping());
   }
   /** Resolves when what is running now has finished. */
@@ -81,6 +82,7 @@ export class Worker {
       const wrong = await this.system((call) => call<number>('sys.stock_check'));
       if (wrong) this.d.logger.error({ job: 'stock check', wrong }, 'Stock balances do not agree with the ledger');
     }
+    while (!this.stopped && (await this.system((call) => call<number>('sys.attendance_tidy')))) { /* before the unused files: the pictures go in the same hour */ }
     await this.system(async (call) => {
       const unused = await call<{ tenantId: string; id: string }[]>('sys.unused_files_take', 200);
       // Inside the transaction: if a file cannot be removed, it is not forgotten either.

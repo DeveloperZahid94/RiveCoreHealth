@@ -2,7 +2,7 @@
   @let base = store.base();
   <section class="find" id="contact" tabindex="-1" aria-labelledby="contact-title">
     <div class="reach">
-      <p class="over">{{ 'portal.site.navContact' | t }}</p><h2 id="contact-title">{{ 'portal.findUs' | t }}</h2><p class="lead">{{ 'portal.site.findText' | t }}</p>
+      <p class="over">{{ 'portal.site.navContact' | t }}</p><h2 id="contact-title">{{ c.site.texts.contactTitle || ('portal.findUs' | t) }}</h2><p class="lead">{{ c.site.texts.contactText || ('portal.site.findText' | t) }}</p>
       @if (c.phone) {<a class="way" [href]="'tel:' + c.phone"><rc-icon name="phone" /><span><small>{{ 'portal.site.callUs' | t }}</small><strong>{{ c.phone }}</strong></span></a>}
       @if (c.email) {<a class="way" [href]="'mailto:' + c.email"><rc-icon name="mail" /><span><small>{{ 'portal.site.writeUs' | t }}</small><strong>{{ c.email }}</strong></span></a>}
       @if (c.booking) {<div class="know"><h3>{{ 'portal.policy' | t }}</h3><p>{{ (c.approval ? 'portal.policyApproval' : 'portal.policyInstant') | t }} {{ 'portal.policyCancel' | t: { n: c.cancelHours } }}</p>@if (c.policy) {<p class="address">{{ c.policy }}</p>}</div>}

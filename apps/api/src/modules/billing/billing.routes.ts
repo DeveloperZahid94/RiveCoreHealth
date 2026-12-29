@@ -1,8 +1,8 @@
 import { type Request, Router } from 'express';
 import {
-  appointmentsReportSchema, branchesReportSchema, patientsReportSchema, trendsReportSchema, billingOptionsSchema, billingTodaySchema, collectionsReportSchema, controlledReportSchema, creditInputSchema, expiryReportSchema, movementReportSchema, pharmacyReportSchema, purchasesReportSchema, stockReportSchema, expenseInputSchema, expensesSchema, invoiceCreateSchema, invoicePageSchema, invoiceSavedSchema, invoiceSchema,
+  appointmentsReportSchema, branchesReportSchema, patientsReportSchema, trendsReportSchema, billingOptionsSchema, billingTodaySchema, collectionsReportSchema, controlledReportSchema, creditInputSchema, expiryReportSchema, movementReportSchema, pharmacyReportSchema, purchasesReportSchema, stockReportSchema, invoiceCreateSchema, invoicePageSchema, invoiceSavedSchema, invoiceSchema,
   invoiceSearchSchema, invoiceUpdateSchema, invoiceVersionSchema, outstandingReportSchema, patientBillingSchema, paymentInputSchema, periodSchema, profitReportSchema, receiptSchema, refundInputSchema,
-  type ReportKind, reportExportSchema, revenueReportSchema, rxReportSchema,
+  type ReportKind, reportExportSchema, revenueReportSchema, rxReportSchema, expenseReportSchema, teamMonthSchema, payrollSchema,
 } from '@rivecore/contracts';
 import type { z } from 'zod';
 import { idempotencyKey, idParam } from '../../common/http';
@@ -11,9 +11,9 @@ import type { Call, Database } from '../../infrastructure/database/db';
 
 const REPORTS: Record<ReportKind, z.ZodType> = { revenue: revenueReportSchema, collections: collectionsReportSchema, outstanding: outstandingReportSchema, profit: profitReportSchema, prescriptions: rxReportSchema,
   stock: stockReportSchema, expiry: expiryReportSchema, movement: movementReportSchema, purchases: purchasesReportSchema, pharmacy: pharmacyReportSchema, controlled: controlledReportSchema,
-  appointments: appointmentsReportSchema, patients: patientsReportSchema, branches: branchesReportSchema, trends: trendsReportSchema };
+  appointments: appointmentsReportSchema, patients: patientsReportSchema, branches: branchesReportSchema, trends: trendsReportSchema, expenses: expenseReportSchema, attendance: teamMonthSchema, salaries: payrollSchema };
 
-/** Invoices, payments, corrections, expenses, financial reports. The database calculates every amount. */
+/** Invoices, payments, corrections, financial reports. The database calculates every amount. */
 export function billingRoutes(db: Database) {
   const router = Router();
   const run = <T>(req: Request, work: (call: Call<'app'>) => Promise<T>) => db.tenant(tenantContext(req), work);
@@ -77,21 +77,6 @@ export function billingRoutes(db: Database) {
   router.post('/payments/:id/refunds', async (req, res) => {
     const id = idParam(req), key = idempotencyKey(req), input = refundInputSchema.parse(req.body);
     res.status(201).json({ id: await run(req, (call) => call('app.refund_record', id, key, input)) });
-  });
-
-  // ---- Expenses
-  router.get('/branches/:id/expenses', async (req, res) => {
-    const id = idParam(req), { from, to } = periodSchema.parse(req.query);
-    res.json(expensesSchema.parse(await run(req, (call) => call('app.expense_list', id, from, to))));
-  });
-  router.post('/expenses', async (req, res) => {
-    const key = idempotencyKey(req), input = expenseInputSchema.parse(req.body);
-    res.status(201).json({ id: await run(req, (call) => call('app.expense_record', key, input)) });
-  });
-  router.post('/expenses/:id/reverse', async (req, res) => {
-    const id = idParam(req);
-    await run(req, (call) => call('app.expense_reverse', id));
-    res.status(204).end();
   });
 
   // ---- Reports

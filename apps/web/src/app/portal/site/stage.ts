@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, AmbientLight, BackSide, type BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, DoubleSide, FrontSide, Group, LatheGeometry, type Material, Mesh, MeshBasicMaterial,
+  AdditiveBlending, AmbientLight, BackSide, CanvasTexture, Color, CylinderGeometry, DirectionalLight, DoubleSide, FrontSide, Group, LatheGeometry, type Material, Mesh, MeshBasicMaterial,
   MeshPhysicalMaterial, NeutralToneMapping, type Object3D, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, type Texture, TextureLoader, TorusGeometry, Vector2, WebGLRenderer,
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';

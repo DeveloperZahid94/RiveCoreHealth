@@ -198,7 +198,9 @@ BEGIN
     IF NOT FOUND THEN PERFORM core.raise_stale(false, 'prescription'); END IF;
     PERFORM core.assert_patient_open(r.patient_id);
     PERFORM core.log_access(r.patient_id, 'prescription', r.id);
-    RETURN core.prescription_line(r) || jsonb_build_object('head', core.print_head(r.branch_id, r.practitioner_id),
+    RETURN core.prescription_line(r) || jsonb_build_object('head', core.print_head(r.branch_id, r.practitioner_id), 'paper', core.tenant_settings(r.tenant_id) -> 'paper',
+        -- Whoever only hands out medicine does not read the chart.
+        'dental', CASE WHEN core.has_permission('emr.view') THEN core.rx_dental(r) END,
         'patient', (SELECT jsonb_build_object('id', p.id, 'mrn', p.mrn, 'fullName', p.full_name, 'sex', p.sex, 'birthDate', p.birth_date, 'birthEstimated', p.birth_estimated, 'noKnownAllergies', p.no_known_allergies,
                        'allergies', (SELECT coalesce(jsonb_agg(h.name ORDER BY h.name), '[]') FROM patient.health_items h WHERE h.tenant_id = p.tenant_id AND h.patient_id = p.id AND h.kind = 'allergy' AND h.ended_at IS NULL))
                       FROM patient.patients p WHERE p.tenant_id = r.tenant_id AND p.id = r.patient_id));

@@ -8,7 +8,7 @@
       <a class="account" [routerLink]="base + (auth.session() ? '/overview' : '/login')"><rc-icon name="user" />{{ (auth.session() ? 'portal.nav.overview' : 'portal.signIn') | t }}</a>
       @if (c.booking) {<a class="pill" [routerLink]="base + '/book'">{{ 'portal.bookShort' | t }}</a>}
     </nav>
-    <button type="button" class="round search" [attr.aria-label]="'portal.site.search' | t" (click)="find()"><rc-icon name="search" /></button>
+    @if (has('treatments')) {<button type="button" class="round search" [attr.aria-label]="'portal.site.search' | t" (click)="find()"><rc-icon name="search" /></button>}
   </header>
 
   <section class="hero" id="top" tabindex="-1">
@@ -19,90 +19,105 @@
         @if (c.phone) {<a class="call" [href]="'tel:' + c.phone"><rc-icon name="phone" />{{ 'portal.call' | t: { phone: c.phone } }}</a>}</p>
     </div>
     <div class="show">
+      @if (own()['hero']; as p) {<img class="own" [src]="store.picture(p)" [alt]="c.site.alts[p] ?? ''" fetchpriority="high" />} @else {
       <rc-scene name="hero" [first]="true" [accent]="accent()" [label]="'portal.site.toothPicture' | t" />
       <p class="note right" aria-hidden="true">{{ 'portal.site.noteScan' | t }}</p><p class="note left" aria-hidden="true">{{ 'portal.site.noteCare' | t }}</p>
-      <button type="button" class="round still" (click)="motion.toggle()" [attr.aria-label]="(motion.on() ? 'portal.site.stop' : 'portal.site.play') | t"><svg viewBox="0 0 24 24" aria-hidden="true">@if (motion.on()) {<path d="M8 5v14M16 5v14" />} @else {<path d="M8 5l11 7-11 7Z" />}</svg></button>
+      <button type="button" class="round still" (click)="motion.toggle()" [attr.aria-label]="(motion.on() ? 'portal.site.stop' : 'portal.site.play') | t"><svg viewBox="0 0 24 24" aria-hidden="true">@if (motion.on()) {<path d="M8 5v14M16 5v14" />} @else {<path d="M8 5l11 7-11 7Z" />}</svg></button>}
     </div>
   </section>
 
-  @if (c.services.length) {
-    <section class="services" id="treatments" tabindex="-1" aria-labelledby="treatments-title">
-      <h2 id="treatments-title">{{ 'portal.site.treatments' | t }}</h2>
-      @if (searching()) {
-        <div class="finder"><label for="site-find">{{ 'portal.site.search' | t }}</label><input #finder id="site-find" type="search" autocomplete="off" [value]="query()" (input)="query.set(finder.value)" /></div>
-        <p class="rc-spoken" role="status">{{ 'portal.site.found' | t: { n: found().length } }}</p>
+  @for (part of parts(); track part.id) {
+    @switch (part.id) {
+      @case ('treatments') {
+      @if (c.services.length) {
+        <section class="services" id="treatments" tabindex="-1" aria-labelledby="treatments-title">
+          <h2 id="treatments-title">{{ site.treatmentsTitle || ('portal.site.treatments' | t) }}</h2>
+          @if (searching()) {
+            <div class="finder"><label for="site-find">{{ 'portal.site.search' | t }}</label><input #finder id="site-find" type="search" autocomplete="off" [value]="query()" (input)="query.set(finder.value)" /></div>
+            <p class="rc-spoken" role="status">{{ 'portal.site.found' | t: { n: found().length } }}</p>
+          }
+          <div class="shelf">
+            <button type="button" class="step" (click)="slide(-1)" [attr.aria-label]="'portal.site.before' | t"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" /></svg></button>
+            <ul #shelf>
+              @for (s of found(); track s.id) {
+                <li>@if (own()[s.id]; as p) {<img class="own" [src]="store.picture(p)" [alt]="c.site.alts[p] ?? ''" loading="lazy" />} @else {<img [src]="'/c/site/' + s.picture + '.webp'" alt="" width="180" height="210" loading="lazy" />}<h3>{{ s.name }}</h3>
+                  <p>{{ s.category }}<br />{{ 'portal.minutes' | t: { n: s.durationMin } }}@if (s.price) { · {{ s.price | money }}}</p>
+                  @if (c.booking) {<a [routerLink]="base + '/book'" [queryParams]="{ service: s.id }" [attr.aria-label]="'portal.bookThis' | t: { name: s.name }">{{ 'portal.bookShort' | t }}<span aria-hidden="true" class="more">›</span></a>}</li>
+              } @empty {<li class="none">{{ 'portal.site.nothing' | t }}</li>}
+            </ul>
+            <button type="button" class="step" (click)="slide(1)" [attr.aria-label]="'portal.site.after' | t"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8" /></svg></button>
+          </div>
+        </section>
       }
-      <div class="shelf">
-        <button type="button" class="step" (click)="slide(-1)" [attr.aria-label]="'portal.site.before' | t"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" /></svg></button>
-        <ul #shelf>
-          @for (s of found(); track s.id) {
-            <li><img [src]="'/c/site/' + s.picture + '.webp'" alt="" width="180" height="210" loading="lazy" /><h3>{{ s.name }}</h3>
-              <p>{{ s.category }}<br />{{ 'portal.minutes' | t: { n: s.durationMin } }}@if (s.price) { · {{ s.price | money }}}</p>
-              @if (c.booking) {<a [routerLink]="base + '/book'" [queryParams]="{ service: s.id }" [attr.aria-label]="'portal.bookThis' | t: { name: s.name }">{{ 'portal.bookShort' | t }}<span aria-hidden="true" class="more">›</span></a>}</li>
-          } @empty {<li class="none">{{ 'portal.site.nothing' | t }}</li>}
-        </ul>
-        <button type="button" class="step" (click)="slide(1)" [attr.aria-label]="'portal.site.after' | t"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8" /></svg></button>
-      </div>
-    </section>
-  }
-
-  <section class="tech" id="technology" tabindex="-1" aria-labelledby="technology-title">
-    <div class="words">
-      <p class="over">{{ 'portal.site.techOver' | t }}</p>
-      <h2 id="technology-title">{{ site.techTitle || ('portal.site.technology' | t) }}</h2>
-      @if (site.techText) {<p>{{ site.techText }}</p>}
-      @if (c.booking) {<p><a class="pill gold" [routerLink]="base + '/book'">{{ 'portal.book' | t }}</a></p>}
-    </div>
-    <div class="scan">
-      <svg class="ruler" viewBox="0 0 40 300" aria-hidden="true"><path d="M30 5V295M30 5h-14M30 78h-14M30 150h-14M30 222h-14M30 295h-14" />@for (n of marks; track n) {<path [attr.d]="'M30 ' + n + 'h-6'" />}<path class="hand" d="m2 145 9 5-9 5Z" /></svg>
-      <rc-scene #scan name="scan" [width]="1100" [height]="840" [label]="'portal.site.scanPicture' | t" />
-      <div class="moments" role="group" [attr.aria-label]="'portal.site.moments' | t">@for (m of moments; track m.at) {<button type="button" (click)="scan.seek(m.at)" [attr.aria-label]="m.label | t"><span></span></button>}
-        <button type="button" class="hold" (click)="motion.toggle()" [attr.aria-label]="(motion.on() ? 'portal.site.stop' : 'portal.site.play') | t"><svg viewBox="0 0 24 24" aria-hidden="true">@if (motion.on()) {<path d="M8 5v14M16 5v14" />} @else {<path d="M8 5l11 7-11 7Z" />}</svg></button></div>
-    </div>
-    <div class="panels" aria-hidden="true">
-      <div class="panel"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" /><circle cx="60" cy="60" r="40" class="dash" /><circle cx="60" cy="60" r="20" /><path class="fan" d="M60 60 34 15a52 52 0 0 1 52 0ZM60 60l26 45a52 52 0 0 1-52 0Z" /><path class="gem" d="M50 44h16l12 16-12 16H50Z" /></svg></div>
-      <div class="panel"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" class="dash" /><path class="arc" d="M60 6a54 54 0 0 1 52 40" /></svg><img src="/c/site/tooth.webp" alt="" width="90" height="105" loading="lazy" /></div>
-    </div>
-  </section>
-
-  <section class="change" aria-labelledby="change-title">
-    <h2 id="change-title">{{ site.smileTitle || ('portal.site.change' | t) }}</h2>
-    @if (site.smileText) {<p class="lead">{{ site.smileText }}</p>}
-    <div class="compare" [style.--at]="shade() + '%'">
-      <img src="/c/site/smile.webp" alt="" width="1200" height="680" loading="lazy" /><img class="was" src="/c/site/smile-before.webp" alt="" width="1200" height="680" loading="lazy" />
-      <span class="tag before" aria-hidden="true">{{ 'portal.site.was' | t }}</span><span class="tag after" aria-hidden="true">{{ 'portal.site.is' | t }}</span><span class="bar" aria-hidden="true"></span>
-      <input #range type="range" min="0" max="100" [value]="shade()" (input)="shade.set(+range.value)" [attr.aria-label]="'portal.site.compare' | t" />
-    </div>
-    <p class="small">{{ 'portal.site.drawing' | t }}</p>
-  </section>
-
-  <section class="promise" [attr.aria-label]="'portal.site.promise' | t">
-    @for (p of promises; track p.title) {
-      <article><h3>{{ p.title | t }}</h3><p>{{ p.text | t }}</p><img [src]="'/c/site/' + p.picture + '.webp'" alt="" [attr.width]="p.wide ? 300 : 180" [attr.height]="p.wide ? 170 : 210" [class.lens]="p.lens" loading="lazy" />
-        <a [href]="base + '#treatments'" (click)="go($event, 'treatments')" [attr.aria-label]="'portal.site.moreAbout' | t: { name: p.title | t }">{{ 'portal.site.more' | t }}<span aria-hidden="true" class="more">›</span></a></article>
+      }
+      @case ('technology') {
+      <section class="tech" [class.photo]="own()['technology']" id="technology" tabindex="-1" aria-labelledby="technology-title">
+        <div class="words">
+          <p class="over">{{ 'portal.site.techOver' | t }}</p>
+          <h2 id="technology-title">{{ site.techTitle || ('portal.site.technology' | t) }}</h2>
+          @if (site.techText) {<p>{{ site.techText }}</p>}
+          @if (c.booking) {<p><a class="pill gold" [routerLink]="base + '/book'">{{ 'portal.book' | t }}</a></p>}
+        </div>
+        @if (own()['technology']; as p) {<img class="own" [src]="store.picture(p)" [alt]="c.site.alts[p] ?? ''" loading="lazy" />} @else {
+        <div class="scan">
+          <svg class="ruler" viewBox="0 0 40 300" aria-hidden="true"><path d="M30 5V295M30 5h-14M30 78h-14M30 150h-14M30 222h-14M30 295h-14" />@for (n of marks; track n) {<path [attr.d]="'M30 ' + n + 'h-6'" />}<path class="hand" d="m2 145 9 5-9 5Z" /></svg>
+          <rc-scene #scan name="scan" [width]="1100" [height]="840" [label]="'portal.site.scanPicture' | t" />
+          <div class="moments" role="group" [attr.aria-label]="'portal.site.moments' | t">@for (m of moments; track m.at) {<button type="button" (click)="scan.seek(m.at)" [attr.aria-label]="m.label | t"><span></span></button>}
+            <button type="button" class="hold" (click)="motion.toggle()" [attr.aria-label]="(motion.on() ? 'portal.site.stop' : 'portal.site.play') | t"><svg viewBox="0 0 24 24" aria-hidden="true">@if (motion.on()) {<path d="M8 5v14M16 5v14" />} @else {<path d="M8 5l11 7-11 7Z" />}</svg></button></div>
+        </div>
+        <div class="panels" aria-hidden="true">
+          <div class="panel"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" /><circle cx="60" cy="60" r="40" class="dash" /><circle cx="60" cy="60" r="20" /><path class="fan" d="M60 60 34 15a52 52 0 0 1 52 0ZM60 60l26 45a52 52 0 0 1-52 0Z" /><path class="gem" d="M50 44h16l12 16-12 16H50Z" /></svg></div>
+          <div class="panel"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" class="dash" /><path class="arc" d="M60 6a54 54 0 0 1 52 40" /></svg><img src="/c/site/tooth.webp" alt="" width="90" height="105" loading="lazy" /></div>
+        </div>
+        }
+      </section>
+      }
+      @case ('change') {
+      <section class="change" aria-labelledby="change-title">
+        <h2 id="change-title">{{ site.smileTitle || ('portal.site.change' | t) }}</h2>
+        @if (site.smileText) {<p class="lead">{{ site.smileText }}</p>}
+        <div class="compare" [style.--at]="shade() + '%'">
+          @if (own()['before'] && own()['after']) {<img class="own" [src]="store.picture(own()['after'])" [alt]="c.site.alts[own()['after']] ?? ''" loading="lazy" /><img class="was own" [src]="store.picture(own()['before'])" [alt]="c.site.alts[own()['before']] ?? ''" loading="lazy" />}
+          @else {<img src="/c/site/smile.webp" alt="" width="1200" height="680" loading="lazy" /><img class="was" src="/c/site/smile-before.webp" alt="" width="1200" height="680" loading="lazy" />}
+          <span class="tag before" aria-hidden="true">{{ 'portal.site.was' | t }}</span><span class="tag after" aria-hidden="true">{{ 'portal.site.is' | t }}</span><span class="bar" aria-hidden="true"></span>
+          <input #range type="range" min="0" max="100" [value]="shade()" (input)="shade.set(+range.value)" [attr.aria-label]="'portal.site.compare' | t" />
+        </div>
+        @if (!own()['before'] || !own()['after']) {<p class="small">{{ 'portal.site.drawing' | t }}</p>}
+      </section>
+      }
+      @case ('promises') {
+      <section class="promise" [attr.aria-label]="'portal.site.promise' | t">
+        @for (p of promises(); track $index) {
+          <article><h3>{{ p.title }}</h3><p>{{ p.text }}</p>@if (p.own) {<img class="own" [src]="store.picture(p.own)" [alt]="c.site.alts[p.own] ?? ''" loading="lazy" />} @else {<img [src]="'/c/site/' + p.picture + '.webp'" alt="" [attr.width]="p.wide ? 300 : 180" [attr.height]="p.wide ? 170 : 210" [class.lens]="p.lens" loading="lazy" />}
+            @if (has('treatments')) {<a [href]="base + '#treatments'" (click)="go($event, 'treatments')" [attr.aria-label]="'portal.site.moreAbout' | t: { name: p.title }">{{ 'portal.site.more' | t }}<span aria-hidden="true" class="more">›</span></a>}</article>
+        }
+      </section>
+      }
+      @case ('team') {
+      @if (c.practitioners.length) {
+        <section class="team" id="about" tabindex="-1" aria-labelledby="about-title">
+          <h2 id="about-title">{{ site.teamTitle || ('portal.people' | t) }}</h2>
+          <ul>@for (p of c.practitioners; track p.id) {
+            <li>@if (p.hasPhoto) {<img [src]="store.photo(p.id)" alt="" loading="lazy" />} @else {<span class="face"><rc-icon name="user" /></span>}
+              <h3>{{ p.name }}</h3>@if (p.specialties.length) {<p class="what">{{ p.specialties.join(', ') }}</p>}@if (p.about) {<p>{{ p.about }}</p>}
+              @if (c.booking && offers().has(p.id)) {<a class="line" [routerLink]="base + '/book'" [queryParams]="{ with: p.id }">{{ 'portal.bookWith' | t: { name: p.name } }}</a>}</li>
+          }</ul>
+        </section>
+      }
+      }
+      @case ('contact') {<rc-find-us />}
+      @case ('closing') {
+      <section class="closing" #closing [class.drawn]="drawn()" aria-labelledby="closing-title">
+        <img [src]="own()['after'] && own()['before'] ? store.picture(own()['after']) : '/c/site/smile.webp'" alt="" width="1200" height="680" loading="lazy" />
+        <svg viewBox="0 0 800 330" aria-hidden="true"><path class="glow" pathLength="1" d="M92 62C170 230 270 296 400 296S630 230 708 62" /><path class="line" pathLength="1" d="M92 62C170 230 270 296 400 296S630 230 708 62" /><path class="end" pathLength="1" d="M66 78Q88 58 122 58" /><path class="end late" pathLength="1" d="M678 58q34 0 56 20" />
+          @for (s of sparks; track $index) {<circle [attr.cx]="s[0]" [attr.cy]="s[1]" [attr.r]="s[2]" [style.animation-delay.ms]="900 + $index * 130" />}</svg>
+        <div><p class="over">{{ c.name }}</p><h2 id="closing-title">{{ site.closing || c.name }}</h2>
+          @if (c.booking) {<p class="second">{{ site.closingText || ('portal.site.bookYours' | t) }}</p><a class="pill big gold" [routerLink]="base + '/book'">{{ 'portal.book' | t }}<span aria-hidden="true" class="arrow">→</span></a>}</div>
+      </section>
+      }
+      @default {@if (part.block; as b) {<rc-site-block [block]="b" [turned]="part.turned" />}}
     }
-  </section>
-
-  @if (c.site.team && c.practitioners.length) {
-    <section class="team" id="about" tabindex="-1" aria-labelledby="about-title">
-      <h2 id="about-title">{{ 'portal.people' | t }}</h2>
-      <ul>@for (p of c.practitioners; track p.id) {
-        <li>@if (p.hasPhoto) {<img [src]="store.photo(p.id)" alt="" loading="lazy" />} @else {<span class="face"><rc-icon name="user" /></span>}
-          <h3>{{ p.name }}</h3>@if (p.specialties.length) {<p class="what">{{ p.specialties.join(', ') }}</p>}@if (p.about) {<p>{{ p.about }}</p>}
-          @if (c.booking && offers().has(p.id)) {<a class="line" [routerLink]="base + '/book'" [queryParams]="{ with: p.id }">{{ 'portal.bookWith' | t: { name: p.name } }}</a>}</li>
-      }</ul>
-    </section>
   }
-
-  <rc-find-us />
-
-  <section class="closing" #closing [class.drawn]="drawn()" aria-labelledby="closing-title">
-    <img src="/c/site/smile.webp" alt="" width="1200" height="680" loading="lazy" />
-    <svg viewBox="0 0 800 330" aria-hidden="true"><path class="glow" pathLength="1" d="M92 62C170 230 270 296 400 296S630 230 708 62" /><path class="line" pathLength="1" d="M92 62C170 230 270 296 400 296S630 230 708 62" /><path class="end" pathLength="1" d="M66 78Q88 58 122 58" /><path class="end late" pathLength="1" d="M678 58q34 0 56 20" />
-      @for (s of sparks; track $index) {<circle [attr.cx]="s[0]" [attr.cy]="s[1]" [attr.r]="s[2]" [style.animation-delay.ms]="900 + $index * 130" />}</svg>
-    <div><p class="over">{{ c.name }}</p><h2 id="closing-title">{{ site.closing || c.name }}</h2>
-      @if (c.booking) {<p class="second">{{ 'portal.site.bookYours' | t }}</p><a class="pill big gold" [routerLink]="base + '/book'">{{ 'portal.book' | t }}<span aria-hidden="true" class="arrow">→</span></a>}</div>
-  </section>
 
   <footer>
     <div><strong>{{ c.name }}</strong>@if (c.phone) {<a [href]="'tel:' + c.phone">{{ c.phone }}</a>}@if (c.email) {<a [href]="'mailto:' + c.email">{{ c.email }}</a>}</div>

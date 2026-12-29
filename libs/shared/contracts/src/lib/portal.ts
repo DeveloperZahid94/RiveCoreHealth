@@ -3,6 +3,7 @@ import { optionalText } from './clinic';
 import { APPOINTMENT_STATUSES, DOCUMENT_CATEGORIES, FREQUENCIES, INVOICE_STATUSES, PORTAL_LINK_ACTIONS, PORTAL_RELATIONS, PRESCRIPTION_STATUSES, ROUTES, SEXES, THEMES } from './codes';
 import { patientLineSchema } from './patient';
 import { appointmentLineSchema } from './scheduling';
+import { rxDentalSchema, rxPaperSchema } from './rx';
 import { publicSiteSchema } from './sites';
 
 /** Patient portal and online booking (docs 5). Days and times are on the branch's clock. */
@@ -90,6 +91,7 @@ export const portalPrescriptionSchema = z.object({
 });
 export type PortalPrescription = z.infer<typeof portalPrescriptionSchema>;
 export const portalPrescriptionDetailSchema = portalPrescriptionSchema.extend({
+  paper: rxPaperSchema, dental: rxDentalSchema.nullable(),
   head: z.object({ clinic: z.string(), legalName: z.string().nullable(), hasLogo: z.boolean(), branch: z.string(), address: z.string().nullable(), phone: z.string().nullable(), practitioner: z.string(), registrationNo: z.string().nullable(), note: z.string().nullable() }),
   patient: z.object({ fullName: z.string(), birthDate: z.string(), mrn: z.string() }),
 });
