@@ -261,7 +261,7 @@ Every component ships with keyboard support, focus styles, a loading state and a
 | Pattern | Rule |
 |---|---|
 | Long pages | Parts that are not read together are tabs. The open tab is in the address, the others keep what was typed. Never split one thing people compare, and never hide a warning in a tab |
-| Dialogs | To add or change one thing without leaving the list. Anything longer than a screen is a page. On a phone a dialog comes from below with its buttons under the thumb |
+| Dialogs | To add or change one thing without leaving the list. `rc-dialog` takes the narrowest of four widths (32 to 80 rem) at which everything is visible without scrolling, with fields side by side in the wider ones. Only a long list, or a phone, scrolls, between the heading and the buttons. Anything longer than a screen is a page. On a phone a dialog comes from below with its buttons under the thumb |
 | Filters | A few choices that exclude each other are one control (`.rc-segment`), not loose buttons |
 | Forms | Labels above fields. Required fields marked. Validate on blur and on submit; errors next to the field and summarised at the top. Never clear a form on error |
 | Autosave | Clinical drafts save 2 seconds after typing stops, at the latest every 10 seconds, on blur and when leaving. Unsaved text lives in memory only (P-10). The indicator says "Saving…", "Saved 10:42" or "Not saved — retry" |

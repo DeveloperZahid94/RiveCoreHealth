@@ -1,9 +1,9 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, resource, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, type ValidatorFn, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import type { Person, Role } from '@rivecore/contracts';
+import type { FirstSignIn, Person, Role } from '@rivecore/contracts';
 import { Alert, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
 import { ApiError, FormState, I18n, protectUnsaved, TranslatePipe } from '@rivecore/web-core';
 import { type Access, ClinicApi } from '../clinic-api';
@@ -11,8 +11,10 @@ import { ClinicStore } from '../clinic.store';
 import { PICTURE_TYPES, PatientApi } from '../patient-api';
 import { PortalDeskApi } from '../portal-api';
 import { PrivateImage } from '../private-image';
+import { PersonEnd, type PersonStep } from './person-end';
 import { PERSON_LABEL } from './person-label';
 import { AMOUNT, injectNotices, orNull, refill, toggle } from './shared';
+import { TemporaryPasswordDialog } from './temporary-password';
 
 /** A service this person offers, with their own fee; '' = the service's price. */
 interface Offer {
@@ -25,10 +27,10 @@ const validPrices: ValidatorFn = (c) => ((c.value as Offer[]).some(wrongPrice) ?
 /** Invites someone, or changes one person: access, seeing patients, sign-in. */
 @Component({
   selector: 'rc-person-page',
-  imports: [Alert, DatePipe, Field, Icon, InputDirective, LoadState, PrivateImage, ReactiveFormsModule, RouterLink, TableCards, TranslatePipe],
+  imports: [Alert, DatePipe, Field, Icon, InputDirective, LoadState, PersonEnd, PrivateImage, ReactiveFormsModule, RouterLink, TableCards, TemporaryPasswordDialog, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './person.page.html',
-  styles: `:host { display: block; max-inline-size: 60rem; } .back { margin-block-end: var(--rc-space-3); } .price { inline-size: 8rem; }`,
+  styles: `:host { display: block; max-inline-size: 60rem; } .back { margin-block-end: var(--rc-space-3); } .price { inline-size: 8rem; } .first label + label { margin-block-start: var(--rc-space-3); } .full { margin-block-end: var(--rc-space-4); }`,
 })
 export default class PersonPage {
   /** Missing on the "new" page. */
@@ -57,6 +59,13 @@ export default class PersonPage {
 
   protected readonly access = this.fb.group({
     fullName: ['', Validators.required], email: ['', [Validators.required, Validators.email]], roles: [[] as Role[], Validators.required], branchIds: [[] as string[]],
+  });
+  /** Only asked for a new person. */
+  protected readonly firstSignIn = signal<FirstSignIn>('invitation');
+  private readonly temporary = viewChild.required(TemporaryPasswordDialog);
+  protected readonly full = computed(() => {
+    const places = this.data.hasValue() && !this.id() ? this.data.value().reference.places : null;
+    return !!places && places.used >= places.max;
   });
   protected readonly accessState = new FormState(this.access);
   private readonly chosen = toSignal(this.access.controls.roles.valueChanges, { initialValue: [] as Role[] });
@@ -105,11 +114,27 @@ export default class PersonPage {
       if (this.isSelf()) await this.store.refresh();
       this.data.reload();
     } else {
-      const invited = await this.accessState.submit(() => this.api.invite({ ...data, email }));
-      if (!invited) return;
-      this.notices.invited(invited.emailSent, email);
-      void this.router.navigate(['/settings/staff', invited.id]);
+      const added = await this.accessState.submit(() => this.api.addPerson({ ...data, email, firstSignIn: this.firstSignIn() }));
+      if (!added) return;
+      if ('temporary' in added) {
+        this.added = added.id;
+        this.temporary().open({ id: added.id, fullName: data.fullName, email }, added.temporary);
+        return;
+      }
+      this.notices.invited(added.emailSent, email);
+      void this.router.navigate(['/settings/staff', added.id]);
     }
+  }
+
+  protected expired = (until: string) => Date.parse(until) <= Date.now();
+  private added = '';
+  protected givePassword(p: Person): void {
+    this.temporary().open(p);
+  }
+  /** The password was read; on with the person. */
+  protected given(): void {
+    if (this.id()) this.data.reload();
+    else void this.router.navigate(['/settings/staff', this.added]);
   }
 
   protected offer = (id: string) => this.practice.controls.services.value.find((s) => s.id === id);
@@ -145,10 +170,9 @@ export default class PersonPage {
     this.data.reload();
   }
 
-  protected async enable(p: Person, on: boolean): Promise<void> {
-    if ((await this.signInState.submit(() => this.api.enable(p.id, p.version, on))) === undefined) return;
-    this.notices.saved();
-    this.data.reload();
+  protected ended(step: PersonStep): void {
+    if (step === 'delete') void this.router.navigateByUrl('/settings/staff');
+    else this.data.reload();
   }
   protected async resetTwoStep(p: Person): Promise<void> {
     if ((await this.signInState.submit(() => this.api.resetTwoStep(p.id))) === undefined) return;

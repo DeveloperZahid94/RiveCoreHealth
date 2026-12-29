@@ -369,7 +369,7 @@ try {
   const users = `SELECT u.id FROM core.users u JOIN core.tenants t ON t.id = u.tenant_id WHERE t.slug = 'demo' AND u.email = ANY ($1)`;
   await db.query(`UPDATE core.users SET status = 'active' WHERE id IN (${users})`, [staff]);
   const { rowCount } = await db.query(
-    `UPDATE auth.accounts SET password_hash = $2, password_changed_at = now(), failed_count = 0, locked_until = NULL, totp_secret = NULL, totp_confirmed_at = NULL
+    `UPDATE auth.accounts SET password_hash = $2, password_temporary_until = NULL, password_changed_at = now(), failed_count = 0, locked_until = NULL, totp_secret = NULL, totp_confirmed_at = NULL
       WHERE admin_id = $3 OR user_id IN (${users})`, [staff, hash, admin]);
   const patients = await addPatients(), appointments = await addAppointments(), visits = await addVisits(), stock = await addStock(), invoices = await addBilling(), teeth = await addTeeth();
   await openPortal();

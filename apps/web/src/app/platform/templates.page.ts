@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, resource, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, resource, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SITE_DESIGNS, SITE_LOOKS, type SiteDesign, type SiteLook, type SiteTemplate } from '@rivecore/contracts';
-import { Alert, Dialog, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
+import { Alert, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
 import { FormState, I18n, ToastService, TranslatePipe } from '@rivecore/web-core';
 import { DESIGN_LABEL, LOOK_LABEL, sitePicture, SiteWords, siteWords, siteWordsForm } from '@rivecore/web-site';
 import { PlatformApi } from './platform-api';
@@ -9,9 +9,10 @@ import { PlatformApi } from './platform-api';
 /** The templates clinics choose their website from (docs 5.11): a design, colours and words. */
 @Component({
   selector: 'rc-site-templates-page',
-  imports: [Alert, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, SiteWords, TranslatePipe],
+  imports: [Alert, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, SiteWords, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (!writing()) {
     <div class="rc-page-head"><h1 class="rc-page-title">{{ 'platform.sites.title' | t }}</h1>
       @if (api.isSuperAdmin()) {<button type="button" class="rc-btn rc-btn-primary" (click)="edit(null)"><rc-icon name="plus" />{{ 'platform.sites.add' | t }}</button>}</div>
     <p class="rc-muted">{{ 'platform.sites.text' | t }}</p>
@@ -28,8 +29,10 @@ import { PlatformApi } from './platform-api';
         }
       </ul>
     }
-    <rc-dialog [heading]="editing()?.name ?? ('platform.sites.add' | t)">
-      <form id="site-form" class="rc-stack" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    } @else {
+      <button type="button" class="rc-btn rc-btn-quiet" (click)="writing.set(false)"><rc-icon name="back" />{{ 'platform.sites.title' | t }}</button>
+      <h1 class="rc-page-title">{{ editing()?.name ?? ('platform.sites.add' | t) }}</h1>
+      <form class="rc-card rc-stack" [formGroup]="form" (ngSubmit)="save()" novalidate>
         @if (state.summary()) {<rc-alert [requestId]="state.requestId()">{{ state.summary() }}</rc-alert>}
         <img class="preview" [src]="picture(form.controls.design.value, form.controls.look.value)" alt="" width="480" height="300" />
         @if (!editing()) {<rc-field [label]="'platform.field.code' | t" [hint]="'platform.field.codeHint' | t" [error]="state.error('code')" [required]="true"><input rcInput formControlName="code" autocomplete="off" autocapitalize="none" /></rc-field>}
@@ -44,10 +47,10 @@ import { PlatformApi } from './platform-api';
         <h3>{{ 'platform.sites.words' | t }}</h3><p class="rc-muted">{{ 'platform.sites.wordsText' | t }}</p>
         <rc-site-words [words]="form.controls.content" [design]="form.controls.design.value" />
         <label class="rc-check"><input type="checkbox" formControlName="isActive" />{{ 'platform.sites.offered' | t }}</label>
+        <div class="rc-row"><button type="button" class="rc-btn" (click)="writing.set(false)">{{ 'platform.cancel' | t }}</button>
+        <button class="rc-btn rc-btn-primary" [disabled]="state.busy()" [attr.aria-busy]="state.busy()">{{ 'platform.save' | t }}</button></div>
       </form>
-      <button rcDialogActions type="button" class="rc-btn" (click)="dialog().close()">{{ 'platform.cancel' | t }}</button>
-      <button rcDialogActions type="submit" form="site-form" class="rc-btn rc-btn-primary" [disabled]="state.busy()" [attr.aria-busy]="state.busy()">{{ 'platform.save' | t }}</button>
-    </rc-dialog>
+    }
   `,
   styles: `
     ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: var(--rc-space-4); margin: var(--rc-space-4) 0 0; padding: 0; list-style: none; } li { display: grid; align-content: start; gap: var(--rc-space-4); overflow: hidden; } h2 { font-size: var(--rc-text-lg); }
@@ -67,7 +70,8 @@ export default class SiteTemplatesPage {
   protected readonly reference = resource({ loader: () => this.api.reference() });
   protected kind = (code: string | null) => (code && this.reference.hasValue() ? this.reference.value().categories.find((c) => c.code === code)?.name : '') ?? '';
   protected readonly editing = signal<SiteTemplate | null>(null);
-  protected readonly dialog = viewChild.required(Dialog);
+  /** The form is a page of its own: too long for a dialog. */
+  protected readonly writing = signal(false);
   protected readonly form = inject(NonNullableFormBuilder).group({
     code: ['', [Validators.required, Validators.pattern(/^[a-z_]{2,40}$/)]], name: ['', [Validators.required, Validators.minLength(2)]], description: [''], design: ['smile' as SiteDesign], look: ['pearl' as SiteLook], category: [''],
     position: [50, [Validators.required, Validators.min(0), Validators.max(1000)]], content: siteWordsForm(), isActive: [true],
@@ -79,12 +83,13 @@ export default class SiteTemplatesPage {
     this.editing.set(copy ? null : s);
     this.form.reset(s ? { ...s, code: copy ? '' : s.code, name: copy ? '' : s.name, category: s.category ?? '' } : undefined);
     this.state.reset();
-    this.dialog().open();
+    this.writing.set(true);
+    scrollTo(0, 0);
   }
   protected async save(): Promise<void> {
     const { code, category, ...rest } = this.form.getRawValue();
     if ((await this.state.submit(() => this.api.saveSiteTemplate(this.editing(), code, { ...rest, category: category || null, content: siteWords(this.form.controls.content) }))) === undefined) return;
-    this.dialog().close();
+    this.writing.set(false);
     this.toasts.success(this.i18n.t('platform.saved'));
     this.templates.reload();
   }

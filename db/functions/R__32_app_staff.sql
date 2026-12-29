@@ -20,7 +20,9 @@ BEGIN
                             SELECT 1 FROM core.role_permissions rp WHERE rp.role_code = r.code AND rp.permission_code = 'branch.all'))
                     ORDER BY array_position(ARRAY['owner', 'admin', 'branch_manager', 'doctor', 'nurse', 'receptionist', 'pharmacist', 'inventory_manager', 'cashier', 'accountant'], r.code))
                     FROM core.roles r WHERE r.code !~ '^support'),
-        'specialties', (SELECT jsonb_agg(jsonb_build_object('code', s.code, 'name', s.name) ORDER BY s.name) FROM clinic.specialties s));
+        'specialties', (SELECT jsonb_agg(jsonb_build_object('code', s.code, 'name', s.name) ORDER BY s.name) FROM clinic.specialties s),
+        -- For who may add people: how many the plan includes.
+        'places', CASE WHEN core.has_permission('staff.manage') THEN jsonb_build_object('used', core.staff_count(), 'max', (SELECT max_staff FROM core.tenant_limits(core.current_tenant()))) END);
 END $$;
 
 COMMIT;
@@ -68,7 +70,7 @@ BEGIN
                 'id', u.id, 'fullName', u.full_name, 'email', u.email, 'status', u.status, 'version', u.version,
                 'roles', (SELECT coalesce(jsonb_agg(r.role_code ORDER BY r.role_code), '[]') FROM core.user_roles r WHERE r.tenant_id = u.tenant_id AND r.user_id = u.id),
                 'branchIds', (SELECT coalesce(jsonb_agg(b.branch_id), '[]') FROM core.user_branches b WHERE b.tenant_id = u.tenant_id AND b.user_id = u.id),
-                'twoStep', coalesce(a.two_step, false), 'lastSignInAt', a.last_sign_in_at,
+                'twoStep', coalesce(a.two_step, false), 'lastSignInAt', a.last_sign_in_at, 'temporaryUntil', a.temporary_until,
                 'practitioner', (SELECT jsonb_build_object(
                         'id', p.id, 'title', p.title, 'registrationNo', p.registration_no, 'portalVisible', p.portal_visible, 'about', p.about, 'hasPhoto', p.photo_file_id IS NOT NULL, 'active', p.archived_at IS NULL, 'version', p.version,
                         'specialties', (SELECT coalesce(jsonb_agg(x.specialty_code), '[]') FROM clinic.practitioner_specialties x WHERE x.tenant_id = p.tenant_id AND x.practitioner_id = p.id),
@@ -79,7 +81,8 @@ BEGIN
             WHERE u.tenant_id = core.current_tenant() AND core.can_manage_user(u.id));
 END $$;
 
--- p_id NULL: adds the person and invites them; returns what the email needs. The address
+-- p_id NULL: adds the person and invites them; returns what the email needs. Without p_invitation the
+-- API gives a temporary password in the same transaction (app.staff_temporary_password). The address
 -- cannot be changed later: it is how the person signs in.
 CREATE OR REPLACE FUNCTION app.staff_save(p_id uuid, p_version int, p_data jsonb, p_invitation bytea) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -128,8 +131,8 @@ BEGIN
     END IF;
     INSERT INTO core.user_roles (tenant_id, user_id, role_code) SELECT v_t, v_id, unnest(v_roles) ON CONFLICT DO NOTHING;
     INSERT INTO core.user_branches (tenant_id, user_id, branch_id) SELECT v_t, v_id, unnest(v_branches) ON CONFLICT DO NOTHING;
-    PERFORM core.audit(CASE WHEN p_id IS NULL THEN 'staff.invited' ELSE 'staff.updated' END, 'user', v_id, jsonb_build_object('roles', v_roles, 'branches', v_branches));
-    RETURN CASE WHEN p_id IS NULL THEN core.account_invite(v_id, p_invitation) ELSE jsonb_build_object('id', v_id) END;
+    PERFORM core.audit(CASE WHEN p_id IS NOT NULL THEN 'staff.updated' WHEN p_invitation IS NULL THEN 'staff.added' ELSE 'staff.invited' END, 'user', v_id, jsonb_build_object('roles', v_roles, 'branches', v_branches));
+    RETURN CASE WHEN p_id IS NULL AND p_invitation IS NOT NULL THEN core.account_invite(v_id, p_invitation) ELSE jsonb_build_object('id', v_id) END;
 EXCEPTION WHEN unique_violation THEN
     -- The same answer whether the address is used here or in another clinic.
     RAISE EXCEPTION 'This email address cannot be used. If the person already works here, open them in the list; otherwise use another address.'
@@ -147,6 +150,18 @@ BEGIN
 END $$;
 
 -- Off: signed out at once, open links stop working, the place in the plan is free again.
+-- Instead of the invitation, or for somebody who cannot get in. The API makes the password and shows it once.
+CREATE OR REPLACE FUNCTION app.staff_temporary_password(p_id uuid, p_password_hash text) RETURNS timestamptz
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+    PERFORM core.assert_manage_user(p_id);
+    IF p_id = core.current_user_id() THEN RAISE EXCEPTION 'You cannot change your own access' USING ERRCODE = 'RC403', HINT = 'own_access'; END IF;
+    PERFORM core.audit('staff.temporary_password', 'user', p_id);
+    RETURN core.account_temporary_password(p_id, p_password_hash);
+END $$;
+
 CREATE OR REPLACE FUNCTION app.staff_enable(p_id uuid, p_version int, p_enabled boolean) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
@@ -163,6 +178,30 @@ BEGIN
     IF NOT FOUND THEN PERFORM core.raise_stale(true, 'person'); END IF;
     IF NOT p_enabled THEN PERFORM core.account_end_sessions(p_id, 'disabled'); END IF;
     PERFORM core.audit(CASE WHEN p_enabled THEN 'staff.enabled' ELSE 'staff.disabled' END, 'user', p_id);
+END $$;
+
+-- Takes somebody off the list for good. Their name stays on everything they wrote, signed or took money for,
+-- and the email address can be used again. The last day at work is today, so the last salary is still paid.
+CREATE OR REPLACE FUNCTION app.staff_delete(p_id uuid, p_version int) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE v_t uuid := core.current_tenant();
+BEGIN
+    PERFORM core.assert_manage_user(p_id);
+    IF p_id = core.current_user_id() THEN RAISE EXCEPTION 'You cannot change your own access' USING ERRCODE = 'RC403', HINT = 'own_access'; END IF;
+    IF EXISTS (SELECT 1 FROM sched.appointments a JOIN clinic.practitioners x ON x.tenant_id = a.tenant_id AND x.id = a.practitioner_id
+                WHERE a.tenant_id = v_t AND x.user_id = p_id AND a.starts_at > now() AND a.status IN ('booked', 'confirmed')) THEN
+        RAISE EXCEPTION 'This person still has appointments. Move or cancel them first.' USING ERRCODE = 'RC422', HINT = 'has_appointments';
+    END IF;
+    UPDATE core.users SET status = 'disabled', archived_at = now() WHERE tenant_id = v_t AND id = p_id AND version = p_version;
+    IF NOT FOUND THEN PERFORM core.raise_stale(true, 'person'); END IF;
+    PERFORM core.account_end_sessions(p_id, 'disabled');
+    UPDATE clinic.practitioners SET archived_at = now() WHERE tenant_id = v_t AND user_id = p_id AND archived_at IS NULL;
+    IF FOUND THEN PERFORM core.emit('schedule.changed', '{}'); END IF;
+    UPDATE hr.people SET ended_on = greatest(core.branch_today(branch_id), started_on)
+     WHERE tenant_id = v_t AND user_id = p_id AND (ended_on IS NULL OR ended_on > core.branch_today(branch_id));
+    PERFORM core.audit('staff.deleted', 'user', p_id);
 END $$;
 
 CREATE OR REPLACE FUNCTION app.staff_two_step_reset(p_id uuid) RETURNS void

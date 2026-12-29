@@ -213,6 +213,8 @@ BEGIN
     PERFORM sys.t_staff(a, doc);
     PERFORM app.document_release(docu, true);
     PERFORM sys.t_ok((app.document_list(maria) #>> '{0,released}')::boolean, 'staff see that it is visible');
+    -- On this day at whatever time the test runs: five hours from now may be tomorrow.
+    PERFORM sys.t_direct(format('UPDATE sched.appointments SET starts_at = d + interval ''12 hours'', ends_at = d + interval ''13 hours'', busy = tstzrange(d + interval ''12 hours'', d + interval ''13 hours'') FROM (SELECT date_trunc(''day'', now(), ''UTC'') AS d) x WHERE id = %L', ap));
     visit := app.encounter_start(jsonb_build_object('patientId', maria, 'branchId', ab));
     r := app.prescription_save(visit, NULL, jsonb_build_object('items', '[{"name":"Paracetamol 500 mg","dose":"1 tablet","route":"oral","frequency":"as_needed","durationDays":null,"quantity":"10"}]'::jsonb));
     rx := r ->> 'id'; v := (r ->> 'version')::int;

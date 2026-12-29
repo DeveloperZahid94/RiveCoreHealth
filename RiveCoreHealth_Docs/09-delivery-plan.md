@@ -261,6 +261,8 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 
 **Expenses, attendance, leave and salaries** (EX, AT, LV, PY), 29 December 2026: three modules, migrations V016 to V018. Expenses are on wherever Billing was; attendance and salaries are given by the Super Admin. Before the first clinic uses pictures and places: legal review (6.5). Next: planning of shifts, an app icon that opens the check-in, holidays of a country at once.
 
+**Temporary passwords and places in the plan** (CS-5), 30 December 2026: migration V019. With it: inactive or deleted people, the clinic's own currency (CS-12, V020), and dialogs that fit without scrolling.
+
 ## 9.6 First ten working days
 
 1. Create the Nx workspace with the API and the one web app.

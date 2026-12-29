@@ -115,12 +115,17 @@ export const paymentMethodUpdateSchema = paymentMethodInputSchema.extend({ versi
 
 export const settingsSchema = z.object({
   version: z.number().int(), name: z.string(), theme: z.enum(THEMES),
+  currency: z.string(), /** Amounts were recorded: a change has to be confirmed. */ currencyInUse: z.boolean(),
   profile, security, booking, clinical, billing, inventory, dental, portal, site: siteSettingsSchema, paper: rxPaperSchema, attendance: attendanceSettingsSchema,
   numbers: z.array(z.object({ kind: z.enum(NUMBER_KINDS), prefix: z.string(), digits: z.number().int(), nextValue: z.number().int() })),
   taxes: z.array(z.object({ id: z.uuid(), name: z.string(), rate: z.string(), version: z.number().int() })),
   paymentMethods: z.array(z.object({ id: z.uuid(), name: z.string(), kind: z.enum(PAYMENT_KINDS), version: z.number().int() })),
 });
 export type Settings = z.infer<typeof settingsSchema>;
+
+export const currencyInputSchema = z.object({
+  version, currency: z.string().refine((c) => Intl.supportedValuesOf('currency').includes(c), 'Choose a currency from the list'), confirmed: z.boolean(),
+});
 
 /** What a new clinic still has to do. Counted from the data. */
 export const setupSchema = z.object({
@@ -157,12 +162,27 @@ export type Service = z.infer<typeof serviceSchema>;
 export const staffReferenceSchema = z.object({
   roles: z.array(z.object({ code: z.enum(ROLES), name: z.string(), everyBranch: z.boolean() })),
   specialties: z.array(z.object({ code: z.string(), name: z.string() })),
+  /** How many people the plan includes. null: this person may not add anybody. */
+  places: z.object({ used: z.number().int(), max: z.number().int() }).nullable(),
 });
 export type StaffReference = z.infer<typeof staffReferenceSchema>;
 
 const access = z.object({ fullName: label(120), roles: z.array(z.enum(ROLES)).min(1, 'Choose at least one role'), branchIds: z.array(z.uuid()).max(500) });
-export const personInviteSchema = access.extend({ email: z.email().max(254) });
+export const personInviteSchema = access.extend({
+  email: z.email().max(254),
+  /** How the person gets in the first time: a link by email, or a password the clinic hands over. */
+  firstSignIn: z.enum(['invitation', 'password']).default('invitation'),
+});
+export type FirstSignIn = z.infer<typeof personInviteSchema>['firstSignIn'];
+/** Shown once, and never kept anywhere but as a hash. */
+export interface TemporaryPassword {
+  password: string;
+  until: string;
+}
+/** `emailSent` false: the person exists, but the message could not be sent; send it again. */
+export type Added = { id: string } & ({ emailSent: boolean } | { temporary: TemporaryPassword });
 export const personUpdateSchema = access.extend({ version });
+export const personDeleteSchema = z.object({ version });
 export const personEnabledSchema = z.object({ version, enabled: z.boolean() });
 
 const ownPrice = z.array(z.object({ id: z.uuid(), price })).max(2000);
@@ -178,7 +198,7 @@ export type PractitionerInput = z.infer<typeof practitionerInputSchema>;
 
 export const personSchema = z.object({
   id: z.uuid(), fullName: z.string(), email: z.string(), status: z.enum(['invited', 'active', 'disabled']), version: z.number().int(),
-  roles: z.array(z.enum(ROLES)), branchIds: z.array(z.uuid()), twoStep: z.boolean(), lastSignInAt: z.string().nullable(),
+  roles: z.array(z.enum(ROLES)), branchIds: z.array(z.uuid()), twoStep: z.boolean(), lastSignInAt: z.string().nullable(), /** Has not chosen an own password yet. */ temporaryUntil: z.string().nullable(),
   practitioner: z.object({
     id: z.uuid(), title: z.string().nullable(), registrationNo: z.string().nullable(), portalVisible: z.boolean(), about: z.string().nullable(), hasPhoto: z.boolean(), active: z.boolean(), version: z.number().int(),
     specialties: z.array(z.string()), services: z.array(z.object({ id: z.uuid(), price: z.string().nullable() })),

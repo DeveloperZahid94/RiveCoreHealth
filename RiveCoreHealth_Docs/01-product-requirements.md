@@ -147,13 +147,14 @@ Requirement IDs are used in the delivery plan and in test names.
 | CS-2 | Branches: address, time zone, opening hours, holidays |
 | CS-3 | Rooms and dental chairs per branch |
 | CS-4 | Services: name, category, duration, price, tax, which practitioners offer it |
-| CS-5 | Staff: invite by email, roles, branches, deactivate |
+| CS-5 | Staff: add by email invitation or with a temporary password, roles, branches. Make somebody inactive for a while (no sign-in, frees the place in the plan) or delete them for good (gone from the lists, the email address is free again; what they wrote and signed keeps their name). Nobody with upcoming appointments is deleted. The page shows how many people the plan includes and how many places are taken |
 | CS-6 | Practitioner profile: registration number, specialties, fee, signature image |
 | CS-7 | Weekly schedules, breaks, leave and one-off changes per practitioner and branch |
 | CS-8 | Settings: numbering formats, taxes, payment methods, booking policy, reminder timing, invoice and prescription print layout |
 | CS-9 | A first-run setup checklist that takes an owner from invitation to first appointment |
 | CS-10 | Import from CSV: patients, services, items, suppliers, opening stock, outstanding balances, with a review step and undo |
 | CS-11 | Full data export on the owner's request, in open formats |
+| CS-12 | Change the currency. Amounts are never converted: once money was recorded, a second confirmation says so |
 
 ### Patients (PT)
 

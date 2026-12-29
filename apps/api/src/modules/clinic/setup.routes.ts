@@ -1,7 +1,7 @@
 import { type Request, type RequestHandler, Router } from 'express';
 import {
   archiveSchema, branchDetailSchema, branchHoursSchema, NUMBER_KINDS, numberFormatInputSchema, paymentMethodInputSchema, paymentMethodUpdateSchema,
-  roomInputSchema, roomUpdateSchema, savedSchema, serviceInputSchema, serviceSchema, serviceUpdateSchema, settingsInputs, settingsSchema, siteChoiceSchema, type SettingsSection,
+  currencyInputSchema, roomInputSchema, roomUpdateSchema, savedSchema, serviceInputSchema, serviceSchema, serviceUpdateSchema, settingsInputs, settingsSchema, siteChoiceSchema, type SettingsSection,
   setupSchema, sitePictureInput, sitePictureSchema, taxRateInputSchema, taxRateUpdateSchema, versionSchema,
 } from '@rivecore/contracts';
 import { AppError } from '../../common/errors';
@@ -46,6 +46,10 @@ export function setupRoutes(db: Database, files: FileStore) {
     const id = idParam(req);
     await run(req, (call) => call('app.site_picture_change', id, null));
     res.status(204).end();
+  });
+  router.put('/settings/currency', async (req, res) => {
+    const { version, currency, confirmed } = currencyInputSchema.parse(req.body);
+    res.json(versionSchema.parse({ version: await run(req, (call) => call('app.currency_set', version, currency, confirmed)) }));
   });
   router.put('/settings/:section', async (req, res) => {
     const section = oneOf(req, 'section', Object.keys(settingsInputs) as SettingsSection[]);

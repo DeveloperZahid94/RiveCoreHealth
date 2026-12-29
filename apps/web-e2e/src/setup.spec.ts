@@ -132,7 +132,7 @@ test('a new owner sets up the clinic with the checklist', async ({ page, browser
   await openFromMenu(page, 'Today');
   await page.getByRole('link', { name: 'Invite your team' }).click();
   await page.getByLabel('Full name').fill('Rosa Reception');
-  await page.getByLabel('Email').fill(`rosa-${run}@example.test`);
+  await page.getByRole('textbox', { name: 'Email' }).fill(`rosa-${run}@example.test`);
   await page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByText('Choose at least one role.')).toBeVisible();
   await sound(page);

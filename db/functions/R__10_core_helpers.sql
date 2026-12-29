@@ -185,6 +185,22 @@ BEGIN
     END IF;
 END $$;
 
+-- Has the clinic written down any money yet?
+CREATE OR REPLACE FUNCTION core.currency_in_use() RETURNS boolean
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+    SELECT EXISTS (SELECT 1 FROM bill.invoices WHERE tenant_id = core.current_tenant()) OR EXISTS (SELECT 1 FROM bill.payments WHERE tenant_id = core.current_tenant())
+        OR EXISTS (SELECT 1 FROM bill.expenses WHERE tenant_id = core.current_tenant()) OR EXISTS (SELECT 1 FROM inv.purchase_orders WHERE tenant_id = core.current_tenant())
+        OR EXISTS (SELECT 1 FROM hr.pay_runs WHERE tenant_id = core.current_tenant())
+$$;
+
+-- People who take a place of the plan: also who is invited; not who is disabled, and not a guest of the platform team.
+CREATE OR REPLACE FUNCTION core.staff_count() RETURNS int
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$ SELECT count(*)::int FROM core.users WHERE tenant_id = core.current_tenant() AND archived_at IS NULL AND status <> 'disabled' AND support_until IS NULL $$;
+
 -- Locks the clinic's row, so two requests cannot both take the last free place.
 CREATE OR REPLACE FUNCTION core.assert_limit(p_kind text) RETURNS void
 LANGUAGE plpgsql VOLATILE
@@ -198,8 +214,7 @@ BEGIN
         SELECT count(*) INTO v_used FROM core.branches WHERE tenant_id = core.current_tenant() AND archived_at IS NULL;
     ELSIF p_kind = 'staff' THEN
         SELECT l.max_staff INTO v_max FROM core.tenant_limits(core.current_tenant()) l;
-        SELECT count(*) INTO v_used FROM core.users
-         WHERE tenant_id = core.current_tenant() AND archived_at IS NULL AND status <> 'disabled' AND support_until IS NULL;
+        v_used := core.staff_count();
     ELSE
         RAISE EXCEPTION 'Unknown limit %', p_kind;
     END IF;

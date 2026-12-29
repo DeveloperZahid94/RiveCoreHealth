@@ -35,6 +35,26 @@ BEGIN
     RETURN jsonb_build_object('id', p_user, 'email', p.email, 'fullName', p.full_name, 'organisation', p.organisation);
 END $$;
 
+-- A password given by hand, for somebody who has not joined or cannot get in. It replaces the old one, every
+-- open link and session, and works for 7 days. The caller has checked that it is not the caller's own account.
+CREATE OR REPLACE FUNCTION core.account_temporary_password(p_user uuid, p_password_hash text) RETURNS timestamptz
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE p auth.people%ROWTYPE; v_until timestamptz := now() + interval '7 days';
+BEGIN
+    INSERT INTO auth.accounts (user_id)
+    SELECT id FROM core.users WHERE id = p_user AND tenant_id = core.current_tenant() ON CONFLICT (user_id) DO NOTHING;
+    p := auth.clinic_person(p_user);
+    IF p.status = 'disabled' THEN
+        RAISE EXCEPTION 'Enable this person first' USING ERRCODE = 'RC409', HINT = 'person_disabled';
+    END IF;
+    UPDATE auth.accounts SET password_hash = p_password_hash, password_temporary_until = v_until, password_changed_at = now(), failed_count = 0, locked_until = NULL
+     WHERE id = p.account_id;
+    PERFORM core.account_end_sessions(p_user, 'temporary_password');
+    RETURN v_until;
+END $$;
+
 CREATE OR REPLACE FUNCTION core.account_end_sessions(p_user uuid, p_reason text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
@@ -56,11 +76,13 @@ BEGIN
     PERFORM auth.end_sessions(v, 'two_step_reset');
 END $$;
 
-CREATE OR REPLACE FUNCTION core.account_states() RETURNS TABLE (user_id uuid, joined boolean, two_step boolean, last_sign_in_at timestamptz)
+-- joined: has a password they chose themselves.
+DROP FUNCTION IF EXISTS core.account_states(); -- it had no last column before
+CREATE FUNCTION core.account_states() RETURNS TABLE (user_id uuid, joined boolean, two_step boolean, last_sign_in_at timestamptz, temporary_until timestamptz)
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
-    SELECT p.subject_id, a.password_hash IS NOT NULL, a.totp_confirmed_at IS NOT NULL, a.last_sign_in_at
+    SELECT p.subject_id, a.password_hash IS NOT NULL AND a.password_temporary_until IS NULL, a.totp_confirmed_at IS NOT NULL, a.last_sign_in_at, a.password_temporary_until
     FROM auth.people p JOIN auth.accounts a ON a.id = p.account_id
     WHERE p.realm = 'staff' AND p.tenant_id = core.current_tenant()
 $$;

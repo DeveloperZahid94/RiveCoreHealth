@@ -24,7 +24,13 @@ export const accessible = async (page: Page) => {
 export const noSideScroll = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 /** A finished screen: accessible and no wider than the window. With SHOTS=<folder> it also saves a picture to look at. */
+/** On a computer everything in a dialog is visible at once. */
+const dialogFits = async (page: Page) => {
+  if ((page.viewportSize()?.width ?? 0) < 1200) return;
+  await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('dialog[open] .body')].map((b) => b.scrollHeight - b.clientHeight).filter((hidden) => hidden > 1))).toEqual([]);
+};
 export const sound = async (page: Page) => {
+  await dialogFits(page);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${test.info().project.name}-${test.info().title.slice(0, 24).replace(/\W+/g, '-')}-${String(++shot).padStart(2, '0')}.png`, fullPage: true });
   await accessible(page);
   await noSideScroll(page);

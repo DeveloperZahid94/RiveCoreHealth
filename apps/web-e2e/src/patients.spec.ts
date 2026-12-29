@@ -25,9 +25,9 @@ test('a patient from registration to merging, and what reception does not see', 
   await page.getByRole('button', { name: 'Save access' }).click();
   await saved(page);
   await page.getByRole('link', { name: 'Staff' }).first().click();
-  await page.getByRole('link', { name: 'Invite' }).click();
+  await page.getByRole('link', { name: 'Add person' }).click();
   await field(page, 'Full name').fill('Rosa Reception');
-  await field(page, 'Email').fill(`desk-${run}@example.test`);
+  await page.getByRole('textbox', { name: 'Email' }).fill(`desk-${run}@example.test`);
   await page.getByLabel('Receptionist').check();
   await page.getByRole('button', { name: 'Send invitation' }).click();
   await heading(page, 'Rosa Reception');

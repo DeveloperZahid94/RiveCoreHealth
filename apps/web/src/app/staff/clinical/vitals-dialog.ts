@@ -29,7 +29,7 @@ import { MEASURES } from './clinical-text';
       <button rcDialogActions type="submit" [attr.form]="id" class="rc-btn rc-btn-primary" [disabled]="state.busy()" [attr.aria-busy]="state.busy()">{{ 'staff.save' | t }}</button>
     </rc-dialog>
   `,
-  styles: `.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--rc-space-3); }`,
+  styles: `.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--rc-space-3); }`,
 })
 export class VitalsDialog {
   readonly branchId = input.required<string>();

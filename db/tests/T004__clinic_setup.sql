@@ -23,13 +23,19 @@ CREATE FUNCTION sys.t_as(p_tenant uuid, p_user uuid) RETURNS void LANGUAGE sql A
 -- As the owner of the tables: what an accepted invitation does.
 CREATE FUNCTION sys.t_join(p_user uuid) RETURNS void LANGUAGE sql SECURITY DEFINER AS $$
     UPDATE core.users SET status = 'active' WHERE id = p_user; UPDATE auth.accounts SET password_hash = '$argon2id$x' WHERE user_id = p_user $$;
+CREATE FUNCTION sys.t_sessions(p uuid) RETURNS bigint LANGUAGE sql SECURITY DEFINER AS $$ SELECT count(*) FROM auth.sessions WHERE account_id = p AND ended_at IS NULL $$;
+CREATE FUNCTION sys.t_expire(p uuid) RETURNS void LANGUAGE sql SECURITY DEFINER AS $$ UPDATE auth.accounts SET password_temporary_until = now() WHERE id = p $$;
+CREATE FUNCTION sys.t_staff_limit(p_tenant uuid, p int) RETURNS void LANGUAGE sql SECURITY DEFINER AS $$ UPDATE core.tenants SET max_staff = p WHERE id = p_tenant $$;
+CREATE FUNCTION sys.t_spend(p_tenant uuid, p_branch uuid, p_user uuid) RETURNS void LANGUAGE sql SECURITY DEFINER AS $$
+    WITH s AS (INSERT INTO inv.suppliers (tenant_id, name) VALUES (p_tenant, 'Spend') RETURNING id)
+    INSERT INTO inv.purchase_orders (tenant_id, branch_id, supplier_id, idempotency_key, created_by) SELECT p_tenant, p_branch, id, gen_random_uuid(), p_user FROM s $$;
 CREATE FUNCTION sys.t_next(p_kind text) RETURNS text LANGUAGE sql SECURITY DEFINER AS $$ SELECT core.next_number(p_kind) $$;
 
 SET LOCAL ROLE rivecore_app;
 DO $$
 DECLARE
     base jsonb := '{"categories":["general_practice","dental"],"planCode":"multi_branch","currency":"USD","theme":"teal","trialDays":14,"branchName":"Main","timezone":"UTC","ownerName":"Owner"}';
-    a uuid; b uuid; ao uuid; bo uuid; ab uuid; ab2 uuid; bb uuid; mgr uuid; desk uuid; doc uuid;
+    a uuid; b uuid; ao uuid; bo uuid; ab uuid; ab2 uuid; bb uuid; mgr uuid; desk uuid; doc uuid; tmp uuid; acc uuid;
     a_room uuid; b_room uuid; a_prac uuid; b_prac uuid; a_svc uuid; b_svc uuid; b_tax uuid; b_pay uuid; b_exc uuid; r jsonb; v int; s text; f text;
     person jsonb := '{"email":"X@t004.test","fullName":"Someone","roles":["doctor"],"branchIds":[]}';
     room jsonb := '{"name":"Room 1","kind":"consultation","archived":false}';
@@ -71,7 +77,7 @@ BEGIN
         format('app.service_save(%L, 1, %L)', b_svc, svc), format('app.service_save(NULL, NULL, %L)', svc || jsonb_build_object('taxRateId', b_tax, 'name', 'Other')),
         format('app.tax_rate_save(%L, 1, ''{"name":"Mine","archived":false}'')', b_tax), format('app.payment_method_save(%L, 1, ''{"name":"Mine","kind":"cash","archived":false}'')', b_pay),
         format('app.staff_save(%L, 2, %L, NULL)', bo, person), format('app.staff_save(NULL, NULL, %L, %L)', person || jsonb_build_object('branchIds', jsonb_build_array(bb)), sys.t_h('x')),
-        format('app.staff_reinvite(%L, %L)', bo, sys.t_h('x')), format('app.staff_enable(%L, 2, false)', bo), format('app.staff_two_step_reset(%L)', bo),
+        format('app.staff_reinvite(%L, %L)', bo, sys.t_h('x')), format('app.staff_temporary_password(%L, ''$argon2id$x'')', bo), format('app.staff_enable(%L, 2, false)', bo), format('app.staff_delete(%L, 2)', bo), format('app.staff_two_step_reset(%L)', bo),
         format('app.practitioner_save(%L, 1, %L)', bo, prac), format('app.schedule_get(%L)', b_prac), format('app.schedule_set(%L, 1, %L, ''[]'')', b_prac, ab),
         format('app.schedule_set(%L, 1, %L, ''[]'')', a_prac, bb),
         format('app.schedule_set(%L, 1, %L, ''[{"weekday":1,"from":"09:00","to":"10:00","roomId":"%s"}]'')', a_prac, ab, b_room),
@@ -88,7 +94,7 @@ BEGIN
 
     -- ---- A's user in B's clinic (a forged mix), then nobody at all: every function refuses.
     FOR f IN SELECT unnest(ARRAY['app.settings_get()', 'app.service_list()', 'app.setup_get()', 'app.staff_reference_get()', 'app.staff_list()', 'app.practitioner_list()',
-        format('app.branch_get(%L)', bb), format('app.schedule_get(%L)', b_prac), 'app.settings_update(1, ''billing'', ''{}'')', 'app.number_format_set(''invoice'', ''X'', 5, 9)'])
+        format('app.branch_get(%L)', bb), format('app.schedule_get(%L)', b_prac), 'app.settings_update(1, ''billing'', ''{}'')', 'app.number_format_set(''invoice'', ''X'', 5, 9)', 'app.currency_set(1, ''EUR'', true)'])
     LOOP
         FOR s IN SELECT unnest(ARRAY[b::text, '']) LOOP
             PERFORM set_config('app.tenant_id', s, true);
@@ -195,6 +201,66 @@ BEGIN
     PERFORM sys.t_ok(sys.auth_password_get('staff', 'desk@t004.test') IS NULL, 'a disabled person cannot sign in');
     PERFORM app.staff_enable(desk, 3, true);
     PERFORM sys.t_ok(sys.auth_password_get('staff', 'desk@t004.test') IS NOT NULL, 'and can again');
+
+    -- ---- A temporary password: opens no session, only the choice of an own one.
+    PERFORM sys.t_fails(format('SELECT app.staff_temporary_password(%L, ''$argon2id$x'')', ao), 'own_access');
+    tmp := app.staff_save(NULL, NULL, person || jsonb_build_object('email', 'tmp@t004.test', 'roles', '["nurse"]'::jsonb, 'branchIds', jsonb_build_array(ab)), NULL) ->> 'id';
+    PERFORM sys.t_ok(sys.auth_password_get('staff', 'tmp@t004.test') IS NULL, 'nothing to sign in with yet');
+    PERFORM sys.t_ok(app.staff_temporary_password(tmp, '$argon2id$temporary') = now() + interval '7 days', 'works for 7 days');
+    PERFORM sys.t_ok((SELECT x ->> 'status' = 'invited' AND x ->> 'temporaryUntil' IS NOT NULL FROM jsonb_array_elements(app.staff_list()) x WHERE x ->> 'id' = tmp::text), 'the list says so');
+    acc := sys.auth_password_get('staff', 'tmp@t004.test') ->> 'accountId';
+    PERFORM sys.t_ok(sys.auth_begin(acc, sys.t_h('n1'), NULL) ->> 'step' = 'new_password', 'an own password first');
+    PERFORM sys.t_fails(format('SELECT sys.auth_challenge_get(''staff'', %L)', sys.t_h('n1')), 'challenge_expired');
+    PERFORM sys.t_ok(sys.auth_link_get('staff', sys.t_h('n1')) ->> 'kind' = 'new_password', 'the token is for the password');
+    PERFORM sys.auth_password_set('staff', sys.t_h('n1'), '$argon2id$own');
+    PERFORM sys.t_ok(sys.auth_begin(acc, sys.t_h('n2'), NULL) ->> 'step' = 'signed_in', 'then in');
+    PERFORM sys.t_ok((SELECT x ->> 'status' = 'active' AND x ->> 'temporaryUntil' IS NULL FROM jsonb_array_elements(app.staff_list()) x WHERE x ->> 'id' = tmp::text), 'and active');
+    PERFORM sys.t_fails(format('SELECT sys.auth_password_set(''staff'', %L, ''$argon2id$again'')', sys.t_h('n1')), 'link_expired');
+    -- For somebody who works here already: their password and sessions end; it expires; nobody who was stopped.
+    PERFORM app.staff_temporary_password(tmp, '$argon2id$second');
+    PERFORM sys.t_ok(sys.t_sessions(acc) = 0, 'signed out');
+    PERFORM sys.t_expire(acc);
+    PERFORM sys.t_fails(format('SELECT sys.auth_begin(%L, %L, NULL)', acc, sys.t_h('n3')), 'temporary_password_expired');
+    PERFORM app.staff_enable(tmp, 2, false);
+    PERFORM sys.t_ok(sys.auth_password_get('staff', 'tmp@t004.test') IS NULL, 'stopped');
+    PERFORM sys.t_fails(format('SELECT app.staff_temporary_password(%L, ''$argon2id$x'')', tmp), 'person_disabled');
+
+    -- ---- The plan decides how many people. A stopped one frees the place.
+    r := app.staff_reference_get() -> 'places';
+    PERFORM sys.t_ok((r ->> 'used')::int = 4, 'who is stopped does not count: ' || r::text);
+    PERFORM sys.t_staff_limit(a, 4);
+    PERFORM sys.t_ok(app.staff_reference_get() #>> '{places,max}' = '4', 'the clinic''s own limit');
+    PERFORM sys.t_fails(format('SELECT app.staff_save(NULL, NULL, %L, NULL)', person || jsonb_build_object('email', 'five@t004.test', 'branchIds', jsonb_build_array(ab))), 'plan_limit');
+    PERFORM sys.t_fails(format('SELECT app.staff_enable(%L, 3, true)', tmp), 'plan_limit');
+    PERFORM sys.t_staff_limit(a, 5);
+    PERFORM app.staff_enable(tmp, 3, true);
+
+    -- ---- Deleted: gone from the list, the address is free, the name stays.
+    PERFORM sys.t_fails(format('SELECT app.staff_delete(%L, 1)', ao), 'own_access');
+    PERFORM sys.t_fails(format('SELECT app.staff_delete(%L, 1)', tmp), 'version_conflict');
+    PERFORM app.practitioner_save(tmp, NULL, prac);
+    PERFORM app.staff_delete(tmp, 4);
+    PERFORM sys.t_ok(NOT app.staff_list() @> jsonb_build_array(jsonb_build_object('id', tmp)) AND NOT app.practitioner_list() @> jsonb_build_array(jsonb_build_object('userId', tmp)), 'not in the lists');
+    PERFORM sys.t_ok(sys.auth_password_get('staff', 'tmp@t004.test') IS NULL, 'cannot sign in');
+    PERFORM sys.t_fails(format('SELECT app.staff_delete(%L, 5)', tmp), 'not_found');
+    PERFORM sys.t_ok(app.staff_reference_get() #>> '{places,used}' = '4', 'the place is free');
+    tmp := app.staff_save(NULL, NULL, person || jsonb_build_object('email', 'tmp@t004.test', 'branchIds', jsonb_build_array(ab)), sys.t_h('t2')) ->> 'id';
+    PERFORM app.staff_delete(tmp, 1);
+    PERFORM sys.t_fails(format('SELECT sys.auth_link_get(''staff'', %L)', sys.t_h('t2')), 'link_expired');
+
+    -- ---- The currency: free to change until money is written down, then only with a second yes.
+    r := app.settings_get();
+    PERFORM sys.t_ok(r ->> 'currency' = 'USD' AND NOT (r ->> 'currencyInUse')::boolean, 'nothing recorded yet');
+    v := app.currency_set((r ->> 'version')::int, 'INR', false);
+    PERFORM sys.t_ok(app.tenant_get() ->> 'currency' = 'INR', 'changed');
+    PERFORM sys.t_fails(format('SELECT app.currency_set(%s, ''EUR'', false)', v - 1), 'version_conflict');
+    PERFORM sys.t_fails(format('SELECT app.currency_set(%s, ''Rupees'', false)', v), 'invalid_input');
+    PERFORM sys.t_spend(a, ab, ao);
+    PERFORM sys.t_fails(format('SELECT app.currency_set(%s, ''EUR'', false)', v), 'currency_in_use');
+    v := app.currency_set(v, 'EUR', true);
+    PERFORM sys.t_as(a, mgr);
+    PERFORM sys.t_fails(format('SELECT app.currency_set(%s, ''USD'', true)', v), 'permission_denied');
+    PERFORM sys.t_as(a, ao);
 
     -- ---- Leaving a branch ends the working hours there; archiving a branch too.
     PERFORM app.practitioner_save(doc, NULL, prac);

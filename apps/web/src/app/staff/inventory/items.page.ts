@@ -39,7 +39,7 @@ import { ITEM_KIND_LABEL } from './stock-text';
         @if (state.summary()) {<rc-alert [requestId]="state.requestId()">{{ state.summary() }}</rc-alert>}
         <rc-field [label]="'staff.field.kind' | t"><select rcInput formControlName="kind">@for (k of kinds; track k) {<option [value]="k">{{ kindLabel[k] | t }}</option>}</select></rc-field>
         @if (form.controls.kind.value === 'medicine') {
-          @if (linked(); as name) {<div class="rc-row"><span>{{ 'staff.items.linked' | t: { name } }}</span><button type="button" class="rc-btn" (click)="link(null)">{{ 'staff.items.unlink' | t }}</button></div>}
+          @if (linked(); as name) {<div class="rc-row rc-cell"><span>{{ 'staff.items.linked' | t: { name } }}</span><button type="button" class="rc-btn" (click)="link(null)">{{ 'staff.items.unlink' | t }}</button></div>}
           @else {<rc-combobox [label]="'staff.items.link' | t" [placeholder]="'staff.items.linkHint' | t" [search]="find" (picked)="link($any($event))" />}
         }
         <rc-field [label]="'staff.field.name' | t" [hint]="'staff.items.nameHint' | t" [error]="state.error('name')" [required]="true"><input rcInput maxlength="160" formControlName="name" autocomplete="off" /></rc-field>

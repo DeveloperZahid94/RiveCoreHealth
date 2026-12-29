@@ -23,6 +23,24 @@
     </section>
 
     </rc-tab-page>
+    <rc-tab-page key="currency" [label]="'staff.clinic.currency' | t">
+    <section class="rc-card" aria-labelledby="s-currency">
+      <form class="rc-stack" [formGroup]="money" (ngSubmit)="saveCurrency(s)" novalidate>
+        <h2 id="s-currency">{{ 'staff.clinic.currency' | t }}</h2>
+        <p class="rc-muted">{{ 'staff.clinic.currencyText' | t }}</p>
+        @if (moneyState.summary()) {<rc-alert [requestId]="moneyState.requestId()">{{ moneyState.summary() }}</rc-alert>}
+        <div class="rc-fields">
+          <rc-field [label]="'staff.clinic.currency' | t" [hint]="'staff.clinic.currencyExample' | t: { amount: example() }" [error]="moneyState.error('currency')" [required]="true"><select rcInput formControlName="currency">@for (c of currencies; track c.code) {<option [value]="c.code">{{ c.label }}</option>}</select></rc-field>
+        </div>
+        @if (s.currencyInUse && picked() !== s.currency) {
+          <rc-alert kind="warning">{{ 'staff.clinic.currencyUsed' | t: { from: s.currency, to: picked() } }}</rc-alert>
+          <label class="rc-check"><input type="checkbox" formControlName="confirmed" />{{ 'staff.clinic.currencyConfirm' | t }}</label>
+        }
+        <div><button class="rc-btn rc-btn-primary" [disabled]="moneyState.busy() || picked() === s.currency || (s.currencyInUse && !sure())" [attr.aria-busy]="moneyState.busy()">{{ 'staff.clinic.currencySave' | t }}</button></div>
+      </form>
+    </section>
+
+    </rc-tab-page>
     <rc-tab-page key="logo" [label]="'staff.clinic.logo' | t">
     <section class="rc-card rc-stack" aria-labelledby="s-logo">
       <h2 id="s-logo">{{ 'staff.clinic.logo' | t }}</h2>

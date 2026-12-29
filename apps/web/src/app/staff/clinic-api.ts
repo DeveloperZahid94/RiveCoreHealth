@@ -1,8 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
-  API_BASE, type Branch, type BranchDetail, type BranchInput, type ExceptionInput, type Invited, type NumberKind, type PaymentKind, type Person, type PractitionerInput,
+  type Added, API_BASE, type Branch, type BranchDetail, type BranchInput, type ExceptionInput, type FirstSignIn, type Invited, type NumberKind, type PaymentKind, type Person, type PractitionerInput,
   type PractitionerItem, type Role, type RoomKind, type Saved, type Schedule, type Service, type Settings, type SettingsSection, type Setup, type SiteChoice, type SitePicture, type StaffReference,
+  type TemporaryPassword,
 } from '@rivecore/contracts';
 import type { Period } from '@rivecore/ui';
 import { firstValueFrom } from 'rxjs';
@@ -27,6 +28,7 @@ export class ClinicApi {
   setup = () => this.get<Setup>('setup');
   settings = () => this.get<Settings>('settings');
   saveSettings = (section: SettingsSection, version: number, data: object) => this.put<{ version: number }>(`settings/${section}`, { version, ...data });
+  saveCurrency = (version: number, currency: string, confirmed: boolean) => this.put<{ version: number }>('settings/currency', { version, currency, confirmed });
   siteTemplates = () => this.get<SiteChoice>('site-templates');
   sitePictures = () => this.get<SitePicture[]>('site-pictures');
   addSitePicture = (file: File) => firstValueFrom(this.http.post<{ id: string }>(this.url('site-pictures'), file, { headers: { 'content-type': 'application/octet-stream' } }));
@@ -51,10 +53,12 @@ export class ClinicApi {
 
   reference = () => this.get<StaffReference>('staff-reference');
   people = () => this.get<Person[]>('people');
-  invite = (data: Access & { email: string }) => this.post<Invited>('people', data);
+  addPerson = (data: Access & { email: string; firstSignIn: FirstSignIn }) => this.post<Added>('people', data);
+  temporaryPassword = (id: string) => this.post<TemporaryPassword>(`people/${id}/temporary-password`);
   savePerson = (id: string, version: number, data: Access) => this.put(`people/${id}`, { version, ...data });
   inviteAgain = (id: string) => this.post<Invited>(`people/${id}/invitation`);
   enable = (id: string, version: number, enabled: boolean) => this.post(`people/${id}/enabled`, { version, enabled });
+  deletePerson = (id: string, version: number) => this.post(`people/${id}/delete`, { version });
   resetTwoStep = (id: string) => this.post(`people/${id}/two-step-reset`);
   savePractitioner = (userId: string, data: PractitionerInput) => this.put<Saved>(`people/${userId}/practitioner`, data);
 

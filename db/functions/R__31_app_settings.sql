@@ -15,7 +15,7 @@ BEGIN
     PERFORM core.assert_tenant_readable();
     PERFORM core.assert_permission('settings.manage');
     RETURN (SELECT core.tenant_settings(t.id) || jsonb_build_object(
-        'version', t.version, 'name', t.name, 'theme', t.theme,
+        'version', t.version, 'name', t.name, 'theme', t.theme, 'currency', t.currency, 'currencyInUse', core.currency_in_use(),
         'numbers', (SELECT jsonb_agg(jsonb_build_object('kind', n.kind, 'prefix', n.prefix, 'digits', n.digits, 'nextValue', n.next_value)
                                      ORDER BY array_position(ARRAY['patient', 'prescription', 'invoice', 'receipt', 'credit_note', 'purchase_order'], n.kind))
                       FROM core.number_sequences n WHERE n.tenant_id = t.id),
@@ -28,6 +28,26 @@ END $$;
 
 -- One section at a time, so two people on different tabs do not undo each other's work.
 -- `profile` also carries the clinic's name and theme. The API has checked the values.
+-- The currency is a label: no amount is converted. Once money was written down, a second yes is needed,
+-- because earlier invoices, payments and expenses will show the new currency too.
+CREATE OR REPLACE FUNCTION app.currency_set(p_version int, p_currency text, p_confirmed boolean) RETURNS int
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE v_version int; v_old text;
+BEGIN
+    PERFORM core.assert_clinic_settings();
+    IF p_currency IS NULL OR p_currency !~ '^[A-Z]{3}$' THEN RAISE EXCEPTION 'Choose a currency from the list' USING ERRCODE = 'RC400', HINT = 'invalid_input'; END IF;
+    SELECT currency INTO v_old FROM core.tenants WHERE id = core.current_tenant() FOR UPDATE;
+    IF v_old <> p_currency AND NOT coalesce(p_confirmed, false) AND core.currency_in_use() THEN
+        RAISE EXCEPTION 'Amounts were already recorded. They are not converted; confirm the change.' USING ERRCODE = 'RC409', HINT = 'currency_in_use';
+    END IF;
+    UPDATE core.tenants SET currency = p_currency WHERE id = core.current_tenant() AND version = p_version RETURNING version INTO v_version;
+    IF NOT FOUND THEN PERFORM core.raise_stale(true, 'setting'); END IF;
+    PERFORM core.audit('settings.currency', 'tenant', core.current_tenant(), jsonb_build_object('from', v_old, 'to', p_currency));
+    RETURN v_version;
+END $$;
+
 CREATE OR REPLACE FUNCTION app.settings_update(p_version int, p_section text, p_data jsonb) RETURNS int
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp

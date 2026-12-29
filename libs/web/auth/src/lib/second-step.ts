@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import type { SignInResult } from '@rivecore/contracts';
+import type { CodeStep } from '@rivecore/contracts';
 import { Alert, Field, InputDirective } from '@rivecore/ui';
 import { FormState, injectPasswordAuth, TranslatePipe } from '@rivecore/web-core';
 import { RecoveryCodes } from './recovery-codes';
@@ -27,7 +27,7 @@ import { TotpSetup } from './totp-setup';
   `,
 })
 export class SecondStep {
-  readonly step = input.required<Exclude<SignInResult, { step: 'signed_in' }>>();
+  readonly step = input.required<CodeStep>();
   readonly done = output();
   protected readonly setup = computed(() => {
     const s = this.step();

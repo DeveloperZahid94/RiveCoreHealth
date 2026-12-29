@@ -45,6 +45,8 @@
   "auth.set.titleInvitation": "Welcome to {organisation}",
   "auth.set.welcome": "Hello {name}. Choose a password for {email}.",
   "auth.set.reset": "Hello {name}. Choose a new password for {email}. Your other devices will be signed out.",
+  "auth.own.title": "Choose your own password",
+  "auth.own.text": "Hello {name}. You signed in with a temporary password. Choose your own now; nobody else will know it.",
   "auth.set.submit": "Save and sign in",
   "auth.set.expired": "This link has expired or was already used.",
   "auth.set.newLink": "Send me a new link",

@@ -29,13 +29,15 @@ SELECT a.id AS account_id, 'staff'::text AS realm, u.id AS subject_id, u.tenant_
        CASE WHEN t.status = 'closed' THEN 'tenant_closed'
             WHEN t.status = 'suspended' AND NOT EXISTS (
                  SELECT 1 FROM core.user_roles r WHERE r.tenant_id = u.tenant_id AND r.user_id = u.id AND r.role_code = 'owner')
-            THEN 'tenant_suspended' END AS blocked
+            THEN 'tenant_suspended' END AS blocked,
+       -- Has a password somebody else gave: good for choosing their own, and for nothing else.
+       a.password_temporary_until IS NOT NULL AND u.status IN ('invited', 'active') AND u.archived_at IS NULL AND u.support_until IS NULL AS temporary
 FROM auth.accounts a JOIN core.users u ON u.id = a.user_id JOIN core.tenants t ON t.id = u.tenant_id
 UNION ALL
-SELECT a.id, 'platform', p.id, NULL, p.email, p.full_name, 'RiveCoreHealth', p.status, p.status = 'active', NULL
+SELECT a.id, 'platform', p.id, NULL, p.email, p.full_name, 'RiveCoreHealth', p.status, p.status = 'active', NULL, false
 FROM auth.accounts a JOIN core.platform_admins p ON p.id = a.admin_id
 UNION ALL
-SELECT a.id, 'patient', p.id, p.tenant_id, p.email, coalesce(p.full_name, p.email), t.name, 'active', true, CASE WHEN NOT core.portal_is_open(t.id) THEN 'portal_closed' END
+SELECT a.id, 'patient', p.id, p.tenant_id, p.email, coalesce(p.full_name, p.email), t.name, 'active', true, CASE WHEN NOT core.portal_is_open(t.id) THEN 'portal_closed' END, false
 FROM auth.accounts a JOIN patient.portal_accounts p ON p.id = a.patient_account_id JOIN core.tenants t ON t.id = p.tenant_id;
 
 -- ---- Internal helpers -------------------------------------------------------------
@@ -142,7 +144,7 @@ SET search_path = pg_catalog, pg_temp
 AS $$
     SELECT jsonb_build_object('accountId', a.id, 'hash', a.password_hash)
     FROM auth.people p JOIN auth.accounts a ON a.id = p.account_id
-    WHERE p.realm = p_realm AND p.email = lower(btrim(p_email)) AND p.active
+    WHERE p.realm = p_realm AND p.email = lower(btrim(p_email)) AND (p.active OR p.temporary)
 $$;
 
 CREATE OR REPLACE FUNCTION sys.auth_password_of(p_realm text, p_subject uuid) RETURNS jsonb
@@ -174,6 +176,7 @@ END $$;
 --   code       p_token_hash is the challenge; a two-step code must follow
 --   setup      the same, and two-step sign-in must be set up first (platform admins,
 --              unless p_platform_two_step is false; staff, if the clinic requires it). Who has it set up is always asked for a code.
+--   new_password  the password was a temporary one: p_token_hash is the token to choose an own password with
 -- The failure count is NOT reset before the last step, or knowing the password would
 -- give unlimited tries at the code.
 DROP FUNCTION IF EXISTS sys.auth_begin(uuid, bytea, text); -- it had no last parameter before
@@ -185,13 +188,20 @@ DECLARE a auth.accounts%ROWTYPE; p auth.people%ROWTYPE;
 BEGIN
     SELECT * INTO a FROM auth.accounts WHERE id = p_account FOR UPDATE;
     SELECT * INTO p FROM auth.people WHERE account_id = p_account;
-    IF a.id IS NULL OR NOT p.active OR a.locked_until > now() THEN
+    IF a.id IS NULL OR NOT (p.active OR p.temporary) OR a.locked_until > now() THEN
         RAISE EXCEPTION 'Incorrect email or password' USING ERRCODE = 'RC401', HINT = 'invalid_credentials';
     END IF;
     IF p.blocked IS NOT NULL THEN
         RAISE EXCEPTION '%', CASE p.blocked WHEN 'tenant_closed' THEN 'This clinic''s account is closed.'
                              ELSE 'This clinic''s account is suspended. Please ask the clinic owner.' END
               USING ERRCODE = 'RC403', HINT = p.blocked;
+    END IF;
+    IF p.temporary THEN -- never a session
+        IF a.password_temporary_until <= now() THEN
+            RAISE EXCEPTION 'This temporary password has expired. Please ask your clinic for a new one.' USING ERRCODE = 'RC403', HINT = 'temporary_password_expired';
+        END IF;
+        PERFORM auth.issue_token(p_account, 'new_password', p_token_hash, interval '30 minutes');
+        RETURN jsonb_build_object('step', 'new_password', 'email', p.email, 'fullName', p.full_name);
     END IF;
     IF a.totp_confirmed_at IS NULL AND NOT (CASE p.realm WHEN 'staff' THEN auth.clinic_requires_two_step(p.subject_id)
                                                          ELSE coalesce(p_platform_two_step, true) END) THEN
@@ -434,8 +444,8 @@ AS $$
 BEGIN
     SELECT t.account_id, t.kind INTO account_id, kind
       FROM auth.one_time_tokens t JOIN auth.people p ON p.account_id = t.account_id
-     WHERE t.token_hash = p_token_hash AND t.kind IN ('invitation', 'password_reset') AND t.used_at IS NULL AND t.expires_at > now()
-       AND p.realm = p_realm AND p.status = CASE t.kind WHEN 'invitation' THEN 'invited' ELSE 'active' END
+     WHERE t.token_hash = p_token_hash AND t.kind IN ('invitation', 'password_reset', 'new_password') AND t.used_at IS NULL AND t.expires_at > now()
+       AND p.realm = p_realm AND CASE t.kind WHEN 'invitation' THEN p.status = 'invited' WHEN 'new_password' THEN p.temporary ELSE p.status = 'active' END
        FOR UPDATE OF t;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'This link has expired or was already used' USING ERRCODE = 'RC404', HINT = 'link_expired';
@@ -453,7 +463,7 @@ BEGIN
               FROM auth.people p WHERE p.account_id = l.account_id);
 END $$;
 
--- Sets the password behind an invitation or reset link, ends every session, and returns the account.
+-- Sets the password behind an invitation, a reset link or a temporary password, ends every session, and returns the account.
 CREATE OR REPLACE FUNCTION sys.auth_password_set(p_realm text, p_token_hash bytea, p_password_hash text) RETURNS uuid
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
@@ -461,13 +471,13 @@ AS $$
 DECLARE l record;
 BEGIN
     l := auth.link_account(p_realm, p_token_hash);
-    UPDATE auth.accounts SET password_hash = p_password_hash, password_changed_at = now(), failed_count = 0, locked_until = NULL
+    UPDATE auth.accounts SET password_hash = p_password_hash, password_temporary_until = NULL, password_changed_at = now(), failed_count = 0, locked_until = NULL
      WHERE id = l.account_id;
     UPDATE auth.one_time_tokens SET used_at = now() WHERE account_id = l.account_id AND used_at IS NULL;
     UPDATE core.users u SET status = 'active' FROM auth.accounts a WHERE a.id = l.account_id AND u.id = a.user_id AND u.status = 'invited';
     UPDATE core.platform_admins p SET status = 'active' FROM auth.accounts a WHERE a.id = l.account_id AND p.id = a.admin_id AND p.status = 'invited';
     PERFORM auth.end_sessions(l.account_id, 'password_reset');
-    PERFORM auth.log(l.account_id, CASE l.kind WHEN 'invitation' THEN 'auth.invitation_accepted' ELSE 'auth.password_reset' END);
+    PERFORM auth.log(l.account_id, CASE l.kind WHEN 'invitation' THEN 'auth.invitation_accepted' WHEN 'new_password' THEN 'auth.password_changed' ELSE 'auth.password_reset' END);
     RETURN l.account_id;
 END $$;
 
@@ -478,7 +488,7 @@ SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE v uuid := auth.account_of(p_realm, p_subject);
 BEGIN
-    UPDATE auth.accounts SET password_hash = p_password_hash, password_changed_at = now(), failed_count = 0, locked_until = NULL WHERE id = v;
+    UPDATE auth.accounts SET password_hash = p_password_hash, password_temporary_until = NULL, password_changed_at = now(), failed_count = 0, locked_until = NULL WHERE id = v;
     UPDATE auth.one_time_tokens SET used_at = now() WHERE account_id = v AND used_at IS NULL;
     PERFORM auth.end_sessions(v, 'password_changed', p_keep);
     PERFORM auth.log(v, 'auth.password_changed');

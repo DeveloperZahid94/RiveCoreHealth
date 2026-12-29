@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { toDataURL } from 'qrcode';
-import type { AuthRealm, Session, SignInResult, TwoStepSetup } from '@rivecore/contracts';
+import type { AuthRealm, LinkInfo, Session, SignInResult, TwoStepSetup } from '@rivecore/contracts';
 import { AppError } from '../../common/errors';
 import { assertGoodPassword, hashPassword, verifyPassword } from '../../common/security/passwords';
 import { hashRecoveryCode, hashToken, newRecoveryCodes, newToken, type SecretBox } from '../../common/security/secrets';
@@ -77,8 +77,9 @@ export class SignIn {
   /** The password is proven. Opens the session, or asks for the second step. */
   private async begin(call: Call<'sys'>, accountId: string, meta: Meta): Promise<SignInOutcome> {
     const token = newToken();
-    const r = await call<{ step: SignInResult['step']; session: DbSession; email: string }>('sys.auth_begin', accountId, hashToken(token), meta.device ?? null, this.d.platformTwoStep);
+    const r = await call<{ step: SignInResult['step']; session: DbSession; email: string; fullName: string }>('sys.auth_begin', accountId, hashToken(token), meta.device ?? null, this.d.platformTwoStep);
     if (r.step === 'signed_in') return this.done(r.session, token);
+    if (r.step === 'new_password') return { result: { step: 'new_password', challenge: token, email: r.email, fullName: r.fullName } };
     if (r.step === 'code') return { result: { step: 'code', challenge: token } };
     return { result: { step: 'setup', challenge: token, setup: await this.newSetup(call, accountId, r.email) } };
   }
@@ -136,10 +137,17 @@ export class SignIn {
     if (to) await this.d.mailer.send(passwordResetMail(to.email, to.fullName, this.link(token)));
   }
 
-  linkInfo = (token: string, meta: Meta) => this.d.db.system(meta, (call) => call<{ email: string }>('sys.auth_link_get', this.realm, hashToken(token)));
+  linkInfo = (token: string, meta: Meta) => this.d.db.system(meta, (call) => call<{ kind: LinkInfo['kind']; email: string }>('sys.auth_link_get', this.realm, hashToken(token)));
 
   async setPassword(token: string, password: string, meta: Meta): Promise<SignInOutcome> {
-    const { email } = await this.linkInfo(token, meta);
+    const { kind, email } = await this.linkInfo(token, meta);
+    if (kind === 'new_password') {
+      const old = await this.d.db.system(meta, (call) => call<Account | null>('sys.auth_password_get', this.realm, email));
+      if (await verifyPassword(old?.hash, password)) {
+        const message = 'Choose another one than the temporary password';
+        throw new AppError(400, 'same_password', message, [{ path: 'password', message }]);
+      }
+    }
     await assertGoodPassword(password, email, this.d.checkBreaches);
     const hash = await hashPassword(password);
     const accountId = await this.d.db.system(meta, (call) => call<string>('sys.auth_password_set', this.realm, hashToken(token), hash));

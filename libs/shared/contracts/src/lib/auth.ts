@@ -33,10 +33,14 @@ export interface TwoStepSetup {
 export type SignInResult =
   | { step: 'signed_in'; session: Session; recoveryCodes?: string[] }
   | { step: 'code'; challenge: string }
-  | { step: 'setup'; challenge: string; setup: TwoStepSetup };
+  | { step: 'setup'; challenge: string; setup: TwoStepSetup }
+  /** The password was a temporary one. The challenge is the token of set-password. */
+  | { step: 'new_password'; challenge: string; email: string; fullName: string };
+/** The steps with a code from the phone. */
+export type CodeStep = Extract<SignInResult, { step: 'code' | 'setup' }>;
 
 export const linkInfoSchema = z.object({
-  kind: z.enum(['invitation', 'password_reset']),
+  kind: z.enum(['invitation', 'password_reset', 'new_password']),
   email: z.string(),
   fullName: z.string(),
   organisation: z.string(),

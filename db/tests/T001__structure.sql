@@ -64,7 +64,7 @@ BEGIN
     -- A clinic function cannot change the clinic's plan, status or limits.
     SELECT string_agg(a.attname, ', ') INTO v FROM pg_attribute a
     WHERE a.attrelid = 'core.tenants'::regclass AND a.attnum > 0 AND NOT a.attisdropped
-      AND a.attname NOT IN ('name', 'locale', 'theme', 'settings', 'logo_file_id') AND has_column_privilege('rivecore_exec', a.attrelid, a.attnum, 'UPDATE');
+      AND a.attname NOT IN ('name', 'locale', 'theme', 'settings', 'logo_file_id', 'currency') AND has_column_privilege('rivecore_exec', a.attrelid, a.attnum, 'UPDATE');
     IF v IS NOT NULL THEN RAISE EXCEPTION 'FAIL T-10: clinic functions can change tenants.%', v; END IF;
 
     SELECT string_agg(rolname, ', ') INTO v FROM pg_roles

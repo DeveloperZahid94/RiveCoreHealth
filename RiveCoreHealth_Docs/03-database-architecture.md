@@ -87,11 +87,11 @@ Staff and platform admins. Each account belongs to exactly one of the two: a `us
 
 | Table | Notes |
 |---|---|
-| `accounts` | Password hash, encrypted TOTP secret, failed attempts, lock |
+| `accounts` | Password hash, until when it is a temporary one (`password_temporary_until`, V019), encrypted TOTP secret, failed attempts, lock |
 | `recovery_codes` | Hashed, single-use |
 | `sessions` | Device label, last used, end |
 | `refresh_tokens` | Hashed; the family of a session, for reuse detection |
-| `one_time_tokens` | Invitations, password resets and the step between password and code: hashed, single-use, with expiry |
+| `one_time_tokens` | Invitations, password resets, choosing an own password after a temporary one, and the step between password and code: hashed, single-use, with expiry |
 
 Failed sign-ins and locks are written to the audit log of the clinic or the platform, not to a table of their own.
 

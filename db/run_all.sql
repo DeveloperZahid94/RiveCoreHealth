@@ -23,6 +23,8 @@
 \i db/migrations/V016__expenses.sql
 \i db/migrations/V017__team.sql
 \i db/migrations/V018__move_team.sql
+\i db/migrations/V019__temporary_password.sql
+\i db/migrations/V020__clinic_currency.sql
 \i db/functions/R__10_core_helpers.sql
 \i db/functions/R__20_sys_auth.sql
 \i db/functions/R__25_accounts_for_clinics.sql

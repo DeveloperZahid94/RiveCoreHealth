@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, effect, inject, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, resource, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { type Role, type Settings, type Theme, THEMES } from '@rivecore/contracts';
+import { formatMoney } from '@rivecore/domain';
 import { Alert, Field, InputDirective, LoadState, TabPage, TabPages } from '@rivecore/ui';
 import { FormState, protectUnsaved, TranslatePipe } from '@rivecore/web-core';
 import { ClinicApi } from '../clinic-api';
@@ -10,6 +12,12 @@ import { PrivateImage } from '../private-image';
 import { injectNotices, orNull, refill, toggle } from './shared';
 
 const THEME_LABEL: Record<Theme, string> = { teal: 'staff.theme.teal', indigo: 'staff.theme.indigo', forest: 'staff.theme.forest' };
+
+/** Every currency the browser knows, by name: "PKR, Pakistani Rupee". */
+function currencyList(): { code: string; label: string }[] {
+  const names = new Intl.DisplayNames('en', { type: 'currency' });
+  return Intl.supportedValuesOf('currency').map((code) => ({ code, label: `${code}, ${names.of(code)}` }));
+}
 
 @Component({
   selector: 'rc-clinic-settings-page',
@@ -36,6 +44,13 @@ export default class ClinicSettingsPage {
   protected readonly security = this.fb.group({ idleMinutes: [30, [Validators.required, Validators.min(5), Validators.max(240)]], twoStepRoles: [[] as Role[]] });
   protected readonly securityState = new FormState(this.security);
 
+  protected readonly money = this.fb.group({ currency: ['', Validators.required], confirmed: [false] });
+  protected readonly moneyState = new FormState(this.money);
+  protected readonly picked = toSignal(this.money.controls.currency.valueChanges, { initialValue: '' });
+  protected readonly sure = toSignal(this.money.controls.confirmed.valueChanges, { initialValue: false });
+  protected readonly currencies = currencyList();
+  protected readonly example = computed(() => (this.picked() ? formatMoney('1250.50', this.picked(), this.store.clinic()?.locale) : ''));
+
   private readonly files = inject(PatientApi);
   protected readonly pictureTypes = PICTURE_TYPES;
   protected readonly logoState = new FormState(this.fb.group({}));
@@ -51,12 +66,13 @@ export default class ClinicSettingsPage {
   }
 
   constructor() {
-    protectUnsaved(() => this.profile.dirty || this.security.dirty);
+    protectUnsaved(() => this.profile.dirty || this.security.dirty || this.money.dirty);
     effect(() => {
       if (!this.settings.hasValue()) return;
       const s = this.settings.value();
       const text = Object.fromEntries(Object.entries(s.profile).map(([k, v]) => [k, v ?? '']));
       refill(this.profile, { name: s.name, theme: s.theme, ...text });
+      refill(this.money, { currency: s.currency, confirmed: false });
       refill(this.security, { idleMinutes: s.security.idleMinutes, twoStepRoles: s.security.twoStepRoles });
     });
   }
@@ -68,6 +84,10 @@ export default class ClinicSettingsPage {
   }
   protected async saveSecurity(s: Settings): Promise<void> {
     await this.saved(await this.securityState.submit(() => this.api.saveSettings('security', s.version, { ...s.security, ...this.security.getRawValue() })));
+  }
+  protected async saveCurrency(s: Settings): Promise<void> {
+    const { currency, confirmed } = this.money.getRawValue();
+    await this.saved(await this.moneyState.submit(() => this.api.saveCurrency(s.version, currency, confirmed)));
   }
   private async saved(result: unknown): Promise<void> {
     if (!result) return;

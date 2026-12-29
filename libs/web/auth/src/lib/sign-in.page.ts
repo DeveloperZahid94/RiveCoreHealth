@@ -2,11 +2,12 @@ import { NgComponentOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, signal, type Type } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import type { SignInResult } from '@rivecore/contracts';
+import type { CodeStep, SignInResult } from '@rivecore/contracts';
 import { Alert, Field, InputDirective, Reveal } from '@rivecore/ui';
 import { FormState, injectPasswordAuth, TranslatePipe } from '@rivecore/web-core';
 import { AuthFrame } from './auth-frame';
 import { KnownClinic } from './known-clinic';
+import { NewPassword } from './new-password';
 import { SecondStep } from './second-step';
 
 /** The build sets it to false for production and then drops the code behind it. */
@@ -14,10 +15,16 @@ declare const ngDevMode: unknown;
 
 @Component({
   selector: 'rc-sign-in-page',
-  imports: [Alert, AuthFrame, Field, InputDirective, NgComponentOutlet, ReactiveFormsModule, Reveal, RouterLink, SecondStep, TranslatePipe],
+  imports: [Alert, AuthFrame, Field, InputDirective, NewPassword, NgComponentOutlet, ReactiveFormsModule, Reveal, RouterLink, SecondStep, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (next(); as step) {
+    @if (own(); as o) {
+      <rc-auth-frame [heading]="'auth.own.title' | t">
+        <p>{{ 'auth.own.text' | t: { name: o.fullName } }}</p>
+        <rc-new-password [token]="o.challenge" [email]="o.email" (done)="go($event)" />
+        <button type="button" class="rc-btn rc-btn-quiet" (click)="own.set(undefined)">{{ 'auth.startAgain' | t }}</button>
+      </rc-auth-frame>
+    } @else if (next(); as step) {
       <rc-auth-frame [heading]="(step.step === 'setup' ? 'auth.setup.title' : 'auth.code.title') | t">
         <rc-second-step [step]="step" (done)="enter()" />
         <button type="button" class="rc-btn rc-btn-quiet" (click)="next.set(undefined)">{{ 'auth.startAgain' | t }}</button>
@@ -50,7 +57,9 @@ export default class SignInPage {
   readonly ended = input<string>();
   protected readonly auth = injectPasswordAuth();
   protected readonly known = inject(KnownClinic);
-  protected readonly next = signal<Exclude<SignInResult, { step: 'signed_in' }> | undefined>(undefined);
+  protected readonly next = signal<CodeStep | undefined>(undefined);
+  /** Came in with a temporary password: the own one has to be chosen first. */
+  protected readonly own = signal<Extract<SignInResult, { step: 'new_password' }> | undefined>(undefined);
   protected readonly form = inject(NonNullableFormBuilder).group({ email: ['', [Validators.required, Validators.email]], password: ['', Validators.required] });
   protected readonly state = new FormState(this.form);
   private readonly router = inject(Router);
@@ -66,8 +75,12 @@ export default class SignInPage {
     const result = await this.state.submit(() => this.auth.signIn(email, password));
     if (!result) return;
     this.form.controls.password.reset();
+    this.go(result);
+  }
+  protected go(result: SignInResult): void {
+    this.own.set(result.step === 'new_password' ? result : undefined);
     if (result.step === 'signed_in') this.enter();
-    else this.next.set(result);
+    else if (result.step !== 'new_password') this.next.set(result);
   }
   protected enter(): void {
     const to = this.returnUrl();

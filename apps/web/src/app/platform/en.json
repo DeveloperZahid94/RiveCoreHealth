@@ -51,7 +51,7 @@
   "platform.field.branchName": "Branch name",
   "platform.field.timezone": "Time zone",
   "platform.field.currency": "Currency",
-  "platform.field.currencyHint": "It cannot be changed later.",
+  "platform.field.currencyHint": "The clinic can change it later under Settings, Clinic.",
   "platform.field.fullName": "Full name",
   "platform.field.email": "Email",
   "platform.field.role": "Role",

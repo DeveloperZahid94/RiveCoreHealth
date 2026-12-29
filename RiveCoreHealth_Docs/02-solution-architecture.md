@@ -180,6 +180,7 @@ A tenant, branch or patient ID in a URL or body is only ever a *request*. It is 
 | Idle limit | Set by the clinic, 5 to 240 minutes, 30 by default. The app asks "still there?" in the last minute, then signs out; time while the browser was closed or asleep counts. It guards an unattended screen and runs in the browser: the server only knows the session length above |
 | Patient sign-in | Email address and one-time code, see [05](05-patient-portal.md) |
 | Invitations | Staff join by a single-use email link (7 days) and set their own password. Reset links work for 30 minutes. The token is after the `#`, so it never reaches a server log |
+| Temporary password | Instead of an invitation, or for somebody who cannot get in, whoever manages the person can give a temporary password. The server makes it, shows it once and keeps only its hash; it works for 7 days. Signing in with it never opens a session: it gives a single-use token (30 minutes) to choose an own password, which has to be a different one. Giving it ends the old password, open links and sessions, and is in the audit log. Nobody can give one to themselves, and only an owner can give one to an owner |
 | Suspended clinic | Staff cannot sign in and their sessions end. The owner can sign in but only sees a notice. A closed clinic: nobody |
 | First Super Admin | `npm run admin:create` on the server prints an invitation link. Later ones are invited in the console |
 

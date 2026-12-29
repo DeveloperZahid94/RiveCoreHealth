@@ -3,7 +3,8 @@
 @if (data.hasValue()) {
   @let d = data.value();
   @let p = d.person;
-  <h1 class="rc-page-title">{{ p ? p.fullName : ('staff.people.invite' | t) }}</h1>
+  <h1 class="rc-page-title">{{ p ? p.fullName : ('staff.people.add' | t) }}</h1>
+  @if (full()) {<rc-alert class="full" kind="warning">{{ 'staff.people.full' | t: { max: d.reference.places?.max ?? 0 } }}</rc-alert>}
   <div class="rc-stack">
     <section class="rc-card" aria-labelledby="p-access">
       <form class="rc-stack" [formGroup]="access" (ngSubmit)="saveAccess(p)" novalidate>
@@ -36,8 +37,15 @@
             @if (accessState.error('branchIds')) {<rc-alert>{{ 'staff.person.chooseBranch' | t }}</rc-alert>}
           </fieldset>
         }
+        @if (!p) {
+          <fieldset class="rc-group first">
+            <legend>{{ 'staff.person.first' | t }}</legend>
+            <label class="rc-check"><input type="radio" name="first" [checked]="firstSignIn() === 'invitation'" (change)="firstSignIn.set('invitation')" /><span>{{ 'staff.person.firstInvitation' | t }}<br /><span class="rc-muted">{{ 'staff.person.firstInvitationText' | t }}</span></span></label>
+            <label class="rc-check"><input type="radio" name="first" [checked]="firstSignIn() === 'password'" (change)="firstSignIn.set('password')" /><span>{{ 'staff.person.firstPassword' | t }}<br /><span class="rc-muted">{{ 'staff.person.firstPasswordText' | t }}</span></span></label>
+          </fieldset>
+        }
         @if (!locked()) {
-          <div><button class="rc-btn" [class.rc-btn-primary]="!p" [disabled]="accessState.busy()" [attr.aria-busy]="accessState.busy()">{{ (p ? 'staff.person.saveAccess' : 'staff.person.send') | t }}</button></div>
+          <div><button class="rc-btn" [class.rc-btn-primary]="!p" [disabled]="accessState.busy() || full()" [attr.aria-busy]="accessState.busy()">{{ (p ? 'staff.person.saveAccess' : firstSignIn() === 'password' ? 'staff.people.add' : 'staff.person.send') | t }}</button></div>
         }
       </form>
     </section>
@@ -106,19 +114,24 @@
         @if (signInState.summary()) {<rc-alert [requestId]="signInState.requestId()">{{ signInState.summary() }}</rc-alert>}
         <dl class="rc-facts">
           <div><dt>{{ 'staff.field.status' | t }}</dt><dd>{{ label[p.status] | t }}</dd></div>
+          @if (p.temporaryUntil; as until) {<div><dt>{{ 'staff.temporary.title' | t }}</dt><dd>{{ (expired(until) ? 'staff.temporary.expired' : 'staff.temporary.valid') | t: { day: (until | date: 'd MMM y') ?? '' } }}</dd></div>}
           <div><dt>{{ 'staff.people.lastSignIn' | t }}</dt><dd>{{ p.lastSignInAt ? (p.lastSignInAt | date: 'd MMM y, HH:mm') : ('staff.person.never' | t) }}</dd></div>
           <div><dt>{{ 'staff.person.twoStep' | t }}</dt><dd>{{ (p.twoStep ? 'staff.person.on' : 'staff.person.off') | t }}</dd></div>
         </dl>
         @if (!isSelf()) {
           <div class="rc-row">
             @if (p.status === 'invited') {<button type="button" class="rc-btn" [disabled]="signInState.busy()" (click)="inviteAgain(p)">{{ 'staff.person.inviteAgain' | t }}</button>}
+            @if (p.status !== 'disabled') {<button type="button" class="rc-btn" [disabled]="signInState.busy()" (click)="givePassword(p)">{{ 'staff.temporary.start' | t }}</button>}
             @if (p.twoStep) {<button type="button" class="rc-btn" [disabled]="signInState.busy()" (click)="resetTwoStep(p)">{{ 'staff.person.resetTwoStep' | t }}</button>}
-            @if (p.status === 'disabled') {<button type="button" class="rc-btn" [disabled]="signInState.busy()" (click)="enable(p, true)">{{ 'staff.person.enable' | t }}</button>}
-            @else {<button type="button" class="rc-btn rc-btn-danger" [disabled]="signInState.busy()" (click)="enable(p, false)">{{ 'staff.person.disable' | t }}</button>}
+            @if (p.status === 'disabled') {<button type="button" class="rc-btn" [disabled]="signInState.busy()" (click)="end.open(p, 'active')"><rc-icon name="play" />{{ 'staff.person.makeActive' | t }}</button>}
+            @else {<button type="button" class="rc-btn" [disabled]="signInState.busy()" (click)="end.open(p, 'inactive')"><rc-icon name="pause" />{{ 'staff.person.makeInactive' | t }}</button>}
+            <button type="button" class="rc-btn rc-btn-danger" [disabled]="signInState.busy()" (click)="end.open(p, 'delete')"><rc-icon name="trash" />{{ 'staff.person.delete' | t }}</button>
           </div>
-          <p class="rc-muted">{{ 'staff.person.disableText' | t }}</p>
+          <p class="rc-muted">{{ 'staff.person.endText' | t }}</p>
         }
       </section>
     }
   </div>
 }
+<rc-person-end #end (done)="ended($event)" />
+<rc-temporary-password (given)="given()" />

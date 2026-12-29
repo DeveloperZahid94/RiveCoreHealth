@@ -7,9 +7,12 @@ export const newCode = () => String(randomInt(1_000_000)).padStart(6, '0');
 export const hashToken = (token: string) => createHash('sha256').update(token).digest();
 
 const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789'; // no look-alikes
+/** Such as "k7mq-x2vd-9hwt". */
+const readable = () => Array.from({ length: 3 }, () => Array.from({ length: 4 }, () => LETTERS[randomInt(LETTERS.length)]).join('')).join('-');
 /** Ten codes of 59 random bits: strong enough to store as a plain hash. */
-export const newRecoveryCodes = () =>
-  Array.from({ length: 10 }, () => Array.from({ length: 3 }, () => Array.from({ length: 4 }, () => LETTERS[randomInt(LETTERS.length)]).join('')).join('-'));
+export const newRecoveryCodes = () => Array.from({ length: 10 }, readable);
+/** Easy to read out and to type. It meets PASSWORD_MIN, works for 7 days and opens no session. */
+export const newTemporaryPassword = () => readable();
 export const hashRecoveryCode = (code: string) => hashToken(code.toLowerCase().replace(/[^a-z0-9]/g, ''));
 
 /** AES-256-GCM for the few secrets that must be read back. Bound to its owner, so a copied value is useless elsewhere. */

@@ -78,6 +78,12 @@ A person can have several roles. In a small clinic the owner is often also the d
 4. Old patient and stock lists can be imported from CSV files. The system shows mistakes first, and an import can be undone.
 5. The owner opens online booking when ready. It is off until then.
 
+**Example: adding Rosa at reception.** The owner opens Settings, Staff, Add person, and enters her name, email and role. For the first sign-in there are two ways: an invitation by email, or a temporary password that is shown once and handed over. With a temporary password Rosa has to choose her own before anything opens. The page shows "4 of 15 places in your plan are used"; when all places are taken, nobody can be added until somebody is made inactive or deleted, or the Super Admin raises the limit.
+
+**Example: Rosa leaves.** If she is away for some months, the owner makes her inactive: she cannot sign in, and her place in the plan is free. If she does not come back, the owner deletes her. She disappears from the lists, but the payments she took still show her name.
+
+**Example: another currency.** Under Settings, Clinic, Currency the owner chooses rupees instead of dollars. The numbers stay as they are: 100 dollars becomes 100 rupees. If there are already invoices, the page warns first.
+
 **Example: switching on attendance.** The Super Admin opens the clinic, Plan and payments, and ticks Attendance and Salaries. The owner then opens Team, People, chooses who checks in, and sets hours, days off and kinds of leave under Rules. From the next sign-in those people are asked to check in.
 
 The **kind of clinic** brings starting services and note templates. The **plan** decides which parts are switched on and how many branches and staff are allowed.
