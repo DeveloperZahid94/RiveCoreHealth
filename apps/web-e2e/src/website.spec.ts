@@ -31,8 +31,8 @@ test('visitors find their way on the website', async ({ page, browser }) => {
   await sound(visitor);
   await visitor.goto(`/c/${slug}`);
   await visitor.getByRole('link', { name: `Book: ${services[0]}` }).click();
-  await expect(visitor.getByText('Step 1 of 4:')).toBeVisible();
-  await expect(visitor.getByRole('radio', { name: new RegExp(services[0]) })).toBeChecked();
+  await expect(visitor.getByText('Step 2 of 4:')).toBeVisible(); // the service is chosen already
+  await expect(visitor.getByText(services[0], { exact: true }).last()).toBeAttached();
   expect(errors).toEqual([]);
 });
 

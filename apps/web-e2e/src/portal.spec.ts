@@ -7,6 +7,9 @@ const TIME = /^\d\d:\d\d$/;
 /** Choose the last one: the first can pass while the test is on its way to it. */
 const times = (page: Page) => page.getByRole('button', { name: TIME });
 
+/** Everything to choose from is in sight (docs 5.3). */
+const fits = (page: Page) => expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+
 /** A clinic with an open portal, and a patient's own browser on its page. */
 async function start(page: Page, browser: Browser, settings: object = {}, options: BrowserContextOptions = {}) {
   const run = await newClinic(page);
@@ -17,8 +20,7 @@ async function start(page: Page, browser: Browser, settings: object = {}, option
 }
 async function chooseService(p: Page, slug: string, service: string) {
   await p.goto(`/c/${slug}/book`);
-  await p.getByRole('radio', { name: new RegExp(service) }).check();
-  await p.getByRole('button', { name: 'Next' }).click();
+  await p.getByRole('button', { name: new RegExp(service) }).click();
   await expect(times(p).first()).toBeVisible();
 }
 async function enterCode(p: Page, email: string, before = 0) {
@@ -60,10 +62,11 @@ test('a new patient books, moves and cancels online', async ({ page, browser }) 
   // What and when
   await p.getByRole('link', { name: 'Book an appointment' }).first().click();
   await expect(p.getByText('Step 1 of 4:')).toBeVisible();
-  await p.getByRole('radio', { name: new RegExp(services[0]) }).check();
+  await fits(p);
   await sound(p);
-  await p.getByRole('button', { name: 'Next' }).click();
+  await p.getByRole('button', { name: new RegExp(services[0]) }).click();
   await expect(times(p).first()).toBeVisible();
+  await fits(p);
   await sound(p);
   await times(p).last().click();
 
@@ -80,7 +83,9 @@ test('a new patient books, moves and cancels online', async ({ page, browser }) 
   await fillIn(p, 'Nora Portal');
 
   // Confirm
-  await expect(p.getByText('Is everything right?')).toBeVisible();
+  await expect(p.getByText('Step 4 of 4:')).toBeVisible();
+  await fits(p);
+  await p.getByRole('button', { name: 'Add a note' }).click();
   await p.getByLabel('Note for the clinic').fill('First visit');
   await sound(p);
   await p.getByRole('button', { name: 'Book now' }).click();
@@ -201,6 +206,16 @@ test('a patient keeps the prescription and X-ray of a visit', async ({ page, bro
   await heading(p, 'Prescription RX-00001');
   await sound(p);
   expect((await keep(/^Download PDF$/)).suggestedFilename()).toBe('Prescription RX-00001.pdf');
+
+  // Signed in with one patient: from the time straight to the last step, and back to the patient with a tap.
+  await chooseService(p, slug, services[0]);
+  await times(p).last().click();
+  await expect(p.getByText('Step 4 of 4:')).toBeVisible();
+  await expect(p.getByRole('definition').filter({ hasText: 'Nora Portal' })).toBeVisible();
+  await p.getByRole('list', { name: 'Steps of the booking' }).getByRole('button', { name: /Patient/ }).click();
+  await expect(p.getByText('Step 3 of 4:')).toBeVisible();
+  await expect(p.getByRole('button', { name: 'Somebody else' })).toBeVisible();
+  await sound(p);
 });
 
 test('the clinic answers a request and opens the record', async ({ page, browser }) => {

@@ -26,12 +26,12 @@ import { type Picked, TimePicker } from './time-picker';
               <button type="button" class="rc-btn" [disabled]="busy()" (click)="picked.set(null)">{{ 'portal.move.other' | t }}</button></div></section>
         } @else {
           <label class="rc-check"><input type="checkbox" [checked]="!practitionerId()" (change)="practitionerId.set($any($event.target).checked ? '' : v.practitionerId)" />{{ 'portal.move.anyone' | t }}</label>
-          <rc-time-picker [branchId]="v.branchId" [serviceId]="v.serviceId" [visitId]="v.id" [practitionerId]="practitionerId()" [version]="asked()" (picked)="picked.set($event)" />
+          <section class="rc-card"><rc-time-picker [branchId]="v.branchId" [serviceId]="v.serviceId" [visitId]="v.id" [practitionerId]="practitionerId()" [version]="asked()" (picked)="picked.set($event)" /></section>
         }
       } @else {<rc-alert kind="info">{{ 'portal.move.cannot' | t }}</rc-alert>}
     }
   `,
-  styles: `:host { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: stretch; gap: var(--rc-space-4); } h1 { font-size: var(--rc-text-xl); } a { justify-self: start; }`,
+  styles: `:host { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: stretch; gap: var(--rc-space-4); } h1 { font-size: var(--rc-text-xl); } a { justify-self: start; } @media (max-width: 600px) { .rc-card { padding: var(--rc-space-3); } }`,
 })
 export default class MovePage {
   readonly id = input.required<string>();

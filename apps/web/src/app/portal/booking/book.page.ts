@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, type ElementRef, inject, input, resource, signal, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import type { Hold, PortalAppointment } from '@rivecore/contracts';
@@ -7,19 +7,22 @@ import { ApiError, FormState, I18n, PatientAuth, TranslatePipe } from '@rivecore
 import { CodeForm } from '../code-form';
 import { PersonForm } from '../person-form';
 import { PortalApi } from '../portal-api';
-import { DayPipe, MoneyPipe, RELATION } from '../portal-text';
+import { DayPipe, dayText, MoneyPipe, RELATION } from '../portal-text';
 import { PortalStore } from '../portal.store';
 import { VisitTools } from '../visit-tools';
+import { fewAtOnce, FewArrows } from './few';
+import { BookSteps, type StepView } from './steps';
 import { type Picked, TimePicker } from './time-picker';
 
 const STEPS = ['what', 'when', 'who', 'confirm'] as const;
 type Step = (typeof STEPS)[number];
+const LABEL: Record<Step, string> = { what: 'portal.step.service', when: 'portal.step.time', who: 'portal.step.patient', confirm: 'portal.step.check' };
 const TITLE: Record<Step, string> = { what: 'portal.step.what', when: 'portal.step.when', who: 'portal.step.who', confirm: 'portal.step.confirm' };
 
-/** Booking in four steps (docs 5.3). The step is in the address, so the phone's back button goes one step back; the choices are not. */
+/** Booking in four connected steps (docs 5.3): a tap answers a step and opens the next one, and each fits in the window. The step is in the address, so the phone's back button goes one step back; the choices are not. */
 @Component({
   selector: 'rc-book-page',
-  imports: [Alert, CodeForm, DayPipe, Field, Icon, InputDirective, LoadState, MoneyPipe, PersonForm, ReactiveFormsModule, RouterLink, TimePicker, TranslatePipe, VisitTools],
+  imports: [Alert, BookSteps, CodeForm, DayPipe, FewArrows, Field, Icon, InputDirective, LoadState, MoneyPipe, PersonForm, ReactiveFormsModule, RouterLink, TimePicker, TranslatePipe, VisitTools],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './book.page.html',
   styleUrl: './book.page.scss',
@@ -56,6 +59,12 @@ export default class BookPage {
   protected readonly people = computed(() => this.atBranch().filter((p) => this.chosenService()?.practitionerIds.includes(p.id)));
   /** Somebody who does not offer the chosen service is no choice. */
   protected readonly practitioner = computed(() => this.people().find((p) => p.id === this.practitionerId()));
+  protected readonly search = signal('');
+  private readonly box = viewChild<ElementRef<HTMLElement>>('box');
+  protected readonly few = fewAtOnce({
+    all: () => { const words = this.search().trim().toLowerCase(); return this.services().filter((s) => s.name.toLowerCase().includes(words)); },
+    box: this.box, row: 84, least: 2, reset: () => `${this.search()} ${this.branchId()}`,
+  });
   protected readonly branch = computed(() => this.branches().find((b) => b.id === this.branchId()));
 
   // ---- When
@@ -71,24 +80,33 @@ export default class BookPage {
   // ---- Who
   protected readonly me = resource({ params: () => !!this.auth.session() || undefined, loader: () => this.api.me() });
   protected readonly open = computed(() => (this.me.hasValue() ? this.me.value().people.filter((p) => !p.closed) : []));
-  protected readonly patientId = signal('');
+  private readonly personChoice = signal('');
+  /** With one person in the account there is nothing to ask; the last step names them. */
+  protected readonly patientId = computed(() => this.personChoice() || (this.open().length === 1 ? this.open()[0].patientId : ''));
   protected readonly patient = computed(() => this.open().find((p) => p.patientId === this.patientId()));
   protected readonly adding = signal(false);
 
   // ---- Confirm
   protected readonly form = new FormGroup({ note: new FormControl('', { nonNullable: true }) });
   protected readonly state = new FormState(this.form);
+  protected readonly noting = signal(false);
   private key = crypto.randomUUID();
   protected readonly done = signal<PortalAppointment | null>(null);
 
   /** The step of the address, but never one whose questions are still open. */
   protected readonly at = computed<Step>(() => {
-    const wanted = STEPS.find((s) => s === this.step()) ?? 'what';
+    const wanted = STEPS.find((s) => s === this.step()) ?? (this.service() ? 'when' : 'what'); // the service was chosen on the website
     if (wanted === 'what' || !this.branchId() || !this.chosenService()) return 'what';
     if (wanted === 'when' || !this.slot()) return 'when';
     return wanted === 'who' || !this.patient() ? 'who' : 'confirm';
   });
   protected readonly number = computed(() => STEPS.indexOf(this.at()) + 1);
+  protected readonly view = computed((): StepView[] => {
+    const slot = this.slot(), service = this.chosenService()?.name;
+    const value: Record<Step, string | undefined> = { what: service, when: slot ? `${dayText(slot.day, 'date')}, ${slot.time}` : undefined, who: slot ? this.patient()?.fullName : undefined, confirm: undefined };
+    const open: Record<Step, boolean> = { what: true, when: !!service, who: !!slot, confirm: !!slot && !!this.patient() };
+    return STEPS.map((key) => ({ key, label: LABEL[key], value: value[key], open: open[key] }));
+  });
 
   constructor() {
     effect(() => {
@@ -111,12 +129,14 @@ export default class BookPage {
   }
   /** Another service or place: the time that was kept is no longer the right one. */
   protected chooseBranch(id: string): void {
+    if (id === this.branchId()) return;
     this.letGo();
     this.branchChoice.set(id);
   }
   protected chooseService(id: string): void {
-    this.letGo();
+    if (id !== this.serviceId()) this.letGo();
     this.serviceId.set(id);
+    this.go('when');
   }
   protected choosePractitioner(id: string): void {
     this.letGo();
@@ -129,7 +149,7 @@ export default class BookPage {
     this.notice.set('');
     try {
       await this.take(day, time, this.practitioner()?.id ?? null);
-      this.go('who');
+      this.go(this.patient() ? 'confirm' : 'who');
     } catch (e) {
       this.notice.set((e as Error).message);
       this.asked.update((n) => n + 1);
@@ -158,7 +178,7 @@ export default class BookPage {
     }
   }
   protected choosePerson(id: string): void {
-    this.patientId.set(id);
+    this.personChoice.set(id);
     this.adding.set(false);
     this.go('confirm');
   }

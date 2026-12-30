@@ -19,8 +19,8 @@ const SEX: { value: Sex; label: string }[] = [
   template: `
     <form class="rc-stack" [formGroup]="form" (ngSubmit)="save()" novalidate>
       @if (state.summary()) {<rc-alert [requestId]="state.requestId()">{{ state.summary() }}</rc-alert>}
-      <rc-field [label]="'portal.person.relation' | t" [required]="true"><select rcInput formControlName="relation">@for (r of relations(); track r) {<option [value]="r">{{ relation[r] | t }}</option>}</select></rc-field>
-      <rc-field [label]="(self() ? 'portal.person.yourName' : 'portal.person.name') | t" [hint]="'portal.person.nameHint' | t" [error]="state.error('fullName')" [required]="true"><input rcInput type="text" [autocomplete]="self() ? 'name' : 'off'" maxlength="160" formControlName="fullName" /></rc-field>
+      <div class="rc-fields who"><rc-field [label]="'portal.person.relation' | t" [required]="true"><select rcInput formControlName="relation">@for (r of relations(); track r) {<option [value]="r">{{ relation[r] | t }}</option>}</select></rc-field>
+      <rc-field [label]="(self() ? 'portal.person.yourName' : 'portal.person.name') | t" [hint]="'portal.person.nameHint' | t" [error]="state.error('fullName')" [required]="true"><input rcInput type="text" [autocomplete]="self() ? 'name' : 'off'" maxlength="160" formControlName="fullName" /></rc-field></div>
       <div class="rc-fields">
         <rc-field [label]="'portal.person.birth' | t" [error]="state.error('birthDate')" [required]="true"><input rcInput type="date" min="1880-01-01" [max]="today" [autocomplete]="self() ? 'bday' : 'off'" formControlName="birthDate" /></rc-field>
         <rc-field [label]="'portal.person.sex' | t" [error]="state.error('sex')" [required]="true"><select rcInput formControlName="sex"><option value="">{{ 'portal.person.choose' | t }}</option>@for (s of sexes; track s.value) {<option [value]="s.value">{{ s.label | t }}</option>}</select></rc-field>
@@ -30,6 +30,7 @@ const SEX: { value: Sex; label: string }[] = [
       <div class="rc-row"><button class="rc-btn rc-btn-primary" [disabled]="state.busy()" [attr.aria-busy]="state.busy()">{{ 'portal.person.save' | t }}</button><ng-content /></div>
     </form>
   `,
+  styles: `.rc-stack { gap: var(--rc-space-3); } .rc-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: var(--rc-space-3); } .who { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); } .rc-btn-primary { flex: var(--save-flex, none); }`,
 })
 export class PersonForm {
   readonly me = input.required<PortalMe>();

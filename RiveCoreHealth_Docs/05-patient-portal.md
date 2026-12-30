@@ -28,15 +28,17 @@ The portal is the `/c/:slug` area of the one Angular app. It is a separate lazy 
 
 ## 5.3 Booking journey
 
-Four screens, one decision per screen:
+Four connected steps, one decision each. A line on top fills on the way; steps that are done show what was chosen and open again with a tap:
 
-1. **What**: branch (skipped if there is one), then service or practitioner.
-2. **When**: a date strip and slots grouped as morning, afternoon, evening. "Any available practitioner" is the default.
-3. **Who**: email and one-time code, then choose self or a dependent. A new patient gives name, sex and date of birth and phone number.
+1. **Service**: the branch (skipped if there is one), then the service. A link from the website with a service starts at step 2.
+2. **Time**: with whom ("Anyone available" unless chosen), a week of days, then the times of the morning, afternoon or evening.
+3. **Patient**: skipped for somebody signed in with one patient in the account. Email and one-time code, then choose self or a dependent. A new patient gives name, sex and date of birth and phone number.
 4. **Confirm**: summary, policy, confirm. Then a confirmation screen with add-to-calendar and directions.
 
 Rules:
 
+- A tap on a choice opens the next step; there is no "Next".
+- Nothing to choose from is below the edge of the window: the page shows as many services and times as fit (`fewAtOnce`), with arrows and a search for the others.
 - Choosing a slot places a **hold** for five minutes. A visible countdown shows it, and in the last minute one button keeps it five minutes longer. The hold is released if the patient leaves. One internet address keeps at most 20 at a time.
 - The step is in the address, so the phone's back button goes one step back.
 - Identity is asked for only after a slot is chosen, so browsing is friction-free.
