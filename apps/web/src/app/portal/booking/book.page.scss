@@ -49,7 +49,7 @@ dd span { font-size: var(--rc-text-sm); font-weight: 400; }
 .when { font-size: var(--rc-text-lg); font-weight: 600; }
 .tick { display: grid; place-items: center; inline-size: 4rem; block-size: 4rem; border-radius: 50%; background: var(--rc-success-soft); color: var(--rc-success); font-size: var(--rc-text-xl); }
 @media (min-width: 601px) {
-  .for { display: none; } // the steps say it
+  .for:not(.told) { display: none; } // the steps say it
   dl { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--rc-space-6); }
   .big br { display: none; }
 }

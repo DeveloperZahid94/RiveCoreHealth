@@ -1,8 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { computed, DOCUMENT, inject, Injectable, isDevMode, signal } from '@angular/core';
 import { type CanActivateFn, Router } from '@angular/router';
-import { API_BASE, type PublicClinic, SIMPLE_SECTIONS, SITE_SECTIONS, siteSections } from '@rivecore/contracts';
-import { ApiError, PatientAuth } from '@rivecore/web-core';
+import { API_BASE, type BookingWord, type PublicClinic, SIMPLE_SECTIONS, SITE_SECTIONS, siteSections } from '@rivecore/contracts';
+import { ApiError, I18n, PatientAuth } from '@rivecore/web-core';
 import { firstValueFrom } from 'rxjs';
 
 /** The clinic whose pages are open: what its public page says, and its colours. */
@@ -11,8 +11,11 @@ export class PortalStore {
   readonly clinic = signal<PublicClinic | null>(null);
   readonly base = computed(() => `/c/${this.clinic()?.slug ?? ''}`);
   private readonly http = inject(HttpClient);
+  private readonly i18n = inject(I18n);
   private readonly document = inject(DOCUMENT);
 
+  /** A text of the booking: the clinic's own, or that of the software (docs 5.3). */
+  word = (word: BookingWord, key: string) => this.clinic()?.questions.words[word] ?? this.i18n.t(key);
   /** Address of something public of this clinic. */
   url = (path = '', slug = this.clinic()?.slug) => `${API_BASE}/public/clinics/${slug}${path}`;
   /** A picture that the clinic put on its website. */

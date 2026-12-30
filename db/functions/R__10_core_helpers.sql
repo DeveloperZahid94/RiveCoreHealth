@@ -263,7 +263,7 @@ AS $$
     SELECT jsonb_object_agg(d.key, d.value || coalesce(t.settings -> d.key, '{}'))
     FROM core.tenants t CROSS JOIN jsonb_each('{
         "profile":  {"legalName": null, "taxNumber": null, "phone": null, "email": null, "website": null},
-        "questions": {"steps": [], "practitioner": true, "note": true},
+        "questions": {"steps": [], "practitioner": true, "note": true, "sex": true, "service": null, "words": {}},
         "security": {"idleMinutes": 30, "twoStepRoles": [], "supportBy": "owner", "oneDevice": true},
         "booking":  {"slotMinutes": 15, "reminderHours": [24], "emails": true, "whatsapp": true, "recallEmails": false, "daySheet": false, "noShow": false},
         "portal":   {"open": false, "approval": false, "prices": false, "noticeHours": 2, "daysAhead": 60, "cancelHours": 24, "dailyLimit": 2, "guardianAge": 18, "policy": null},

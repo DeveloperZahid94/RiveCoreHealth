@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { Icon } from '@rivecore/ui';
 import { TranslatePipe } from '@rivecore/web-core';
 
-export interface StepView { key: string; label: string; /** The clinic's own words. */ own?: boolean; /** What was chosen in it. */ value?: string; /** Everything before it is answered. */ open: boolean }
+export interface StepView { key: string; label: string; /** What was chosen in it. */ value?: string; /** Everything before it is answered. */ open: boolean }
 
 /** The way through the booking: a line that fills, and the steps that can be opened again. */
 @Component({
@@ -19,7 +19,7 @@ export interface StepView { key: string; label: string; /** The clinic's own wor
         </li>
       }
     </ol>
-    <ng-template #inside let-s="s" let-i="i"><span class="dot" aria-hidden="true">@if (i < at()) {<rc-icon name="check" />} @else {{{ i + 1 }}}</span><span class="label">{{ s.own ? s.label : (s.label | t) }}</span>@if (s.value) {<span class="value">{{ s.value }}</span>}</ng-template>
+    <ng-template #inside let-s="s" let-i="i"><span class="dot" aria-hidden="true">@if (i < at()) {<rc-icon name="check" />} @else {{{ i + 1 }}}</span><span class="label">{{ s.label }}</span>@if (s.value) {<span class="value">{{ s.value }}</span>}</ng-template>
   `,
   styles: `
     ol { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }

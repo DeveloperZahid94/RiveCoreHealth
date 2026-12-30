@@ -188,7 +188,9 @@ BEGIN
     visit := portal.booking_confirm(gen_random_uuid(), sys.t_h('hq'), maria, NULL, '{"q1":"Yes","q2":"Spanish","q9":"left out"}') ->> 'id';
     PERFORM sys.t_staff(a, ao);
     PERFORM sys.t_ok(app.appointment_get(visit) -> 'answers' = '[{"question":"First visit?","answer":"Yes"},{"question":"Which language?","answer":"Spanish"}]', 'staff read the answers');
+    PERFORM sys.t_fails(format('SELECT app.settings_update((app.settings_get() ->> ''version'')::int, ''questions'', jsonb_build_object(''steps'', ''[]''::jsonb, ''service'', %L::uuid))', gen_random_uuid()), 'invalid_input');
     PERFORM app.settings_update((app.settings_get() ->> 'version')::int, 'questions', '{"practitioner":true,"note":true,"steps":[]}');
+    PERFORM sys.t_ok(sys.public_clinic_get('t011-alpha') -> 'questions' @> '{"sex":true,"service":null,"words":{}}', 'nothing chosen: every question, in the words of the software');
 
     -- ---- Reviews (docs 5.12): only after a visit, on the website only when the clinic allows it.
     PERFORM sys.t_pat(a, ma);

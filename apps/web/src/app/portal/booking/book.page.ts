@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, type ElementRef, inject, input, resource, signal, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import type { Hold, PortalAppointment } from '@rivecore/contracts';
+import type { BookingWord, Hold, PortalAppointment } from '@rivecore/contracts';
 import { Alert, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
 import { ApiError, FormState, I18n, PatientAuth, TranslatePipe } from '@rivecore/web-core';
 import { CodeForm } from '../code-form';
@@ -17,8 +17,9 @@ import { type Picked, TimePicker } from './time-picker';
 type Fixed = 'what' | 'when' | 'who' | 'confirm';
 /** `q0`…: the clinic's own steps, between "who" and "confirm". */
 type Step = Fixed | `q${number}`;
-const LABEL: Record<Fixed, string> = { what: 'portal.step.service', when: 'portal.step.time', who: 'portal.step.patient', confirm: 'portal.step.check' };
-const TITLE: Record<string, string> = { what: 'portal.step.what', when: 'portal.step.when', who: 'portal.step.who', confirm: 'portal.step.confirm' };
+/** What each step is called on the line and above its question. The clinic can write its own. */
+const LABEL: Record<Fixed, [BookingWord, string]> = { what: ['service', 'portal.step.service'], when: ['time', 'portal.step.time'], who: ['patient', 'portal.step.patient'], confirm: ['confirm', 'portal.step.check'] };
+const TITLE: Record<Fixed, [BookingWord, string]> = { what: ['serviceTitle', 'portal.step.what'], when: ['timeTitle', 'portal.step.when'], who: ['patientTitle', 'portal.step.who'], confirm: ['confirmTitle', 'portal.step.confirm'] };
 
 /** Booking in connected steps, four and those of the clinic (docs 5.3): a tap answers a step and opens the next one, and each fits in the window. The step is in the address, so the phone's back button goes one step back; the choices are not. */
 @Component({
@@ -40,13 +41,16 @@ export default class BookPage {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18n);
   private readonly asks = computed(() => this.store.clinic()?.questions.steps ?? []);
-  protected readonly steps = computed<Step[]>(() => ['what', 'when', 'who', ...this.asks().map((_, i) => `q${i}` as const), 'confirm']);
-  protected readonly title = TITLE;
+  protected readonly steps = computed<Step[]>(() => [...(this.always() && this.branches().length === 1 ? [] : ['what' as const]), 'when', 'who', ...this.asks().map((_, i) => `q${i}` as const), 'confirm']);
+  protected readonly title = computed(() => {
+    const at = this.at() as Fixed;
+    return this.question()?.title ?? (at === 'what' && (!this.branchId() || this.always()) ? this.i18n.t('portal.what.where') : this.store.word(...TITLE[at]));
+  });
   protected readonly relation = RELATION;
 
   // ---- What
   private readonly branchChoice = signal('');
-  protected readonly serviceId = signal('');
+  private readonly serviceChoice = signal('');
   /** Empty: whoever is free. */
   protected readonly practitionerId = signal('');
   protected readonly branches = computed(() => this.store.clinic()?.branches.filter((b) => b.bookable) ?? []);
@@ -57,7 +61,10 @@ export default class BookPage {
     const here = new Set(this.atBranch().map((p) => p.id)), one = here.has(this.with() ?? '') ? this.with() : undefined;
     return this.store.clinic()?.services.filter((s) => s.practitionerIds.some((id) => (one ? id === one : here.has(id)))) ?? [];
   });
-  protected readonly chosenService = computed(() => this.services().find((s) => s.id === this.serviceId()));
+  /** The clinic took the question out: this service, always. If it cannot be booked here, the question is back. */
+  protected readonly always = computed(() => { const id = this.store.clinic()?.questions.service; return id ? this.services().find((s) => s.id === id) : undefined; });
+  protected readonly chosenService = computed(() => this.services().find((s) => s.id === this.serviceChoice()) ?? this.always());
+  protected readonly serviceId = computed(() => this.chosenService()?.id ?? '');
   protected readonly people = computed(() => this.atBranch().filter((p) => this.chosenService()?.practitionerIds.includes(p.id)));
   /** Somebody who does not offer the chosen service is no choice. */
   protected readonly practitioner = computed(() => this.people().find((p) => p.id === this.practitionerId()));
@@ -105,26 +112,26 @@ export default class BookPage {
 
   /** The step of the address, but never one whose questions are still open. */
   protected readonly at = computed<Step>(() => {
-    const all = this.steps(), wanted = all.find((s) => s === this.step()) ?? (this.service() ? 'when' : 'what'); // the service was chosen on the website
+    const all = this.steps(), wanted = all.find((s) => s === this.step()) ?? (this.service() ? 'when' : all[0]); // the service was chosen on the website
     if (wanted === 'what' || !this.branchId() || !this.chosenService()) return 'what';
     if (wanted === 'when' || !this.slot()) return 'when';
     if (wanted === 'who' || !this.patient()) return 'who';
     const open = this.firstOpen();
-    return open >= 0 && all.indexOf(wanted) > open + 3 ? `q${open}` : wanted;
+    return open >= 0 && all.indexOf(wanted) > all.indexOf(`q${open}`) ? `q${open}` : wanted;
   });
   protected readonly number = computed(() => this.steps().indexOf(this.at()) + 1);
   protected readonly view = computed((): StepView[] => {
     const slot = this.slot(), service = this.chosenService()?.name;
-    const value: Record<Fixed, string | undefined> = { what: service, when: slot ? `${dayText(slot.day, 'date')}, ${slot.time}` : undefined, who: slot ? this.patient()?.fullName : undefined, confirm: undefined };
+    const value: Record<Fixed, string | undefined> = { what: this.always() ? this.branch()?.name : service, when: slot ? `${dayText(slot.day, 'date')}, ${slot.time}` : undefined, who: slot ? this.patient()?.fullName : undefined, confirm: undefined };
     const ready = !!slot && !!this.patient(), left = this.firstOpen();
     const open: Record<Fixed, boolean> = { what: true, when: !!service, who: !!slot, confirm: ready && left < 0 };
-    const fixed = (key: Fixed): StepView => ({ key, label: LABEL[key], value: value[key], open: open[key] });
-    return [fixed('what'), fixed('when'), fixed('who'), ...this.asks().map((s, i) => ({ key: `q${i}`, label: s.title, own: true, open: ready && (left < 0 || i <= left) })), fixed('confirm')];
+    const fixed = (key: Fixed): StepView => ({ key, label: key === 'what' && this.always() ? this.i18n.t('portal.what.branch') : this.store.word(...LABEL[key]), value: value[key], open: open[key] });
+    return [...(this.steps()[0] === 'what' ? [fixed('what')] : []), fixed('when'), fixed('who'), ...this.asks().map((s, i) => ({ key: `q${i}`, label: s.title, open: ready && (left < 0 || i <= left) })), fixed('confirm')];
   });
 
   constructor() {
     effect(() => {
-      if (this.service()) this.serviceId.set(String(this.service()));
+      if (this.service()) this.serviceChoice.set(String(this.service()));
       if (this.with()) this.practitionerId.set(String(this.with()));
     });
     effect((onCleanup) => {
@@ -143,13 +150,15 @@ export default class BookPage {
   }
   /** Another service or place: the time that was kept is no longer the right one. */
   protected chooseBranch(id: string): void {
-    if (id === this.branchId()) return;
-    this.letGo();
-    this.branchChoice.set(id);
+    if (id !== this.branchId()) {
+      this.letGo();
+      this.branchChoice.set(id);
+    }
+    if (this.always()) this.go('when');
   }
   protected chooseService(id: string): void {
     if (id !== this.serviceId()) this.letGo();
-    this.serviceId.set(id);
+    this.serviceChoice.set(id);
     this.go('when');
   }
   protected choosePractitioner(id: string): void {

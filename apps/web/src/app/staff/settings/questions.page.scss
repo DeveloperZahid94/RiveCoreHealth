@@ -1,0 +1,17 @@
+:host { display: block; } p { margin: 0; } h2 { margin: 0; font-size: var(--rc-text-md); }
+.plain { margin: 0; border: 1px solid var(--rc-border); min-inline-size: 0; }
+ul { display: grid; gap: var(--rc-space-4); margin: 0; padding: 0; list-style: none; }
+ul > li { display: grid; gap: var(--rc-space-3); min-inline-size: 0; padding-block-start: var(--rc-space-4); border-block-start: 1px solid var(--rc-border); }
+ul > .ask { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.top { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: var(--rc-space-3); }
+.top > rc-field { flex: 1 1 16rem; } .names { flex: 1 1 24rem; } .top > .rc-btn, .top > .tools { margin-block-start: 1.5625rem; }
+.tools { display: inline-flex; gap: var(--rc-space-2); margin-inline-start: auto; } .up rc-icon { rotate: 180deg; } .left rc-icon { rotate: 90deg; } .right rc-icon { rotate: -90deg; }
+.back { align-items: center; }
+
+.flow { overflow: clip; overflow-clip-margin: 6px; display: flex; flex-wrap: wrap; gap: var(--rc-space-3) var(--rc-space-6); margin: 0; padding: 0; list-style: none; counter-reset: n; }
+.flow li { position: relative; }
+@media (min-width: 801px) { .flow li:not(.add) + li:not(.add)::before { content: ''; position: absolute; inset-block-start: 50%; inset-inline-end: 100%; inline-size: var(--rc-space-6); border-block-start: 2px solid var(--rc-border-strong); } } // on a phone there are several rows: no lines
+.flow li:not(.add) button { display: flex; align-items: center; gap: var(--rc-space-2); min-block-size: var(--rc-target); padding: var(--rc-space-1) var(--rc-space-4); border: 2px solid var(--rc-border); border-radius: var(--rc-radius-pill); background: var(--rc-surface-raised); color: var(--rc-text); font: inherit; cursor: pointer; }
+.flow button:not(.out, .rc-btn) { counter-increment: n; } .flow button:not(.out, .rc-btn)::before { content: counter(n) '.'; color: var(--rc-text-muted); }
+.flow li button:not(.rc-btn):hover { border-color: var(--rc-brand); } .flow li:not(.add) button[aria-current] { border-color: var(--rc-brand); background: var(--rc-brand-soft); color: var(--rc-brand-strong); } .flow li:not(.add) button[aria-current]::before { color: inherit; }
+.flow li:not(.add) .out { border-style: dashed; } .flow li .out strong { color: var(--rc-text-muted); text-decoration: line-through; }

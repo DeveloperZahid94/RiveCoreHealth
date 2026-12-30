@@ -23,7 +23,7 @@ test('a clinic asks its own questions, and shows a review after it allowed it', 
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Please check the marked fields.')).toBeVisible();
   await page.getByLabel('Name of the step').fill('Your visit');
-  const questions = page.getByRole('region', { name: 'Your step 1' }).getByRole('listitem');
+  const questions = page.getByRole('group', { name: /^Step: (Your visit|New step)$/ }).getByRole('listitem');
   await questions.first().getByLabel('Question').fill('Is it your first visit?');
   await questions.first().getByLabel('Answer', { exact: true }).selectOption({ label: 'Yes or no' });
   await questions.first().getByLabel('Must be answered').check();
@@ -31,12 +31,12 @@ test('a clinic asks its own questions, and shows a review after it allowed it', 
   await questions.nth(1).getByLabel('Question').fill('Which language do you prefer?');
   await questions.nth(1).getByLabel('Answer', { exact: true }).selectOption({ label: 'One from a list' });
   await questions.nth(1).getByLabel('Answers to choose from').fill('English\nSpanish');
-  await page.getByLabel('Patients may choose with whom').uncheck();
   await expect(page.getByRole('list', { name: 'Steps of the booking' })).toContainText('Your visit');
   await sound(page);
   await page.getByRole('button', { name: 'Save' }).click();
   await saved(page);
   await page.reload();
+  await page.getByRole('list', { name: 'Steps of the booking' }).getByRole('button', { name: 'Your visit' }).click();
   await expect(questions.nth(1).getByLabel('Question')).toHaveValue('Which language do you prefer?');
 
   // ---- A patient answers them.
@@ -106,4 +106,68 @@ test('a clinic asks its own questions, and shows a review after it allowed it', 
   await expect(review).toContainText('Nora P.');
   await expect(review).toContainText('Thank you!');
   await sound(later);
+});
+
+test('a clinic rewrites and removes the steps and questions that are there from the start', async ({ page, browser }) => {
+  test.slow();
+  const run = await newClinic(page);
+  await openClinicFor(run);
+  const { slug, services } = await openPortal(run), email = `patient-${run}@example.test`;
+  await page.goto('/settings/questions');
+  const flow = page.getByRole('list', { name: 'Steps of the booking' }), step = (name: string) => flow.getByRole('button', { name: new RegExp(`\\b${name}`) });
+
+  // Other words, one question less, and one that has to stay.
+  await step('Patient').click();
+  await page.getByLabel('Name of the step').fill('You');
+  await page.getByLabel('Heading on the page').fill('Tell us about yourself');
+  await page.getByLabel('Question: name').fill('Name on your ID card');
+  await page.getByRole('button', { name: 'Remove: Sex' }).click();
+  await expect(page.getByRole('button', { name: 'Put back: Sex' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Remove: / })).toHaveCount(0);
+  await sound(page);
+  await step('Confirm').click();
+  await page.getByRole('button', { name: 'Remove: Note for the clinic' }).click();
+  // The whole step "Service".
+  await step('Service').click();
+  await sound(page);
+  await page.getByRole('button', { name: 'Remove step' }).click();
+  await step('Time').click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Please check the marked fields.')).toBeVisible();
+  await page.getByLabel('Service for every online booking').selectOption({ label: services[0] }); // it opened the step with the gap
+  await sound(page);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await saved(page);
+
+  const p = await visitor(browser);
+  await p.goto(`/c/${slug}/book`);
+  await heading(p, 'Step 1 of 3: When?');
+  await expect(p.getByRole('button', { name: 'Back' })).toHaveCount(0);
+  await expect(p.getByText(services[0], { exact: true })).toBeVisible();
+  await sound(p);
+  await p.getByRole('button', { name: TIME }).last().click();
+  await heading(p, 'Step 2 of 3: Tell us about yourself');
+  await p.getByLabel('Email').fill(email);
+  await p.getByRole('button', { name: 'Send me a code' }).click();
+  await p.getByLabel('Code').fill(await codeMailedTo(email));
+  await p.getByRole('button', { name: 'Continue' }).click();
+  await p.getByLabel('Name on your ID card').fill('Nora Patient');
+  await p.getByLabel('Date of birth').fill('1990-05-01');
+  await p.getByLabel('Phone').fill('+1 555 010 2030');
+  await expect(p.getByLabel('Sex')).toHaveCount(0);
+  await fits(p);
+  await sound(p);
+  await p.getByRole('button', { name: 'Save and continue' }).click();
+  await heading(p, 'Step 3 of 3: Check and book');
+  await expect(p.getByRole('button', { name: 'Add a note' })).toHaveCount(0);
+  await p.getByRole('button', { name: 'Book now' }).click();
+  await heading(p, 'Your appointment is booked');
+
+  // And all of it back.
+  await page.getByRole('button', { name: 'Back to standard' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await saved(page);
+  const other = await visitor(browser);
+  await other.goto(`/c/${slug}/book`);
+  await heading(other, 'Step 1 of 4: What do you need?');
 });

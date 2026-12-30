@@ -1,0 +1,56 @@
+<div class="rc-page-head"><h1 class="rc-page-title">{{ 'staff.questions.title' | t }}</h1>
+  @if (store.website(); as site) {<a class="rc-btn" [href]="site + '/book'" target="_blank" rel="noopener"><rc-icon name="globe" />{{ 'staff.questions.see' | t }}</a>}</div>
+<rc-load-state [of]="settings" />
+@if (now(); as q) {
+  <div class="rc-stack">
+    <p>{{ 'staff.questions.intro' | t }} <a routerLink="/settings/portal">{{ 'staff.portal.title' | t }}</a></p>
+    <ol class="flow" [attr.aria-label]="'staff.questions.order' | t">
+      @for (s of flow(); track s.key) {<li><button type="button" [class.out]="s.out" [attr.aria-current]="s.key === at() ? 'step' : null" (click)="open.set(s.key)"><strong>{{ s.name }}</strong>@if (s.out) {<small>{{ 'staff.questions.removed' | t }}</small>}</button></li>}
+      @if (q.steps.length < maxSteps && !store.readOnly()) {<li class="add"><button type="button" class="rc-btn rc-btn-quiet" (click)="addStep()"><rc-icon name="plus" />{{ 'staff.questions.addStep' | t }}</button></li>}
+    </ol>
+    @if (state.summary()) {<rc-alert [requestId]="state.requestId()">{{ state.summary() }}</rc-alert>}
+
+    <fieldset class="rc-card rc-stack plain" [disabled]="store.readOnly()" [attr.aria-label]="'staff.questions.editing' | t: { name: current().name }">
+      @if (fixed(); as f) {
+        @if (f.key === 'service' && q.service !== null) {
+          <p><strong>{{ 'staff.questions.noService' | t }}</strong><br />{{ 'staff.questions.noServiceText' | t }}</p>
+          <div class="rc-fields"><rc-field [label]="'staff.questions.always' | t" [error]="tried() && !q.service ? ('error.required' | t) : ''" [required]="true"><select rcInput #always (change)="change({ service: always.value })"><option value="">{{ 'staff.questions.choose' | t }}</option>@for (s of bookable(); track s.id) {<option [value]="s.id" [selected]="s.id === q.service">{{ s.name }}</option>}</select></rc-field></div>
+          <div><button type="button" class="rc-btn" (click)="change({ service: null })"><rc-icon name="plus" />{{ 'staff.questions.stepBack' | t }}</button></div>
+        } @else {
+          <div class="top"><div class="rc-fields names"><rc-field [label]="'staff.questions.stepTitle' | t" [error]="short(f.key)" [hint]="'staff.questions.wordsHint' | t"><input rcInput #name [attr.maxlength]="limit(f.key)" [value]="word(f.key)" autocomplete="off" (input)="say(f.key, name.value)" /></rc-field>
+              <rc-field [label]="'staff.questions.heading' | t" [error]="short(f.title)"><input rcInput #title [attr.maxlength]="limit(f.title)" [value]="word(f.title)" autocomplete="off" (input)="say(f.title, title.value)" /></rc-field></div>
+            @if (f.key === 'service') {<button type="button" class="rc-btn rc-btn-danger" [disabled]="!bookable().length" (click)="change({ service: '' })"><rc-icon name="trash" />{{ 'staff.questions.removeStep' | t }}</button>}</div>
+          <h2>{{ 'staff.questions.asked' | t }}</h2>
+          <ul>@for (x of f.asks; track x.text) {
+            @if (!x.flag || q[x.flag]) {
+              <li class="ask"><div class="rc-grow">
+                  @if (x.word; as w) {<rc-field [label]="'staff.questions.questionIs' | t: { name: (x.text | t) }" [hint]="x.kind | t" [error]="short(w)"><input rcInput #ask [attr.maxlength]="limit(w)" [value]="word(w)" autocomplete="off" (input)="say(w, ask.value)" /></rc-field>}
+                  @else {<p><strong>{{ x.text | t }}</strong><br /><span class="rc-muted">{{ x.kind | t }}</span></p>}</div>
+                @if (x.flag; as flag) {<button type="button" class="rc-btn rc-btn-icon rc-btn-danger" [attr.aria-label]="'staff.questions.remove' | t: { name: word(x.word!) }" (click)="keep(flag, false)"><rc-icon name="trash" /></button>}
+                @else if (f.key !== 'service') {<span class="rc-badge"><rc-icon name="lock" />{{ 'staff.questions.needed' | t }}</span>}</li>
+            }}</ul>
+          @if (gone().length) {<div class="rc-row back" role="group" [attr.aria-label]="'staff.questions.removedOnes' | t"><span>{{ 'staff.questions.removedOnes' | t }}:</span>
+            @for (x of gone(); track x.text) {<button type="button" class="rc-btn" (click)="keep(x.flag!, true)"><rc-icon name="plus" />{{ 'staff.questions.putBack' | t: { name: word(x.word!) } }}</button>}</div>}
+          <p class="rc-muted">{{ f.why | t }}</p>
+        }
+      } @else if (own(); as s) {
+        @let i = index();
+        <div class="top"><rc-field [label]="'staff.questions.stepTitle' | t" [hint]="'staff.questions.stepHint' | t" [error]="tried() && s.title.trim().length < 2 ? ('error.required' | t) : ''" [required]="true"><input rcInput #title maxlength="30" [value]="s.title" autocomplete="off" (input)="step(i, { title: title.value })" /></rc-field>
+          <div class="rc-row tools"><button type="button" class="rc-btn rc-btn-icon left" [disabled]="i === 0" [attr.aria-label]="'staff.questions.earlier' | t: { name: s.title }" (click)="move(i, -1)"><rc-icon name="chevron" /></button>
+            <button type="button" class="rc-btn rc-btn-icon right" [disabled]="i === q.steps.length - 1" [attr.aria-label]="'staff.questions.later' | t: { name: s.title }" (click)="move(i, 1)"><rc-icon name="chevron" /></button>
+            <button type="button" class="rc-btn rc-btn-danger" (click)="drop(i)"><rc-icon name="trash" />{{ 'staff.questions.removeStep' | t }}</button></div></div>
+        <ul>@for (x of s.questions; track x.id; let j = $index) {
+          <li><div class="rc-fields"><rc-field [label]="'staff.questions.question' | t" [error]="tried() && x.label.trim().length < 2 ? ('error.required' | t) : ''" [required]="true"><input rcInput #label maxlength="150" [value]="x.label" autocomplete="off" (input)="question(i, j, { label: label.value })" /></rc-field>
+            <rc-field [label]="'staff.questions.kind' | t"><select rcInput #kind (change)="question(i, j, { kind: $any(kind.value) })">@for (k of kinds; track k) {<option [value]="k" [selected]="k === x.kind">{{ kindLabel[k] | t }}</option>}</select></rc-field>
+            @if (x.kind === 'choice') {<rc-field [label]="'staff.questions.options' | t" [hint]="'staff.questions.optionsHint' | t: { n: maxOptions }" [error]="tried() && options(x).length < 2 ? ('staff.questions.twoOptions' | t) : ''" [required]="true"><textarea rcInput #list rows="3" [value]="x.options.join('\n')" (input)="question(i, j, { options: list.value.split('\n') })"></textarea></rc-field>}</div>
+            <div class="rc-row"><label class="rc-check"><input type="checkbox" [checked]="x.required" (change)="question(i, j, { required: $any($event.target).checked })" />{{ 'staff.questions.required' | t }}</label>
+              <span class="tools"><button type="button" class="rc-btn rc-btn-icon up" [disabled]="j === 0" [attr.aria-label]="'staff.questions.up' | t: { name: x.label }" (click)="step(i, { questions: moved(s.questions, j, -1) })"><rc-icon name="chevron" /></button>
+                <button type="button" class="rc-btn rc-btn-icon" [disabled]="j === s.questions.length - 1" [attr.aria-label]="'staff.questions.down' | t: { name: x.label }" (click)="step(i, { questions: moved(s.questions, j, 1) })"><rc-icon name="chevron" /></button>
+                <button type="button" class="rc-btn rc-btn-icon rc-btn-danger" [disabled]="s.questions.length === 1" [attr.aria-label]="'staff.questions.remove' | t: { name: x.label }" (click)="step(i, { questions: without(s.questions, j) })"><rc-icon name="trash" /></button></span></div></li>}</ul>
+        @if (s.questions.length < maxQuestions) {<div><button type="button" class="rc-btn" (click)="step(i, { questions: [...s.questions, empty()] })"><rc-icon name="plus" />{{ 'staff.questions.add' | t }}</button></div>}
+      }
+    </fieldset>
+    @if (!store.readOnly()) {<div class="rc-row"><button type="button" class="rc-btn rc-btn-primary" [disabled]="state.busy() || !dirty()" [attr.aria-busy]="state.busy()" (click)="save()">{{ 'staff.save' | t }}</button>
+      @if (changed()) {<button type="button" class="rc-btn" [disabled]="state.busy()" (click)="reset()"><rc-icon name="repeat" />{{ 'staff.questions.reset' | t }}</button>}</div>}
+  </div>
+}

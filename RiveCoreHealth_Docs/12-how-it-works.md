@@ -137,6 +137,7 @@ After the first setup in the [project README](../README.md):
 npm run db:up     # database and test mailbox
 npm run demo      # demo clinic with invented patients
 npm run dev       # start the software
+npm run dev:phone # in a second window: shows the running site to a phone on the same Wi-Fi, with a code to scan
 ```
 
 | Open | To see |

@@ -88,6 +88,13 @@ it('asks the clinic’s own questions, and shows a review only after the clinic 
   await answer(await put('staff/settings/questions', { version, practitioner: true, note: true, steps: [{ title: 'Visit', questions: [asked] }] }, owner));
   expect((await answer(await get(`public/clinics/${slug}`))).questions.steps[0].questions[0].label).toBe(asked.label);
 
+  // Its own words for what is there from the start; and only a service that can be booked may be the only one.
+  const next = (await answer(await get('staff/settings', owner))).version, all = { version: next, practitioner: true, note: true, steps: [{ title: 'Visit', questions: [asked] }] };
+  expect(await fails(await put('staff/settings/questions', { ...all, service: randomUUID() }, owner))).toEqual([400, 'invalid_input']);
+  expect((await put('staff/settings/questions', { ...all, words: { service: 'x'.repeat(31) } }, owner)).status).toBe(400);
+  await answer(await put('staff/settings/questions', { ...all, sex: false, service: clinic.services[0].id, words: { patientTitle: 'About you' } }, owner));
+  expect((await answer(await get(`public/clinics/${slug}`))).questions).toMatchObject({ sex: false, service: clinic.services[0].id, words: { patientTitle: 'About you' } });
+
   const { token } = await signIn(slug, 'rita@example.test');
   const { patientId } = await answer(await post('portal/me/people', { relation: 'self', fullName: 'Rita Reed', sex: 'female', birthDate: '1985-02-03', phone: '+1 555 010 3042' }, token));
   const { hold } = await answer(await post(`public/clinics/${slug}/hold`, { branchId: clinic.branches[0].id, serviceId: clinic.services[0].id, practitionerId: null, day, time: '11:00' }));
