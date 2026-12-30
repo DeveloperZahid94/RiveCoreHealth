@@ -250,5 +250,7 @@
   "staff.tickets.itWorks": "It is solved",
   "staff.today.reviews": "Reviews to look at: {n}",
   "staff.today.openReviews": "Open reviews",
-  "staff.appt.answers": "Answers from the online booking"
+  "staff.appt.answers": "Answers from the online booking",
+  "staff.work.later": "Later today",
+  "staff.work.reason": "Reason: {reason}"
 }

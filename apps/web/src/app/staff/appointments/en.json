@@ -171,5 +171,7 @@
   "staff.screen.copy": "Copy",
   "staff.screen.copied": "Copied",
   "staff.screen.here": "Open here",
-  "staff.screen.ended": "The address no longer works."
+  "staff.screen.ended": "The address no longer works.",
+  "staff.queue.sendIn": "Send in",
+  "staff.queue.out": "Is finished"
 }

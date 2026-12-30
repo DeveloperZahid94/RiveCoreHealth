@@ -4,6 +4,7 @@ import { Icon, LoadState } from '@rivecore/ui';
 import { TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BillingApi } from '../billing-api';
+import { ClinicStore } from '../clinic.store';
 import { MoneyPipe } from '../money';
 import { BillPaper } from './bill-paper';
 
@@ -19,7 +20,7 @@ const KEY = 'rc-receipt-narrow';
     @if (data.hasValue()) {
       @let r = data.value();
       <rc-bill-paper [heading]="'staff.pay.receipt' | t: { n: r.number }" [head]="r.head" [narrow]="narrow()">
-        <a rcPaperActions class="rc-btn" [routerLink]="r.patientId ? ['/patients', r.patientId, 'billing'] : ['/pharmacy']"><rc-icon name="back" />{{ 'staff.back' | t }}</a>
+        <a rcPaperActions class="rc-btn" [routerLink]="r.patientId && store.bills() && store.can('patient.view') ? ['/patients', r.patientId, 'billing'] : ['/pharmacy']"><rc-icon name="back" />{{ 'staff.back' | t }}</a>
         <label rcPaperActions class="rc-check"><input type="checkbox" [checked]="narrow()" (change)="paper($any($event.target).checked)" />{{ 'staff.pay.narrow' | t }}</label>
         <p>{{ r.day | day }}, {{ r.time }}</p>
         <p class="amount">{{ 'staff.pay.amount' | t }}: <strong>{{ r.amount | money }}</strong><br />{{ r.method }}@if (r.reference) { ({{ r.reference }})}</p>
@@ -34,6 +35,7 @@ const KEY = 'rc-receipt-narrow';
 export default class ReceiptPage {
   readonly id = input.required<string>();
   private readonly api = inject(BillingApi);
+  protected readonly store = inject(ClinicStore);
   /** The printer belongs to the computer. */
   protected readonly narrow = signal(localStorage.getItem(KEY) === '1');
   protected readonly data = resource({ params: () => this.id(), loader: ({ params }) => this.api.receipt(params) });

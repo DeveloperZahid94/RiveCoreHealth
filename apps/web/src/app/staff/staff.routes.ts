@@ -57,7 +57,7 @@ const routes: Routes = [
               { path: 'patients', canActivate: [allowed((s) => s.can('patient.view'))], loadChildren: () => import('./patients/patients.routes') },
               { path: 'appointments', canActivate: [allowed((s) => s.schedules())], loadChildren: () => import('./appointments/appointments.routes') },
               { path: 'visits', canActivate: [allowed((s) => s.has('emr'))], loadChildren: () => import('./visits/visits.routes') },
-              { path: 'billing', canActivate: [allowed((s) => s.bills())], loadChildren: () => import('./billing/billing.routes') },
+              { path: 'billing', canActivate: [allowed((s) => s.bills() || s.sells())], loadChildren: () => import('./billing/billing.routes') },
               { path: 'expenses', canActivate: [allowed((s) => s.spends())], loadChildren: () => import('./expenses/expenses.routes') },
               { path: 'my', canActivate: [allowed((s) => s.has('attendance'))], loadChildren: () => import('./team/my.routes') },
               { path: 'team', canActivate: [allowed((s) => s.leads() || s.paysPeople())], loadChildren: () => import('./team/team.routes') },

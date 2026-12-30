@@ -178,7 +178,11 @@ DECLARE
     v_digits text := CASE WHEN v_text ~ '^[\d\s()+./-]+$' THEN regexp_replace(v_text, '\D', '', 'g') ELSE '' END;
 BEGIN
     PERFORM core.assert_tenant_readable();
-    PERFORM core.assert_permission('patient.view');
+    -- The pharmacy looks up a customer whose name or number it knows; it does not leaf through the patients.
+    IF NOT core.has_permission('patient.view') THEN
+        IF NOT (core.has_feature('pharmacy') AND core.has_permission('pharmacy.dispense')) THEN PERFORM core.assert_permission('patient.view'); END IF;
+        IF length(v_text) < 3 THEN RETURN '{"rows": [], "total": 0}'; END IF;
+    END IF;
     IF v_text = '' THEN
         RETURN (SELECT jsonb_build_object('rows', coalesce(jsonb_agg(core.patient_line(p) ORDER BY p.id DESC), '[]'), 'total', (SELECT count(*) FROM patient.patients WHERE tenant_id = v_t AND merged_into IS NULL))
                   FROM (SELECT * FROM patient.patients WHERE tenant_id = v_t AND merged_into IS NULL ORDER BY id DESC LIMIT 25 OFFSET p_offset) p);
@@ -364,7 +368,8 @@ END $$;
 
 -- ---- Medical background ----------------------------------------------------------------------
 
--- Alerts are for everyone at the desk; the rest is clinical and recorded by nurses and doctors.
+-- Alerts are for everyone at the desk, allergies for who prepares a patient; the rest is clinical and
+-- recorded by nurses and doctors, who can also read it.
 -- p_id NULL: adds. "ended": resolved, stopped, or entered by mistake.
 CREATE OR REPLACE FUNCTION app.health_item_save(p_patient uuid, p_id uuid, p_version int, p_data jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -379,6 +384,8 @@ BEGIN
         IF NOT FOUND THEN PERFORM core.raise_stale(false, 'entry'); END IF;
     END IF;
     PERFORM core.assert_patient_change(p_patient, CASE WHEN v_kind = 'alert' THEN 'patient.manage' ELSE 'emr.vitals' END);
+    -- An allergy that disappears is a danger: changing or ending one is for who reads the record.
+    IF v_kind <> 'alert' AND (v_kind <> 'allergy' OR p_id IS NOT NULL) THEN PERFORM core.assert_permission('emr.view'); END IF;
     IF p_id IS NULL THEN
         INSERT INTO patient.health_items (tenant_id, patient_id, kind, name, detail, severity, created_by)
         VALUES (v_t, p_patient, v_kind, btrim(p_data ->> 'name'), p_data ->> 'detail', CASE WHEN v_kind = 'allergy' THEN coalesce(p_data ->> 'severity', 'unknown') END, core.current_user_id())

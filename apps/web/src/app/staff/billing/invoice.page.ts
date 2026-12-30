@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, resource, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import type { Invoice } from '@rivecore/contracts';
 import { toMinor } from '@rivecore/domain';
 import { Alert, Icon, LoadState } from '@rivecore/ui';
 import { TranslatePipe } from '@rivecore/web-core';
@@ -27,7 +28,7 @@ import { PaymentDialog } from './payment-dialog';
     @if (data.hasValue()) {
       @let i = data.value(); @let s = status[i.status];
       <div class="rc-page-head"><div><h1 class="rc-page-title">{{ i.number ? ('staff.bill.numbered' | t: { n: i.number }) : ('staff.bill.draft' | t) }}</h1>
-        <p>@if (i.patient; as p) {@if (clinic.can('patient.view')) {<a class="patient" [routerLink]="['/patients', p.id, 'billing']">{{ p.fullName }}</a>} @else {<strong>{{ p.fullName }}</strong>}&ngsp;<span class="rc-muted">{{ p.mrn }}</span>} @else {{{ 'staff.bill.counter' | t }}}<span class="rc-muted">@if (i.visitDay) { · {{ 'staff.bill.visitOf' | t: { day: (i.visitDay | day), name: i.practitioner ?? '' } }}}</span></p></div>
+        <p>@if (i.patient; as p) {@if (clinic.can('patient.view') && clinic.bills()) {<a class="patient" [routerLink]="['/patients', p.id, 'billing']">{{ p.fullName }}</a>} @else {<strong>{{ p.fullName }}</strong>}&ngsp;<span class="rc-muted">{{ p.mrn }}</span>} @else {{{ 'staff.bill.counter' | t }}}<span class="rc-muted">@if (i.visitDay) { · {{ 'staff.bill.visitOf' | t: { day: (i.visitDay | day), name: i.practitioner ?? '' } }}}</span></p></div>
         <span class="rc-badge" [class]="s.badge"><rc-icon [name]="s.icon" />{{ s.label | t }}</span></div>
       @if (i.status === 'draft' && writes()) {<rc-invoice-editor [invoice]="i" (changed)="changed()" />}
       @else {
@@ -35,7 +36,7 @@ import { PaymentDialog } from './payment-dialog';
           <section class="rc-card rc-row pay" [attr.aria-label]="'staff.pay.title' | t">
             <p>@if (owed()) {{{ 'staff.pay.open' | t }}} @else if (tooMuch()) {{{ 'staff.refund.owed' | t }}} @else {{{ 'staff.pay.settled' | t }}}
               @if (owed() || tooMuch()) {&ngsp;<strong>{{ (tooMuch() ? i.due.slice(1) : i.due) | money }}</strong>}</p>
-            @if (owed() && !clinic.readOnly() && clinic.can('billing.collect')) {<button type="button" class="rc-btn rc-btn-primary" (click)="payment().open()">{{ 'staff.pay.take' | t }}</button>}
+            @if (owed() && !clinic.readOnly() && collects(i)) {<button type="button" class="rc-btn rc-btn-primary" (click)="payment().open()">{{ 'staff.pay.take' | t }}</button>}
             @if (tooMuch() && !clinic.readOnly() && clinic.can('billing.refund')) {<button type="button" class="rc-btn rc-btn-primary" (click)="corrections().openRefund()">{{ 'staff.refund.title' | t }}</button>}
             <a class="rc-btn" [routerLink]="['/billing', i.id, 'print']">{{ 'staff.bill.print' | t }}</a>
             @if (i.status !== 'credited' && !clinic.readOnly() && clinic.can('billing.refund')) {<button type="button" class="rc-btn" (click)="corrections().openCredit()">{{ 'staff.credit.title' | t }}</button>}
@@ -79,6 +80,8 @@ export default class InvoicePage {
   protected readonly owed = computed(() => this.due() > 0);
   protected readonly tooMuch = computed(() => this.due() < 0);
   protected readonly writes = computed(() => this.clinic.can('billing.create') && !this.clinic.readOnly());
+  /** The pharmacy takes the money for its own invoices. */
+  protected collects = (i: Invoice) => this.clinic.can('billing.collect') || (i.kind === 'pharmacy' && this.clinic.sells());
   protected left = (amount: string) => toMinor(amount) > 0;
 
   constructor() {

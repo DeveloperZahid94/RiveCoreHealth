@@ -310,6 +310,8 @@ BEGIN
         'signed', CASE WHEN e.signed_at IS NOT NULL THEN core.local_time(e.signed_at, v_tz) END, 'signedBy', (SELECT u.full_name FROM core.users u WHERE u.tenant_id = e.tenant_id AND u.id = e.signed_by),
         'writer', (SELECT u.full_name FROM core.users u WHERE u.tenant_id = e.tenant_id AND u.id = e.writer_id), 'writing', e.status = 'open' AND e.writer_id = core.current_user_id() AND core.has_permission('emr.write'),
         'mine', e.practitioner_id IS NOT DISTINCT FROM core.my_practitioner(), 'answers', e.answers,
+        -- Why the patient came, in the words of the desk.
+        'reason', (SELECT q.note FROM sched.queue_tickets q WHERE q.tenant_id = e.tenant_id AND q.id = e.ticket_id),
         'template', (SELECT jsonb_build_object('id', f.id, 'name', f.name, 'number', v.number, 'definition', v.definition) FROM emr.form_templates f
                        JOIN emr.form_template_versions v ON v.tenant_id = f.tenant_id AND v.template_id = f.id AND v.number = e.template_number WHERE f.tenant_id = e.tenant_id AND f.id = e.template_id),
         'diagnoses', (SELECT coalesce(jsonb_agg(jsonb_build_object('name', d.name, 'icd10', d.icd10_code) ORDER BY d.position), '[]') FROM emr.diagnoses d WHERE d.tenant_id = e.tenant_id AND d.encounter_id = e.id),
@@ -364,6 +366,12 @@ BEGIN
     RETURN jsonb_build_object('practitioner', v_me IS NOT NULL,
         'queue', (SELECT coalesce(jsonb_agg(core.ticket_line(q) ORDER BY q.status = 'in_consultation' DESC, q.number), '[]') FROM sched.queue_tickets q
                    WHERE v_queue AND q.tenant_id = v_t AND q.branch_id = p_branch AND q.day = core.branch_today(p_branch) AND q.status IN ('waiting', 'called', 'in_consultation') AND (q.practitioner_id = v_me OR q.practitioner_id IS NULL)),
+        -- Who still comes to this person today.
+        'later', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'patient', core.patient_line(p), 'time', to_char(a.starts_at AT TIME ZONE core.branch_tz(p_branch), 'HH24:MI'),
+                           'service', (SELECT s.name FROM clinic.services s WHERE s.tenant_id = v_t AND s.id = a.service_id)) ORDER BY a.starts_at), '[]')
+                    FROM sched.appointments a JOIN patient.patients p ON p.tenant_id = v_t AND p.id = a.patient_id
+                   WHERE v_queue AND a.tenant_id = v_t AND a.branch_id = p_branch AND a.practitioner_id = v_me AND a.status IN ('booked', 'confirmed')
+                     AND a.starts_at >= core.branch_today(p_branch)::timestamp AT TIME ZONE core.branch_tz(p_branch) AND a.starts_at < (core.branch_today(p_branch) + 1)::timestamp AT TIME ZONE core.branch_tz(p_branch)),
         'unsigned', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'patient', core.patient_line(p), 'visit', core.local_time(e.visit_at, b.timezone), 'branch', b.name) ORDER BY e.visit_at), '[]')
                        FROM emr.encounters e JOIN patient.patients p ON p.tenant_id = e.tenant_id AND p.id = e.patient_id JOIN core.branches b ON b.id = e.branch_id
                       WHERE e.tenant_id = v_t AND e.practitioner_id = v_me AND e.status = 'open'),
@@ -420,6 +428,55 @@ BEGIN
     UPDATE emr.vitals SET voided_at = now(), voided_by = core.current_user_id() WHERE tenant_id = v.tenant_id AND id = p_id;
     PERFORM core.audit('vitals.voided', 'vitals', p_id, jsonb_build_object('patient', v.patient_id), v.branch_id);
     PERFORM core.emit('visit.changed', jsonb_build_object('id', v.encounter_id), v.branch_id);
+END $$;
+
+-- ---- Preparing a patient (EM-12) ----------------------------------------------------------------------------
+-- Before the doctor: why the patient came, allergies, what was measured. Reception can do it without the
+-- medical records: it sees what was measured since this patient arrived, and nothing older.
+CREATE OR REPLACE FUNCTION app.preparation_get(p_ticket uuid) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE v_t uuid := core.current_tenant(); q sched.queue_tickets%ROWTYPE;
+BEGIN
+    PERFORM core.assert_clinical_read('emr.vitals');
+    SELECT * INTO q FROM sched.queue_tickets WHERE tenant_id = v_t AND id = p_ticket AND status <> 'undone' AND branch_id = ANY (core.my_branch_ids());
+    IF NOT FOUND THEN PERFORM core.raise_stale(false, 'ticket'); END IF;
+    PERFORM core.assert_patient_open(q.patient_id);
+    PERFORM core.log_access_once(q.patient_id);
+    RETURN (SELECT jsonb_build_object('reason', q.note, 'noKnownAllergies', p.no_known_allergies,
+        'allergies', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', h.id, 'name', h.name, 'severity', h.severity) ORDER BY h.severity = 'severe' DESC NULLS LAST, h.id), '[]')
+                        FROM patient.health_items h WHERE h.tenant_id = v_t AND h.patient_id = p.id AND h.kind = 'allergy' AND h.ended_at IS NULL),
+        'vitals', (SELECT coalesce(jsonb_agg(core.vitals_line(v) ORDER BY v.measured_at DESC), '[]')
+                     FROM emr.vitals v WHERE v.tenant_id = v_t AND v.patient_id = p.id AND v.branch_id = q.branch_id AND v.voided_at IS NULL AND v.measured_at >= q.created_at))
+      FROM patient.patients p WHERE p.tenant_id = v_t AND p.id = q.patient_id);
+END $$;
+
+-- All of it in one step. "vitals" NULL: nothing was measured. "noKnownAllergies" NULL: not asked.
+CREATE OR REPLACE FUNCTION app.preparation_save(p_ticket uuid, p_data jsonb) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE v_t uuid := core.current_tenant(); q sched.queue_tickets%ROWTYPE; x jsonb;
+BEGIN
+    PERFORM core.assert_tenant_writable();
+    PERFORM core.assert_feature('emr');
+    PERFORM core.assert_permission('emr.vitals');
+    SELECT * INTO q FROM sched.queue_tickets WHERE tenant_id = v_t AND id = p_ticket AND branch_id = ANY (core.my_branch_ids());
+    IF NOT FOUND THEN PERFORM core.raise_stale(false, 'ticket'); END IF;
+    PERFORM core.assert_patient_change(q.patient_id, 'emr.vitals'); -- the patient first, then the ticket: as when a visit starts
+    UPDATE sched.queue_tickets SET note = nullif(btrim(p_data ->> 'reason'), '')
+     WHERE tenant_id = v_t AND id = q.id AND status IN ('waiting', 'called', 'skipped', 'in_consultation') AND day = core.branch_today(branch_id) RETURNING * INTO q;
+    IF NOT FOUND THEN RAISE EXCEPTION 'The queue has changed. Look at it again.' USING ERRCODE = 'RC409', HINT = 'status_changed'; END IF;
+    FOR x IN SELECT * FROM jsonb_array_elements(coalesce(p_data -> 'allergies', '[]')) LOOP
+        IF NOT EXISTS (SELECT 1 FROM patient.health_items WHERE tenant_id = v_t AND patient_id = q.patient_id AND kind = 'allergy' AND ended_at IS NULL AND lower(name) = lower(btrim(x ->> 'name'))) THEN
+            PERFORM app.health_item_save(q.patient_id, NULL, NULL, jsonb_build_object('kind', 'allergy', 'name', x ->> 'name', 'severity', x ->> 'severity'));
+        END IF;
+    END LOOP;
+    IF p_data ->> 'noKnownAllergies' IS NOT NULL THEN PERFORM app.no_known_allergies_set(q.patient_id, (p_data ->> 'noKnownAllergies')::boolean); END IF;
+    IF p_data ->> 'vitals' IS NOT NULL THEN PERFORM app.vitals_save(q.patient_id, q.branch_id, p_data -> 'vitals'); END IF;
+    PERFORM core.audit('queue.prepared', 'queue_ticket', q.id, jsonb_build_object('patient', q.patient_id), q.branch_id);
+    PERFORM core.emit('queue.changed', jsonb_build_object('id', q.id, 'status', q.status), q.branch_id);
 END $$;
 
 -- ---- Templates and codes ----------------------------------------------------------------------------------

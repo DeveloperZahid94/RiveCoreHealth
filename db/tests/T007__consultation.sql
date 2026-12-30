@@ -89,7 +89,7 @@ BEGIN
         format('app.encounter_get(%L)', b_visit), format('app.encounter_save(%L, 1, %L)', b_visit, empty), format('app.encounter_save(%L, 1, %L)', visit, empty || jsonb_build_object('templateId', b_tpl)),
         format('app.encounter_save(%L, 1, %L)', visit, empty || jsonb_build_object('procedures', jsonb_build_array(jsonb_build_object('serviceId', b_svc)))), format('app.encounter_take_over(%L)', b_visit),
         format('app.encounter_discard(%L)', b_visit), format('app.encounter_sign(%L, 1)', b_visit), format('app.addendum_add(%L, ''x'')', b_visit), format('app.letter_add(%L, ''{"kind":"referral","body":"x"}'')', b_visit),
-        format('app.patient_visits_get(%L)', bp), format('app.my_work_get(%L)', bb), format('app.vitals_save(%L, %L, ''{"pulse":70}'')', bp, ab), format('app.vitals_save(%L, %L, ''{"pulse":70}'')', p1, bb), format('app.vitals_void(%L)', b_vitals),
+        format('app.patient_visits_get(%L)', bp), format('app.my_work_get(%L)', bb), format('app.vitals_save(%L, %L, ''{"pulse":70}'')', bp, ab), format('app.vitals_save(%L, %L, ''{"pulse":70}'')', p1, bb), format('app.vitals_void(%L)', b_vitals), format('app.preparation_get(%L)', b_ticket), format('app.preparation_save(%L, ''{}'')', b_ticket),
         format('app.prescription_save(%L, NULL, ''{"items":[]}'')', b_visit), format('app.prescription_save(%L, NULL, %L)', visit, jsonb_build_object('items', jsonb_build_array(para || jsonb_build_object('itemId', b_item)))),
         format('app.allergy_check(%L, NULL, ''x'')', bp), format('app.prescription_issue(%L, 1)', b_rx), format('app.prescription_cancel(%L, ''x'')', b_rx), format('app.prescription_get(%L)', b_rx), format('app.rx_favourite_remove(%L)', b_fav),
         format('app.rx_favourite_save(%L)', para || jsonb_build_object('itemId', b_item)), format('app.prescription_report_get(%L, %L, %L, NULL)', today, today, bb)]
@@ -103,7 +103,7 @@ BEGIN
     -- A's user in B's clinic, then nobody at all.
     PERFORM sys.t_as(a, doc);
     FOR f IN SELECT unnest(ARRAY[format('app.encounter_start(%L)', jsonb_build_object('patientId', bp, 'branchId', bb)), format('app.encounter_get(%L)', b_visit), format('app.encounter_save(%L, 1, %L)', b_visit, empty), format('app.encounter_sign(%L, 1)', b_visit),
-        format('app.patient_visits_get(%L)', bp), format('app.my_work_get(%L)', bb), format('app.vitals_save(%L, %L, ''{"pulse":70}'')', bp, bb), format('app.prescription_get(%L)', b_rx), 'app.template_list()', 'app.item_list('''', 0)', 'app.rx_favourite_list()', format('app.allergy_check(%L, NULL, ''x'')', bp),
+        format('app.patient_visits_get(%L)', bp), format('app.my_work_get(%L)', bb), format('app.vitals_save(%L, %L, ''{"pulse":70}'')', bp, bb), format('app.preparation_get(%L)', b_ticket), format('app.preparation_save(%L, ''{}'')', b_ticket), format('app.prescription_get(%L)', b_rx), 'app.template_list()', 'app.item_list('''', 0)', 'app.rx_favourite_list()', format('app.allergy_check(%L, NULL, ''x'')', bp),
         'app.icd10_search(''head'')', 'app.medicine_search(''amox'')', 'app.my_signature_set(NULL)', format('app.signature_get(%L)', b_prac), format('app.prescription_report_get(%L, %L, NULL, NULL)', today, today)])
     LOOP
         FOR s IN SELECT unnest(ARRAY[b::text, '']) LOOP
@@ -293,6 +293,29 @@ BEGIN
     PERFORM sys.t_fails(format('SELECT app.encounter_sign(%L, 1)', visit), 'visit_empty');
     PERFORM app.encounter_discard(visit);
     PERFORM sys.t_fails(format('SELECT app.encounter_get(%L)', visit), 'not_found');
+
+    -- ---- The desk prepares a patient: it sees what was measured today, never what was written.
+    PERFORM sys.t_as(a, desk);
+    p3 := app.patient_save(NULL, NULL, pat || jsonb_build_object('branchId', ab, 'fullName', 'Di Fourth', 'phone', '77777777')) ->> 'id';
+    ticket := app.walk_in_create(gen_random_uuid(), jsonb_build_object('branchId', ab, 'patientId', p3, 'note', 'Cough')) ->> 'id';
+    PERFORM sys.t_ok(app.preparation_get(ticket) = '{"reason":"Cough","noKnownAllergies":false,"allergies":[],"vitals":[]}', 'nothing asked yet');
+    PERFORM sys.t_fails(format('SELECT app.preparation_save(%L, ''{"reason":"x","vitals":{"pulse":900}}'')', ticket), 'invalid_input');
+    PERFORM app.preparation_save(ticket, '{"reason":"Cough for a week","allergies":[{"name":"Latex","severity":"severe"},{"name":"latex","severity":"unknown"}],"noKnownAllergies":null,"vitals":{"systolic":130,"diastolic":85}}');
+    r := app.preparation_get(ticket);
+    PERFORM sys.t_ok(r ->> 'reason' = 'Cough for a week' AND jsonb_array_length(r -> 'allergies') = 1 AND r #>> '{allergies,0,severity}' = 'severe' AND r #>> '{vitals,0,systolic}' = '130' AND (r #>> '{vitals,0,mine}')::boolean, 'prepared: ' || r::text);
+    PERFORM sys.t_ok((app.queue_get(ab) #> '{tickets}') @> jsonb_build_array(jsonb_build_object('id', ticket, 'measured', true, 'note', 'Cough for a week')), 'the queue says so');
+    PERFORM sys.t_fails(format('SELECT app.preparation_save(%L, ''{"noKnownAllergies":true}'')', ticket), 'has_allergies');
+    PERFORM sys.t_fails(format('SELECT app.patient_visits_get(%L)', p3), 'permission_denied');
+    PERFORM sys.t_as(a, pharm);
+    PERFORM sys.t_fails(format('SELECT app.preparation_get(%L)', ticket), 'permission_denied');
+    PERFORM sys.t_fails(format('SELECT app.preparation_save(%L, ''{}'')', ticket), 'permission_denied');
+    PERFORM sys.t_as(a, doc);
+    PERFORM sys.t_ok(app.my_work_get(ab) -> 'later' = '[]', 'nobody else is booked');
+    visit := app.encounter_start(jsonb_build_object('ticketId', ticket));
+    r := app.encounter_get(visit);
+    PERFORM sys.t_ok(r ->> 'reason' = 'Cough for a week' AND r #>> '{vitals,0,systolic}' = '130', 'the doctor has it in the visit');
+    PERFORM app.queue_update(ticket, 'done', NULL);
+    PERFORM sys.t_fails(format('SELECT app.preparation_save(%L, ''{}'')', ticket), 'status_changed');
 
     -- ---- Vitals: by the one who measured or a doctor.
     vit := app.vitals_save(p1, ab, '{"pulse":80}');

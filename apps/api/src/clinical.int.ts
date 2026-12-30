@@ -46,10 +46,15 @@ afterAll(async () => {
 
 it('goes from the queue to a signed visit that nothing can change', async () => {
   const ticket = await ok('POST', 'walk-ins', { branchId, patientId, practitionerId: null, serviceId: null, note: '' });
+  // Asked and measured before the visit.
+  expect(await code('POST', `queue/${ticket.id}/preparation`, { reason: null, allergies: [], noKnownAllergies: null, vitals: { systolic: 999 } })).toEqual([400, 'invalid_input']);
+  await ok('POST', `queue/${ticket.id}/preparation`, { reason: 'Hurts to swallow', allergies: [], noKnownAllergies: true, vitals: null });
+  expect(await ok('GET', `queue/${ticket.id}/preparation`)).toEqual({ reason: 'Hurts to swallow', noKnownAllergies: true, allergies: [], vitals: [] });
   // Twice at once: one visit.
   const [a, b] = await Promise.all([ok('POST', 'encounters', { ticketId: ticket.id }), ok('POST', 'encounters', { ticketId: ticket.id })]);
   expect(a).toEqual(b);
   const path = `encounters/${a.id}`;
+  expect(await ok('GET', path)).toMatchObject({ reason: 'Hurts to swallow' });
   await ok('POST', `patients/${patientId}/vitals`, { branchId, values: { systolic: 120, diastolic: 80, temperatureC: 36.6 } });
   await ok('POST', `patients/${patientId}/health`, { kind: 'allergy', name: 'Penicillin', detail: '', severity: 'severe' });
   const { version } = await ok('PUT', path, draft(1));

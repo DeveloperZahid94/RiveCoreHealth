@@ -22,7 +22,7 @@ import { StockApi } from '../stock-api';
       <div class="rc-page-head"><div><h1 class="rc-page-title">{{ 'staff.pharmacy.handedOut' | t }}</h1>
         <p><strong>{{ d.head.patient ?? ('staff.pharmacy.counter' | t) }}</strong>&ngsp;<span class="rc-muted">{{ d.head.mrn }} {{ d.day | day }}, {{ d.time }}, {{ d.by }}</span></p></div></div>
       <div class="rc-row">
-        @if (d.invoiceId && store.bills()) {<a class="rc-btn rc-btn-primary" [routerLink]="receipt() ? ['/billing/receipt', receipt()] : ['/billing', d.invoiceId]">{{ (receipt() ? 'staff.pharmacy.receipt' : 'staff.pharmacy.invoice') | t }}@if (!receipt()) { {{ d.invoice }}}</a>}
+        @if (d.invoiceId && (store.bills() || store.sells())) {<a class="rc-btn rc-btn-primary" [routerLink]="receipt() ? ['/billing/receipt', receipt()] : ['/billing', d.invoiceId]">{{ (receipt() ? 'staff.pharmacy.receipt' : 'staff.pharmacy.invoice') | t }}@if (!receipt()) { {{ d.invoice }}}</a>}
         <a class="rc-btn" [routerLink]="['/pharmacy/given', d.id, 'labels']">{{ 'staff.pharmacy.labels' | t }}</a>
         @if (returnable().length && !store.readOnly()) {<button type="button" class="rc-btn" (click)="open()">{{ 'staff.pharmacy.takeBack' | t }}</button>}
         <a class="rc-btn" [routerLink]="d.prescriptionId ? ['/pharmacy'] : ['/pharmacy/sale']">{{ (d.prescriptionId ? 'staff.pharmacy.queue' : 'staff.pharmacy.nextSale') | t }}</a>

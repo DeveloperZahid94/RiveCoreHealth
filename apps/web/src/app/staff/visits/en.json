@@ -17,8 +17,6 @@
   "staff.consult.record": "Open the patient record",
   "staff.consult.noVitals": "Nothing measured yet.",
   "staff.consult.template": "Form",
-  "staff.consult.remove": "Remove",
-  "staff.consult.removeLabel": "Remove {name}",
   "staff.consult.addDiagnosis": "Add a diagnosis",
   "staff.consult.diagnosisPlaceholder": "Name or ICD-10 code",
   "staff.consult.addProcedure": "Add a procedure",

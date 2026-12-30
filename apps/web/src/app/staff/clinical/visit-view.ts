@@ -15,6 +15,7 @@ import { RxLines } from './rx-lines';
     @let v = visit();
     <p class="rc-muted">{{ v.visit.day | day }}, {{ v.visit.time }} · {{ v.head.practitioner }} · {{ v.head.branch }}
       @if (v.enteredLater) {<br />{{ 'staff.consult.enteredLater' | t: { when: (v.entered.day | day) + ', ' + v.entered.time } }}}</p>
+    @if (v.reason) {<p>{{ 'staff.prepare.reason' | t }}: {{ v.reason }}</p>}
     @for (m of v.vitals; track m.id) {
       <section><h3>{{ 'staff.vitals.title' | t }} <small class="rc-muted">{{ m.measured.time }}, {{ m.by }}</small></h3>
         <dl class="rc-facts">@for (x of read(m); track x.label) {<div><dt>{{ x.label | t }}</dt><dd>{{ x.value }}</dd></div>}</dl></section>

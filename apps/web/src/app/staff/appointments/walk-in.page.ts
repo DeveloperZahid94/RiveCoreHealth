@@ -8,6 +8,7 @@ import { FormState, I18n, protectUnsaved, ToastService, TranslatePipe } from '@r
 import { BranchPicker } from '../branch-picker';
 import { BranchStore } from '../branch.store';
 import { ClinicApi } from '../clinic-api';
+import { ClinicStore } from '../clinic.store';
 import { SchedulingApi } from '../scheduling-api';
 import { type ChosenPatient, handedOver, PatientChoice } from './patient-choice';
 
@@ -47,6 +48,7 @@ export default class WalkInPage {
   private readonly toasts = inject(ToastService);
   private readonly i18n = inject(I18n);
   private readonly branch = inject(BranchStore);
+  private readonly store = inject(ClinicStore);
   protected readonly patient = signal<ChosenPatient | null>(handedOver());
   protected readonly tried = signal(false);
   protected readonly missing = computed(() => this.tried() && !this.patient());
@@ -70,6 +72,6 @@ export default class WalkInPage {
     const ticket = await this.state.submit(() => this.api.walkIn(this.key(), { branchId, patientId: patient.id, practitionerId: practitionerId || null, serviceId: serviceId || null, note }));
     if (!ticket) return;
     this.toasts.success(this.i18n.t('staff.token.given', { n: ticket.number, name: ticket.patient.fullName }));
-    void this.router.navigate(['/appointments/queue']);
+    void this.router.navigate(['/appointments/queue'], this.store.asksOnArrival(ticket) ? { state: { arrived: { id: ticket.id, patient: { fullName: ticket.patient.fullName } } } } : {});
   }
 }

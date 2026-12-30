@@ -71,6 +71,7 @@ test('a day at the front desk', async ({ page, browser }) => {
   // ---- She arrives, and somebody without an appointment too.
   await panel(rosa).getByRole('button', { name: 'Check in' }).click();
   await expect(rosa.getByText('Token 1 for Maria Lopez')).toBeVisible();
+  await rosa.getByRole('dialog', { name: 'Prepare: Maria Lopez' }).getByRole('button', { name: 'Later' }).click();
   await rosa.getByRole('button', { name: 'Dismiss' }).last().click();
   await expect(page.getByRole('button', { name: /Maria Lopez/ })).toContainText('Arrived');
   await tab(rosa, 'Queue');
@@ -85,6 +86,7 @@ test('a day at the front desk', async ({ page, browser }) => {
   await sound(rosa);
   await rosa.getByRole('button', { name: 'Give a token' }).click();
   await expect(rosa.getByText('Token 2 for Omar Hassan')).toBeVisible();
+  await rosa.getByRole('dialog', { name: 'Prepare: Omar Hassan' }).getByRole('button', { name: 'Later' }).click();
   await rosa.getByRole('button', { name: 'Dismiss' }).last().click();
 
   // ---- The queue moves on one screen and is seen on the other.
@@ -94,9 +96,9 @@ test('a day at the front desk', async ({ page, browser }) => {
   await expect(rosa.getByRole('status').getByText('Token 1: Maria Lopez')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Called' }).getByText('Maria Lopez')).toBeVisible();
   await sound(page);
-  await page.getByRole('button', { name: 'Start visit: Maria Lopez' }).click();
+  await page.getByRole('button', { name: 'Send in: Maria Lopez' }).click();
   await expect(rosa.getByRole('region', { name: 'With the practitioner' }).getByText('Maria Lopez')).toBeVisible();
-  await page.getByRole('button', { name: 'Finish visit: Maria Lopez' }).click();
+  await page.getByRole('button', { name: 'Is finished: Maria Lopez' }).click();
   await expect(rosa.getByRole('region', { name: 'Finished' }).getByText('Maria Lopez')).toBeVisible();
 
   // ---- No email address: on the list to call. Then she is called, and it is over.

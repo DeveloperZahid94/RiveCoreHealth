@@ -233,5 +233,6 @@
   "staff.log.ticketChanged": "RiveCoreHealth changed a request",
   "staff.log.reviewSent": "Patient wrote a review",
   "staff.log.reviewPublished": "Review put on the website",
-  "staff.log.reviewHidden": "Review hidden"
+  "staff.log.reviewHidden": "Review hidden",
+  "staff.log.queuePrepared": "Patient prepared for the visit"
 }

@@ -22,12 +22,18 @@ export class ClinicStore {
   readonly managesClinic = computed(() => this.can('settings.manage') && this.can('branch.all'));
   /** Works with appointments and the queue. */
   readonly schedules = computed(() => this.has('appointments') && this.can('appointment.manage'));
+  /** Asks and measures before the doctor. */
+  readonly prepares = computed(() => this.has('emr') && this.can('emr.vitals') && !this.readOnly());
+  /** The patient is still at the desk: ask now. Who treats asks in the visit. */
+  asksOnArrival = (ticket: { patient: { restricted: boolean } }) => this.prepares() && !this.treats() && !ticket.patient.restricted;
   /** Answers what comes in from the patient portal. */
   readonly online = computed(() => this.schedules() && this.has('portal') && this.can('patient.manage'));
   /** Opens visits, vitals and prescriptions. */
   readonly reads = computed(() => this.has('emr') && this.can('emr.view'));
   /** Writes visits. */
   readonly treats = computed(() => this.has('emr') && this.can('emr.write'));
+  /** Does the work of the front desk. Who only treats sees their own patients on Today; the calendar stays open to them. */
+  readonly desk = computed(() => this.schedules() && (!this.treats() || this.bills() || this.can('settings.manage')));
   /** Opens the tooth chart. */
   readonly charts = computed(() => this.reads() && this.has('dental'));
   readonly items = computed(() => (this.has('emr') || this.has('inventory')) && this.can('inventory.view'));
@@ -37,6 +43,8 @@ export class ClinicStore {
   readonly dispenses = computed(() => this.has('pharmacy') && this.can('pharmacy.dispense'));
   /** Opens invoices. */
   readonly bills = computed(() => this.has('billing') && this.can('billing.view'));
+  /** Takes the money for what the pharmacy hands out, without the rest of billing. */
+  readonly sells = computed(() => this.dispenses() && this.has('billing'));
   readonly finance = computed(() => this.has('billing') && this.can('report.finance'));
   /** Writes down what the clinic spends. */
   readonly spends = computed(() => this.has('expenses') && this.can('expense.manage'));

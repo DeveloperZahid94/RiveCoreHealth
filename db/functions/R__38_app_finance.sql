@@ -80,7 +80,7 @@ DECLARE v_t uuid := core.current_tenant(); v_b uuid[]; v_all boolean := core.has
 BEGIN
     PERFORM core.assert_tenant_readable();
     PERFORM core.assert_feature('billing');
-    IF NOT v_all THEN PERFORM core.assert_permission('billing.collect'); END IF;
+    IF NOT v_all AND NOT core.sells_goods() THEN PERFORM core.assert_permission('billing.collect'); END IF;
     v_b := core.report_branches(p_branch);
     RETURN (
         WITH moves AS (

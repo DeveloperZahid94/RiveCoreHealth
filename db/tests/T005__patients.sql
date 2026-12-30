@@ -131,9 +131,8 @@ BEGIN
     PERFORM sys.t_ok(app.document_list(p1) = '[]' AND app.patient_timeline_get(p1)::text !~ 'HbA1c', 'no clinical documents');
     PERFORM sys.t_fails(format('SELECT app.document_open(%L)', letter), 'not_found');
     PERFORM sys.t_fails(format('SELECT app.document_archive(%L)', letter), 'not_found');
-    PERFORM sys.t_fails(format('SELECT app.health_item_save(%L, NULL, NULL, %L)', p1, allergy), 'permission_denied');
-    PERFORM sys.t_fails(format('SELECT app.health_item_save(%L, %L, 1, %L)', p1, item, allergy || '{"kind":"alert"}'), 'permission_denied'); -- the stored kind counts
-    PERFORM sys.t_fails(format('SELECT app.no_known_allergies_set(%L, true)', p2), 'permission_denied');
+    PERFORM sys.t_fails(format('SELECT app.health_item_save(%L, NULL, NULL, %L)', p1, '{"kind":"condition","name":"Asthma"}'), 'permission_denied');
+    PERFORM sys.t_fails(format('SELECT app.health_item_save(%L, %L, 1, %L)', p1, item, allergy || '{"kind":"alert"}'), 'permission_denied'); -- the stored kind counts, and the desk ends no allergy
     PERFORM sys.t_fails(format('SELECT app.patient_merge(%L, %L)', p2, p1), 'permission_denied');
     PERFORM sys.t_fails('SELECT app.logo_set(NULL)', 'permission_denied');
     PERFORM app.health_item_save(p1, NULL, NULL, '{"kind":"alert","name":"Needs a wheelchair"}');

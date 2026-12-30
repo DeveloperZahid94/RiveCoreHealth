@@ -38,7 +38,7 @@ const EVENT: Record<TimelineEntry['kind'], string> = {
                     <span><strong>{{ h.name }}</strong>@if (h.detail) {<span class="rc-muted"> {{ h.detail }}</span>}</span>
                     @if (h.severity && h.severity !== 'unknown') {<span class="rc-badge" [class.rc-badge-danger]="h.severity === 'severe'">{{ severityLabel[h.severity] | t }}</span>}
                     @if (h.ended) {<span class="rc-badge">{{ 'staff.health.ended' | t }}</span>}
-                    @if (g.mayAdd) {<button type="button" class="rc-btn rc-btn-quiet" [attr.aria-label]="'staff.editLabel' | t: { name: h.name }" (click)="edit(g.kind, h)">{{ 'staff.edit' | t }}</button>}
+                    @if (g.mayAdd && (p.clinical || g.kind === 'alert')) {<button type="button" class="rc-btn rc-btn-quiet" [attr.aria-label]="'staff.editLabel' | t: { name: h.name }" (click)="edit(g.kind, h)">{{ 'staff.edit' | t }}</button>}
                   </li>
                 } @empty {<li class="rc-muted">{{ (g.kind === 'allergy' && p.noKnownAllergies ? 'staff.patient.noAllergies' : 'staff.health.nothing') | t }}</li>}
               </ul>

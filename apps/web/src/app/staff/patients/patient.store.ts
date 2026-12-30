@@ -17,6 +17,6 @@ export class PatientStore {
   readonly online = computed(() => this.clinic.online());
   /** The tooth chart and treatment plans. */
   readonly charts = computed(() => this.open() && this.clinic.charts() && this.clinic.can('emr.write'));
-  /** Allergies and the medical background. */
+  /** Allergies are added by who prepares a patient; the rest, and every change, by who reads the record. */
   readonly records = computed(() => this.open() && this.clinic.can('emr.vitals'));
 }

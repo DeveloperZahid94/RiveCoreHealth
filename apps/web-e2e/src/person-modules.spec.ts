@@ -15,6 +15,7 @@ test('the owner chooses which modules a person sees, and the server holds to it'
   await page.getByRole('textbox', { name: 'Email' }).fill(`rosa-${run}@example.test`);
   await page.getByRole('checkbox', { name: 'Receptionist' }).check();
   await expect(module('Billing')).toBeChecked();
+  await expect(module('Prepare patients')).toBeChecked();
   await expect(module('Stock')).not.toBeChecked();
   await module('Billing').uncheck();
   await module('Stock').check();

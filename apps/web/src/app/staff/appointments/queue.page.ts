@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, linkedSignal, resource, signal, viewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, inject, linkedSignal, resource, signal, viewChild } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { QueueAction, Ticket } from '@rivecore/contracts';
@@ -6,7 +6,7 @@ import { Alert, Icon, LoadState } from '@rivecore/ui';
 import { FormState, I18n, TranslatePipe } from '@rivecore/web-core';
 import { ClinicStore } from '../clinic.store';
 import { ClinicalApi } from '../clinical-api';
-import { VitalsDialog } from '../clinical/vitals-dialog';
+import { PrepareDialog } from '../clinical/prepare-dialog';
 import { BranchStore } from '../branch.store';
 import { onLiveChange } from '../live';
 import { SchedulingApi } from '../scheduling-api';
@@ -27,7 +27,7 @@ const STEPS: Record<Ticket['status'], Step[]> = {
 /** Who is here today, on every screen at once. */
 @Component({
   selector: 'rc-queue-page',
-  imports: [Alert, Icon, LoadState, RouterLink, ScreenLink, TranslatePipe, VitalsDialog],
+  imports: [Alert, Icon, LoadState, PrepareDialog, RouterLink, ScreenLink, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="rc-page-head">
@@ -58,8 +58,8 @@ const STEPS: Record<Ticket['status'], Step[]> = {
                   @if (x.status === 'left') {<span class="rc-badge">{{ 'staff.queue.left' | t }}</span>}
                   <div class="rc-row">
                     @if (x.visitId && store.reads()) {<a class="rc-btn" [routerLink]="['/visits', x.visitId]" [attr.aria-label]="('staff.consult.open' | t) + ': ' + x.patient.fullName">{{ 'staff.consult.open' | t }}</a>}
-                    @if (measures() && !x.endedAt && !x.patient.restricted) {<button type="button" class="rc-btn rc-btn-quiet" [attr.aria-label]="('staff.vitals.add' | t) + ': ' + x.patient.fullName" (click)="vitals()?.open(x.patient)">{{ 'staff.vitals.add' | t }}</button>}
-                    @for (s of steps[x.status]; track s.action; let first = $first) {<button type="button" class="rc-btn" [class.rc-btn-quiet]="!first" [disabled]="state.busy()" [attr.aria-label]="(s.label | t) + ': ' + x.patient.fullName" (click)="act(x, s.action)">{{ s.label | t }}</button>}
+                    @if (store.prepares() && !x.endedAt && !x.patient.restricted) {<button type="button" class="rc-btn" [class.rc-btn-primary]="!x.measured && !store.treats()" [attr.aria-label]="('staff.prepare.add' | t) + ': ' + x.patient.fullName" (click)="prepare().open(x)">{{ 'staff.prepare.add' | t }}</button>}
+                    @for (s of steps[x.status]; track s.action; let first = $first) {<button type="button" class="rc-btn" [class.rc-btn-quiet]="!first" [disabled]="state.busy()" [attr.aria-label]="(label(s) | t) + ': ' + x.patient.fullName" (click)="act(x, s.action)">{{ label(s) | t }}</button>}
                   </div>
                 </li>
               } @empty {<li class="rc-muted">{{ 'staff.queue.nobody' | t }}</li>}
@@ -68,7 +68,7 @@ const STEPS: Record<Ticket['status'], Step[]> = {
         }
       </div>
     }
-    @if (branch.id(); as b) {<rc-vitals-dialog [branchId]="b" (saved)="data.reload()" />}
+    <rc-prepare-dialog (saved)="data.reload()" />
   `,
   styles: `
     .next { margin-block-end: var(--rc-space-4); }
@@ -92,8 +92,9 @@ export default class QueuePage {
   protected readonly branch = inject(BranchStore);
   protected readonly store = inject(ClinicStore);
   private readonly clinical = inject(ClinicalApi);
-  protected readonly measures = computed(() => this.store.has('emr') && this.store.can('emr.vitals'));
-  protected readonly vitals = viewChild(VitalsDialog);
+  protected readonly prepare = viewChild.required(PrepareDialog);
+  /** The desk sends a patient in; only who treats starts a visit. */
+  protected label = (s: Step) => (this.store.treats() ? s.label : s.action === 'start' ? 'staff.queue.sendIn' : s.action === 'done' ? 'staff.queue.out' : s.label);
   protected readonly steps = STEPS;
   protected readonly state = new FormState(inject(FormBuilder).group({}));
   protected readonly data = resource({ params: () => this.branch.id(), loader: ({ params }) => this.api.queue(params) });
@@ -115,6 +116,12 @@ export default class QueuePage {
   });
 
   constructor() {
+    // Straight from the walk-in page: the patient is still at the desk.
+    const arrived = (history.state as { arrived?: Ticket } | null)?.arrived;
+    if (arrived) {
+      history.replaceState({ ...history.state, arrived: undefined }, '');
+      afterNextRender(() => this.prepare().open(arrived, true));
+    }
     onLiveChange(this.branch.id, ['queue.changed', 'visit.changed'], () => this.data.reload());
     const timer = setInterval(() => this.clock.set(Date.now()), 30_000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));

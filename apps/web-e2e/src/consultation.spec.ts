@@ -35,6 +35,7 @@ test('a visit from the queue to the signature', async ({ page, browser }) => {
   await heading(nadia, 'Walk-in');
   await nadia.getByRole('button', { name: 'Give a token' }).click();
   await expect(nadia.getByText('Token 1 for Maria Lopez')).toBeVisible();
+  await nadia.getByRole('dialog', { name: 'Prepare: Maria Lopez' }).getByRole('button', { name: 'Later' }).click();
   await nadia.getByRole('button', { name: 'Dismiss' }).last().click();
   await nadia.goto('/patients');
   await nadia.getByRole('link', { name: /Maria Lopez/ }).click();
@@ -43,10 +44,8 @@ test('a visit from the queue to the signature', async ({ page, browser }) => {
   await nadia.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await saved(nadia);
   await nadia.goto('/appointments/queue');
-  await nadia.getByRole('button', { name: 'Add vitals: Maria Lopez' }).click();
-  const measure = nadia.getByRole('dialog', { name: 'Vitals: Maria Lopez' });
-  await measure.getByRole('button', { name: 'Save' }).click();
-  await expect(measure.getByText('Enter at least one value.')).toBeVisible();
+  await nadia.getByRole('button', { name: 'Prepare: Maria Lopez' }).click();
+  const measure = nadia.getByRole('dialog', { name: 'Prepare: Maria Lopez' });
   for (const [name, value] of [['Blood pressure, upper', '128'], ['Blood pressure, lower', '82'], ['Temperature', '37.4'], ['Weight', '64.5'], ['Height', '168']]) await measure.getByLabel(name).fill(value);
   await expect(measure.getByText('Body mass index: 22.9')).toBeVisible();
   await sound(nadia);

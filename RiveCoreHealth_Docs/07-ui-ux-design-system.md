@@ -202,7 +202,8 @@ One frame for all three areas (`rc-welcome`): a stage with the name, a picture a
 Today is in tabs for people who have several jobs: Front desk, Money, Stock (for the pharmacy "Pharmacy and stock", and first). Somebody with one job sees no tabs. A clinician's own list stands above them. Figures are tiles that open where they come from; what waits for a call or an answer is one card beside the list, not a pile of notices.
 
 - Reception: today's appointments, arrivals, unconfirmed, outstanding balances arriving today.
-- Doctor: my queue, unsigned visits, follow-ups due.
+- Doctor: my queue with the reason for coming, who comes later today, unsigned visits, follow-ups due. The front desk's list is shown only to a doctor who also bills or manages the clinic.
+- Prepare: opens by itself after a check-in for who prepares patients, with "Later"; it stays in reach in the queue.
 - Pharmacist: to dispense, low stock, near expiry.
 - Owner: revenue today and month, appointments, no-show rate, top services, stock alerts.
 

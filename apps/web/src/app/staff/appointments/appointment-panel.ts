@@ -2,11 +2,12 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, type ElementRef, inject, input, output, resource, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import type { Appointment, TrailKind } from '@rivecore/contracts';
+import type { Appointment, Ticket, TrailKind } from '@rivecore/contracts';
 import { Alert, Field, Icon, InputDirective, LoadState } from '@rivecore/ui';
 import { ApiError, FormState, I18n, ToastService, TranslatePipe } from '@rivecore/web-core';
 import { DayPipe, OPEN, statusOf } from '../appointment-text';
 import { BranchStore } from '../branch.store';
+import { PrepareDialog } from '../clinical/prepare-dialog';
 import { ClinicalApi } from '../clinical-api';
 import { ClinicStore } from '../clinic.store';
 import { injectSaved } from '../forms';
@@ -23,7 +24,7 @@ const VIA = { staff: '', link: 'staff.trail.viaLink', portal: 'staff.trail.viaPo
 /** One appointment beside the calendar, with what can be done now. */
 @Component({
   selector: 'rc-appointment-panel',
-  imports: [Alert, DatePipe, DayPipe, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, SlotPicker, TranslatePipe],
+  imports: [Alert, DatePipe, DayPipe, Field, Icon, InputDirective, LoadState, PrepareDialog, ReactiveFormsModule, RouterLink, SlotPicker, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-card rc-stack', role: 'region', '[attr.aria-label]': 'heading()', '(keydown.escape)': 'closed.emit()' },
   templateUrl: './appointment-panel.html',
@@ -71,8 +72,17 @@ export class AppointmentPanel {
   private readonly picker = viewChild(SlotPicker);
   private readonly title = viewChild<ElementRef<HTMLElement>>('title');
   private focused = '';
+  /** Checked in just now: asked and measured while the patient is still at the desk. */
+  protected readonly arrived = signal<Ticket | null>(null);
+  private readonly prepare = viewChild<PrepareDialog>('prepare');
 
   constructor() {
+    effect(() => {
+      const ticket = this.arrived(), dialog = this.prepare();
+      if (!ticket || !dialog) return;
+      this.arrived.set(null);
+      dialog.open(ticket, true);
+    });
     effect(() => {
       this.id();
       this.mode.set('view');
@@ -123,6 +133,7 @@ export class AppointmentPanel {
     if (!ticket) return void this.data.reload();
     this.toasts.success(this.i18n.t('staff.token.given', { n: ticket.number, name: ticket.patient.fullName }));
     this.finish();
+    if (this.store.asksOnArrival(ticket)) this.arrived.set(ticket);
   }
   protected async cancel(a: Appointment): Promise<void> {
     const { reason, following } = this.form.getRawValue();

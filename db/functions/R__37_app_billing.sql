@@ -24,6 +24,12 @@ BEGIN
     PERFORM core.assert_permission('billing.view');
 END $$;
 
+-- Who hands out medicine takes the money for it: the invoices of the pharmacy, no others (docs 1.8).
+CREATE OR REPLACE FUNCTION core.sells_goods() RETURNS boolean
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$ SELECT core.has_feature('billing') AND core.has_feature('pharmacy') AND core.has_permission('pharmacy.dispense') $$;
+
 CREATE OR REPLACE FUNCTION core.billing_setting(p_name text) RETURNS text
 LANGUAGE sql STABLE
 SET search_path = pg_catalog, pg_temp
@@ -275,7 +281,7 @@ DECLARE v_t uuid := core.current_tenant();
 BEGIN
     PERFORM core.assert_tenant_readable();
     PERFORM core.assert_feature('billing');
-    IF NOT core.reads_bills() THEN PERFORM core.assert_permission('expense.manage'); END IF;
+    IF NOT (core.reads_bills() OR core.sells_goods()) THEN PERFORM core.assert_permission('expense.manage'); END IF;
     RETURN jsonb_build_object('discountLimit', core.billing_setting('discountLimit')::numeric, 'taxesIncluded', core.billing_setting('taxesIncluded')::boolean,
         'services', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'price', price::text, 'taxRateId', tax_rate_id) ORDER BY lower(name)), '[]') FROM clinic.services WHERE tenant_id = v_t AND archived_at IS NULL),
         'taxes', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'rate', rate::text) ORDER BY lower(name)), '[]') FROM bill.tax_rates WHERE tenant_id = v_t AND archived_at IS NULL),
@@ -379,13 +385,13 @@ SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
     v_t uuid := core.current_tenant(); v_branch uuid := (p_data ->> 'branchId')::uuid; v_patient uuid := (p_data ->> 'patientId')::uuid; v_amount numeric := (p_data ->> 'amount')::numeric;
-    m bill.payment_methods%ROWTYPE; i bill.invoices%ROWTYPE; x record; v_id uuid; v_number text;
+    m bill.payment_methods%ROWTYPE; i bill.invoices%ROWTYPE; x record; v_id uuid; v_number text; v_goods boolean := NOT core.has_permission('billing.collect') AND core.sells_goods();
 BEGIN
     PERFORM core.assert_tenant_writable();
     PERFORM core.assert_feature('billing');
-    PERFORM core.assert_permission('billing.collect');
+    IF NOT v_goods THEN PERFORM core.assert_permission('billing.collect'); END IF;
     PERFORM core.assert_branch(v_branch);
-    IF v_patient IS NOT NULL THEN PERFORM core.assert_patient_change(v_patient, 'billing.collect'); END IF;
+    IF v_patient IS NOT NULL THEN PERFORM core.assert_patient_change(v_patient, CASE WHEN v_goods THEN 'pharmacy.dispense' ELSE 'billing.collect' END); END IF;
     SELECT id INTO v_id FROM bill.payments WHERE tenant_id = v_t AND idempotency_key = p_key;
     IF FOUND THEN RETURN v_id; END IF;
     m := core.payment_method((p_data ->> 'methodId')::uuid);
@@ -394,7 +400,7 @@ BEGIN
         RAISE EXCEPTION 'The payment is not the sum of its parts' USING ERRCODE = 'RC422', HINT = 'payment_mismatch';
     END IF;
     FOR x IN SELECT (a ->> 'invoiceId')::uuid AS id, (a ->> 'amount')::numeric AS amount FROM jsonb_array_elements(p_data -> 'allocations') a ORDER BY 1 LOOP
-        SELECT * INTO i FROM bill.invoices WHERE tenant_id = v_t AND id = x.id AND patient_id IS NOT DISTINCT FROM v_patient FOR UPDATE;
+        SELECT * INTO i FROM bill.invoices WHERE tenant_id = v_t AND id = x.id AND patient_id IS NOT DISTINCT FROM v_patient AND (NOT v_goods OR (kind = 'pharmacy' AND branch_id = ANY (core.my_branch_ids()))) FOR UPDATE;
         IF NOT FOUND THEN PERFORM core.raise_stale(false, 'invoice'); END IF;
         PERFORM core.assert_issued(i);
         IF v_patient IS NULL THEN PERFORM core.assert_branch(i.branch_id); END IF; -- a customer of the pharmacy belongs to one branch
@@ -468,10 +474,10 @@ CREATE OR REPLACE FUNCTION app.invoice_get(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
-DECLARE v_t uuid := core.current_tenant(); i bill.invoices%ROWTYPE;
+DECLARE v_t uuid := core.current_tenant(); i bill.invoices%ROWTYPE; v_goods boolean := NOT core.reads_bills() AND core.sells_goods();
 BEGIN
-    PERFORM core.assert_reads_bills();
-    SELECT * INTO i FROM bill.invoices WHERE tenant_id = v_t AND id = p_id AND status <> 'void' AND branch_id = ANY (core.my_branch_ids());
+    IF v_goods THEN PERFORM core.assert_tenant_readable(); ELSE PERFORM core.assert_reads_bills(); END IF;
+    SELECT * INTO i FROM bill.invoices WHERE tenant_id = v_t AND id = p_id AND status <> 'void' AND branch_id = ANY (core.my_branch_ids()) AND (NOT v_goods OR kind = 'pharmacy');
     IF NOT FOUND THEN PERFORM core.raise_stale(false, 'invoice'); END IF;
     IF i.patient_id IS NOT NULL THEN PERFORM core.assert_patient_open(i.patient_id); END IF;
     RETURN core.invoice_line(i) || jsonb_build_object('version', i.version, 'taxesIncluded', i.taxes_included, 'practitionerId', i.practitioner_id, 'practitioner', core.practitioner_name(i.practitioner_id),
@@ -560,10 +566,11 @@ CREATE OR REPLACE FUNCTION app.payment_get(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
-DECLARE v_t uuid := core.current_tenant(); p bill.payments%ROWTYPE;
+DECLARE v_t uuid := core.current_tenant(); p bill.payments%ROWTYPE; v_goods boolean := NOT core.reads_bills() AND core.sells_goods();
 BEGIN
-    PERFORM core.assert_reads_bills();
-    SELECT * INTO p FROM bill.payments WHERE tenant_id = v_t AND id = p_id;
+    IF v_goods THEN PERFORM core.assert_tenant_readable(); ELSE PERFORM core.assert_reads_bills(); END IF;
+    SELECT * INTO p FROM bill.payments x WHERE tenant_id = v_t AND id = p_id AND (NOT v_goods OR (x.branch_id = ANY (core.my_branch_ids()) AND NOT EXISTS (
+        SELECT 1 FROM bill.payment_allocations a JOIN bill.invoices i ON i.tenant_id = v_t AND i.id = a.invoice_id WHERE a.tenant_id = v_t AND a.payment_id = x.id AND i.kind <> 'pharmacy')));
     IF NOT FOUND THEN PERFORM core.raise_stale(false, 'payment'); END IF;
     IF p.patient_id IS NOT NULL THEN PERFORM core.assert_patient_open(p.patient_id); ELSE PERFORM core.assert_branch(p.branch_id); END IF;
     RETURN jsonb_build_object('id', p.id, 'patientId', p.patient_id, 'number', p.number, 'method', p.method_name, 'reference', p.reference, 'amount', p.amount::text, 'head', p.head,

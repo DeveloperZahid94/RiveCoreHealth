@@ -102,11 +102,11 @@
   "staff.module.appointments": "Appointments",
   "staff.module.appointmentsText": "Calendar, queue and reminders",
   "staff.module.visits": "Visits and medical records",
-  "staff.module.visitsText": "Notes, diagnoses and prescriptions. Writing them needs the role Doctor or Nurse",
+  "staff.module.visitsText": "Notes, diagnoses and prescriptions. Writing them needs the role Doctor",
   "staff.module.billing": "Billing",
-  "staff.module.billingText": "Invoices and payments",
+  "staff.module.billingText": "All invoices and payments",
   "staff.module.pharmacy": "Pharmacy",
-  "staff.module.pharmacyText": "Hand out prescriptions and sell at the counter",
+  "staff.module.pharmacyText": "Hand out prescriptions, sell at the counter and take the money for it",
   "staff.module.stock": "Stock",
   "staff.module.stockText": "Medicines, materials, orders and deliveries",
   "staff.module.expenses": "Expenses",
@@ -498,5 +498,7 @@
   "staff.questions.is.phone": "Phone",
   "staff.questions.is.confirm": "Confirm",
   "staff.questions.is.confirmTitle": "Check and book",
-  "staff.questions.is.note": "Note for the clinic"
+  "staff.questions.is.note": "Note for the clinic",
+  "staff.module.preparation": "Prepare patients",
+  "staff.module.preparationText": "Reason for coming, allergies and vitals before the doctor. Without the medical records"
 }

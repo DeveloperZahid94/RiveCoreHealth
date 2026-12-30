@@ -57,6 +57,7 @@ export const ACTION_LABEL: Record<string, string> = {
   'appointment.check_in_undone': 'staff.log.appointmentCheckInUndone',
   'appointment.no_answer': 'staff.log.appointmentNoAnswer',
   'queue.added': 'staff.log.queueAdded',
+  'queue.prepared': 'staff.log.queuePrepared',
   'queue.call': 'staff.log.queueCall',
   'queue.skip': 'staff.log.queueSkip',
   'queue.return': 'staff.log.queueReturn',

@@ -31,7 +31,7 @@ import { StockApi } from '../stock-api';
         @if (patient(); as p) {<div class="rc-row"><span>{{ 'staff.pharmacy.for' | t }} <strong>{{ p.fullName }}</strong>&ngsp;<span class="rc-muted">{{ p.mrn }}</span></span><button type="button" class="rc-btn" (click)="who(null)">{{ 'staff.pharmacy.noPatient' | t }}</button></div>}
         @else {
           <p>{{ 'staff.pharmacy.anonymous' | t }}</p>
-          @if (store.can('patient.view')) {<details><summary class="rc-btn">{{ 'staff.pharmacy.choosePatient' | t }}</summary><rc-patient-finder [pick]="true" (picked)="who($event)" /></details>}
+          <details><summary class="rc-btn">{{ 'staff.pharmacy.choosePatient' | t }}</summary><rc-patient-finder [pick]="true" (picked)="who($event)" /></details>
         }
       </section>
       <form class="rc-card rc-stack" [formGroup]="form" (ngSubmit)="save()" novalidate>

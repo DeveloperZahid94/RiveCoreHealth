@@ -273,6 +273,8 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 
 **Tools for the Super Admin, requests, reviews and own booking questions** (SA-3, SA-9, SA-18 to SA-22, AT-12, NA-6, 5.3, 5.12), 30 December 2026: migrations V023 to V028, and the bootstrap file again (11.2). One sign-in per account. Before the first real clinic: the agreement must name the direct access of 6.6, and the legal review looks at reviews (5.12).
 
+**Who sees and does what** (EM-12, 1.8), 30 December 2026: migration V029. Reception prepares patients for the doctor; the pharmacist no longer sees the patients and bills of the clinic. A clinic that wants it otherwise ticks the module for that person.
+
 ## 9.6 First ten working days
 
 1. Create the Nx workspace with the API and the one web app.

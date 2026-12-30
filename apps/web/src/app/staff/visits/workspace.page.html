@@ -62,6 +62,7 @@
         <div class="rc-card"><rc-visit-view [visit]="v" /></div>
       } @else {
         <div class="rc-card rc-stack">
+          @if (v.reason) {<p>{{ 'staff.prepare.reason' | t }}: <strong>{{ v.reason }}</strong></p>}
           <div class="rc-row title"><h3>{{ 'staff.vitals.title' | t }}</h3>@if (store.can('emr.vitals')) {<button type="button" class="rc-btn" (click)="measure()"><rc-icon name="plus" />{{ 'staff.vitals.add' | t }}</button>}</div>
           @for (m of v.vitals; track m.id) {
             <div><p class="rc-muted">{{ m.measured.time }}, {{ m.by }}&ngsp;<button type="button" class="rc-btn rc-btn-quiet" [attr.aria-label]="'staff.consult.removeLabel' | t: { name: ('staff.vitals.title' | t) + ' ' + m.measured.time }" (click)="removeVitals(m)">{{ 'staff.consult.remove' | t }}</button></p>

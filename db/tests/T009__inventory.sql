@@ -37,7 +37,7 @@ DECLARE
     amox jsonb := '{"kind":"medicine","name":"Amoxil","strength":"500 mg","form":"capsule","medicineCode":"amoxicillin-500-mg-capsule","genericName":"Amoxicillin","prescriptionOnly":true,"unit":"capsule","packSize":10,"price":"0.50","barcode":"111"}';
     a uuid; b uuid; ao uuid; bo uuid; ab uuid; ab2 uuid; bb uuid; doc uuid; desk uuid; phil uuid; ina uuid; acc uuid; r jsonb; x jsonb; s text; f text; v int; k uuid; n int; today date := (now() AT TIME ZONE 'UTC')::date;
     bp uuid; bl uuid; b_sup uuid; b_item uuid; b_order uuid; b_doc uuid; b_disp uuid; b_rx uuid; b_batch uuid;
-    p1 uuid; loc uuid; shelf uuid; far uuid; sup uuid; i1 uuid; i2 uuid; i3 uuid; i4 uuid; ord uuid; oi uuid; d uuid; d2 uuid; visit uuid; rx uuid; l1 uuid; l2 uuid; b1 uuid; b2 uuid; inv uuid; method uuid; tax uuid; tr uuid;
+    p1 uuid; loc uuid; shelf uuid; far uuid; sup uuid; i1 uuid; i2 uuid; i3 uuid; i4 uuid; ord uuid; oi uuid; d uuid; d2 uuid; d3 uuid; pay uuid; visit uuid; rx uuid; l1 uuid; l2 uuid; b1 uuid; b2 uuid; inv uuid; method uuid; tax uuid; tr uuid;
 BEGIN
     PERFORM set_config('app.platform_admin_id', '00000000-0000-7000-8000-0000000000f9', true);
     a := plat.tenant_create(base || '{"name":"Alpha","slug":"t009-alpha","ownerEmail":"a@t009.test"}', sys.t_h('9a')) ->> 'id';
@@ -213,7 +213,7 @@ BEGIN
     PERFORM sys.t_ok(r = app.counter_sale_create(k, x) AND r ->> 'paymentId' IS NOT NULL, 'the same sale again');
     PERFORM sys.t_ok(app.invoice_get((r ->> 'invoiceId')::uuid) ->> 'status' = 'paid' AND app.invoice_get((r ->> 'invoiceId')::uuid) -> 'patient' = 'null' AND app.invoice_get((r ->> 'invoiceId')::uuid) ->> 'total' = '2.20', 'paid at once');
     PERFORM sys.t_ok(app.payment_get((r ->> 'paymentId')::uuid) ->> 'amount' = '2.20', 'with a receipt');
-    PERFORM sys.t_ok(app.invoice_list(ab, 'all', '', NULL) #> '{rows,0,patient}' = 'null' AND app.dispensation_list(ab, '', NULL) #> '{rows,0,patient}' = 'null' AND jsonb_array_length(app.dispensation_list(ab, 'maria', NULL) -> 'rows') = 2, 'in the lists');
+    PERFORM sys.t_ok(app.dispensation_list(ab, '', NULL) #> '{rows,0,patient}' = 'null' AND jsonb_array_length(app.dispensation_list(ab, 'maria', NULL) -> 'rows') = 2, 'in the lists');
     inv := r ->> 'invoiceId';
 
     -- ---- Coming back (PH-8): stock and credit note, not more than was handed out.
@@ -289,6 +289,25 @@ BEGIN
     PERFORM sys.t_as(a, acc);
     PERFORM app.stock_get(ab, 'all', '', 0);
     PERFORM sys.t_fails(format('SELECT app.adjustment_post(gen_random_uuid(), %L)', x), 'permission_denied');
+
+    -- ---- A pharmacist: customers by name, the pharmacy's own invoices, their own takings. Nothing of the desk.
+    PERFORM sys.t_as(a, phil);
+    PERFORM sys.t_ok(NOT (app.tenant_get() #> '{user,permissions}') ?| ARRAY['patient.view', 'billing.view', 'billing.create', 'billing.collect', 'appointment.manage', 'emr.view', 'emr.vitals'], 'no other module');
+    PERFORM sys.t_ok(app.patient_search('', 0) -> 'rows' = '[]' AND app.patient_search(left(pat ->> 'fullName', 2), 0) -> 'rows' = '[]' AND app.patient_search(pat ->> 'fullName', 0) #>> '{rows,0,id}' = p1::text, 'found by name, not leafed through');
+    PERFORM sys.t_fails(format('SELECT app.patient_get(%L)', p1), 'permission_denied');
+    PERFORM sys.t_fails(format('SELECT app.invoice_list(%L, ''all'', NULL, NULL)', ab), 'permission_denied');
+    PERFORM sys.t_fails(format('SELECT app.patient_billing_get(%L)', p1), 'permission_denied');
+    PERFORM sys.t_ok((app.report_collections(ab, today, today) ->> 'onlyMine')::boolean AND app.report_collections(ab, today, today) ->> 'taken' = '2.20', 'what they took');
+    PERFORM sys.t_as(a, ao);
+    d3 := app.invoice_save(NULL, NULL, gen_random_uuid(), jsonb_build_object('branchId', ab, 'patientId', p1, 'items', jsonb_build_array(jsonb_build_object('name', 'Consultation', 'quantity', 1, 'unitPrice', '40', 'discount', '0')))) ->> 'id';
+    PERFORM app.invoice_issue(d3, (app.invoice_get(d3) ->> 'version')::int);
+    pay := app.payment_record(gen_random_uuid(), jsonb_build_object('branchId', ab, 'patientId', p1, 'methodId', method, 'amount', '1', 'allocations', jsonb_build_array(jsonb_build_object('invoiceId', d3, 'amount', '1'))));
+    PERFORM sys.t_as(a, phil);
+    PERFORM sys.t_fails(format('SELECT app.invoice_get(%L)', d3), 'not_found');
+    PERFORM sys.t_fails(format('SELECT app.payment_get(%L)', pay), 'not_found');
+    PERFORM sys.t_fails(format('SELECT app.payment_record(gen_random_uuid(), %L)', jsonb_build_object('branchId', ab, 'patientId', p1, 'methodId', method, 'amount', '1', 'allocations', jsonb_build_array(jsonb_build_object('invoiceId', d3, 'amount', '1')))), 'not_found');
+    -- What was handed out on a prescription is paid at the pharmacy.
+    PERFORM sys.t_ok(app.payment_record(gen_random_uuid(), jsonb_build_object('branchId', ab, 'patientId', p1, 'methodId', method, 'amount', '1', 'allocations', jsonb_build_array(jsonb_build_object('invoiceId', app.dispensation_get(d) ->> 'invoiceId', 'amount', '1')))) IS NOT NULL, 'their own invoice');
 
     -- ---- Another clinic's ids, one by one (T-6).
     PERFORM sys.t_as(a, ao);

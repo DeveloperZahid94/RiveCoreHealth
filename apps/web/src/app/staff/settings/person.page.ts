@@ -95,7 +95,7 @@ export default class PersonPage {
   protected setModule(code: ModuleCode, on: boolean): void {
     const all = this.modules(), wanted = new Map(this.access.controls.modules.value.map((d) => [d.code, d.on]));
     wanted.set(code, on);
-    // Appointments, visits, billing and the pharmacy work with patients: they come and go together.
+    // Appointments, preparing, visits and billing work with patients: they come and go together.
     if (on && all.find((m) => m.code === code)?.needsPatients) wanted.set('patients', true);
     if (!on && code === 'patients') all.filter((m) => m.needsPatients && m.on).forEach((m) => wanted.set(m.code, false));
     this.setModules([...wanted].map(([c, value]) => ({ code: c, on: value })));

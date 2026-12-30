@@ -23,7 +23,7 @@ Sara has a toothache and visits Smile Dental.
 | 1. Book | Sara | Picks a service and a time on her phone, enters her email and types the code she is sent. The time is kept for her for five minutes while she finishes |
 | 2. Remind | System | Emails her before the visit, with a link to confirm |
 | 3. Arrive | Reception | Clicks "Check in". Sara gets queue number 7 |
-| 4. Measure | Nurse | Enters blood pressure and temperature |
+| 4. Prepare | Reception or nurse | Asks why Sara came and about allergies, enters blood pressure and temperature. The dentist sees it at once |
 | 5. Treat | Dentist | Opens the visit, marks decay on tooth 36, records the filling and writes notes. The notes save themselves |
 | 6. Prescribe | Dentist | Chooses amoxicillin. The system warns that Sara is allergic to penicillin, so the dentist picks another medicine |
 | 7. Sign | Dentist | Signs the visit. It is now locked |
@@ -63,8 +63,8 @@ A person can have several roles. In a small clinic the owner is often also the d
 | Admin, Branch Manager | Setup, staff, reports; the manager only for their own branches | Read medical notes |
 | Doctor, Dentist | Visits, prescriptions, treatment plans | See the clinic's finances |
 | Nurse | Vitals, allergies, medical background | Sign visits or prescribe |
-| Receptionist | Patients, appointments, bills | Read medical notes |
-| Pharmacist | Hand out medicine, pharmacy stock | Read visit notes |
+| Receptionist | Patients, appointments, bills; prepares patients: reason, allergies, vitals | Read medical notes |
+| Pharmacist | Hand out medicine and take the money for it, pharmacy stock | See the list of patients, visit notes or the bills of visits |
 | Inventory Manager | Orders, deliveries, stock corrections | See patients |
 | Cashier | Invoices and payments | Give refunds |
 | Accountant | Financial reports, expenses | See patients |
@@ -81,7 +81,7 @@ A person can have several roles. In a small clinic the owner is often also the d
 
 **Example: adding Rosa at reception.** The owner opens Settings, Staff, Add person, and enters her name, email and role. For the first sign-in there are two ways: an invitation by email, or a temporary password that is shown once and handed over. With a temporary password Rosa has to choose her own before anything opens. The page shows "4 of 15 places in your plan are used"; when all places are taken, nobody can be added until somebody is made inactive or deleted, or the Super Admin raises the limit.
 
-**Example: what Rosa sees.** Her role Receptionist ticks Patients, Appointments and Billing. The owner unticks Billing, because the cashier does that, and ticks Stock. Rosa's menu now shows Stock and no Billing, and the server refuses her invoices too. The list of staff says "Without Billing" and "With Stock".
+**Example: what Rosa sees.** Her role Receptionist ticks Patients, Appointments, Prepare patients and Billing. The owner unticks Billing, because the cashier does that, and ticks Stock. Rosa's menu now shows Stock and no Billing, and the server refuses her invoices too. The list of staff says "Without Billing" and "With Stock".
 
 **Example: Rosa leaves.** If she is away for some months, the owner makes her inactive: she cannot sign in, and her place in the plan is free. If she does not come back, the owner deletes her. She disappears from the lists, but the payments she took still show her name.
 

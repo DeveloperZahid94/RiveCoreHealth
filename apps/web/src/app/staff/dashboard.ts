@@ -1,11 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, resource, signal, viewChild } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import type { AppointmentLine } from '@rivecore/contracts';
+import type { AppointmentLine, Ticket } from '@rivecore/contracts';
 import { Alert, Avatar, EmptyState, Icon, LoadState, Stat } from '@rivecore/ui';
 import { FormState, I18n, ToastService, TranslatePipe } from '@rivecore/web-core';
 import { statusOf } from './appointment-text';
 import { BranchStore } from './branch.store';
+import { PrepareDialog } from './clinical/prepare-dialog';
+import { ClinicStore } from './clinic.store';
 import { onLiveChange } from './live';
 import { SchedulingApi } from './scheduling-api';
 import { TodoList } from './todo-list';
@@ -13,7 +15,7 @@ import { TodoList } from './todo-list';
 /** The day at the front desk: how it goes, who comes next, what waits to be done. */
 @Component({
   selector: 'rc-dashboard',
-  imports: [Alert, Avatar, EmptyState, Icon, LoadState, RouterLink, Stat, TodoList, TranslatePipe],
+  imports: [Alert, Avatar, EmptyState, Icon, LoadState, PrepareDialog, RouterLink, Stat, TodoList, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
@@ -45,6 +47,7 @@ import { TodoList } from './todo-list';
       }
       </div><rc-todo-list [remind]="d.toRemind" [recalls]="d.recallsDue" /></div>
     }
+    @defer (when arrived()) {<rc-prepare-dialog #prepare />}
   `,
   styles: `
     ul { margin: 0; padding: 0; list-style: none; }
@@ -62,12 +65,22 @@ export class DashboardView {
   private readonly toasts = inject(ToastService);
   private readonly i18n = inject(I18n);
   protected readonly branch = inject(BranchStore);
+  private readonly store = inject(ClinicStore);
   protected readonly statusOf = statusOf;
   protected readonly data = resource({ params: () => this.branch.id(), loader: ({ params }) => this.api.dashboard(params) });
   protected readonly state = new FormState(inject(FormBuilder).group({}));
   protected readonly busy = signal('');
+  /** Checked in just now: asked and measured while the patient is still at the desk. */
+  protected readonly arrived = signal<Ticket | null>(null);
+  private readonly prepare = viewChild<PrepareDialog>('prepare');
 
   constructor() {
+    effect(() => {
+      const ticket = this.arrived(), dialog = this.prepare();
+      if (!ticket || !dialog) return;
+      this.arrived.set(null);
+      dialog.open(ticket, true);
+    });
     onLiveChange(this.branch.id, ['appointment.changed', 'queue.changed'], () => this.data.reload());
   }
   protected async checkIn(a: AppointmentLine): Promise<void> {
@@ -76,5 +89,6 @@ export class DashboardView {
     this.busy.set('');
     if (ticket) this.toasts.success(this.i18n.t('staff.token.given', { n: ticket.number, name: ticket.patient.fullName }));
     this.data.reload();
+    if (ticket && this.store.asksOnArrival(ticket)) this.arrived.set(ticket);
   }
 }

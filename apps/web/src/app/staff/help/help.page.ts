@@ -10,7 +10,7 @@ interface Topic { id: string; title: string; lines: string[]; show?: (s: ClinicS
 /** Short answers to "how do I", in the order of a day. Only what this person can use is shown. */
 const TOPICS: Topic[] = [
   { id: 'today', title: 'staff.help.today', lines: ['staff.help.today1', 'staff.help.today2', 'staff.help.today3'] },
-  { id: 'appointments', title: 'staff.help.appointments', lines: ['staff.help.appointments1', 'staff.help.appointments2', 'staff.help.appointments3', 'staff.help.appointments4', 'staff.help.appointments5'], show: (s) => s.schedules() },
+  { id: 'appointments', title: 'staff.help.appointments', lines: ['staff.help.appointments1', 'staff.help.appointments2', 'staff.help.appointments3', 'staff.help.appointments4', 'staff.help.appointments5', 'staff.help.appointments6'], show: (s) => s.schedules() },
   { id: 'patients', title: 'staff.help.patients', lines: ['staff.help.patients1', 'staff.help.patients2', 'staff.help.patients3', 'staff.help.patients4'], show: (s) => s.can('patient.view') },
   { id: 'visits', title: 'staff.help.visits', lines: ['staff.help.visits1', 'staff.help.visits2', 'staff.help.visits3', 'staff.help.visits4'], show: (s) => s.has('emr') && s.can('emr.view') },
   { id: 'dental', title: 'staff.help.dental', lines: ['staff.help.dental1', 'staff.help.dental2', 'staff.help.dental3'], show: (s) => s.charts() },

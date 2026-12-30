@@ -124,7 +124,7 @@ BEGIN
     SELECT string_agg(p.proname, ', ' ORDER BY p.proname) INTO v FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
      WHERE n.nspname = 'app' AND p.provolatile = 'v' AND NOT 'app.' || p.proname = ANY (v_safe)
        -- Reading that leaves a trace in the access log or the audit log:
-       AND p.proname <> ALL ('{patient_timeline_get,document_list,patient_visits_get,encounter_get,patient_get,document_open,dental_chart_get,treatment_plan_get,prescription_get,dispense_get,report_export,log_export}'::text[])
+       AND p.proname <> ALL ('{preparation_get,patient_timeline_get,document_list,patient_visits_get,encounter_get,patient_get,document_open,dental_chart_get,treatment_plan_get,prescription_get,dispense_get,report_export,log_export}'::text[])
        -- The owner's own decisions, also while the clinic is limited; a guest is never the owner:
        AND p.proname <> ALL ('{support_answer,export_request,export_open}'::text[])
        -- Asking our support for help is possible while the account is read-only; these refuse a guest themselves:

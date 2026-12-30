@@ -1,7 +1,7 @@
 import { type Request, Router } from 'express';
 import {
   addendumSchema, allergyCheckInputSchema, allergyCheckSchema, encounterSaveSchema, encounterSchema, encounterSignSchema, encounterStartSchema, favouriteSchema, fileRefSchema, icd10Schema, letterInputSchema,
-  medicineSchema, myWorkSchema, patientVisitsSchema, prescriptionDocumentSchema, prescriptionSchema, reasonSchema, rxIssueSchema, rxLineInputSchema, rxReportQuerySchema, rxReportSchema, rxSaveSchema, savedSchema,
+  medicineSchema, myWorkSchema, patientVisitsSchema, preparationInputSchema, preparationSchema, prescriptionDocumentSchema, prescriptionSchema, reasonSchema, rxIssueSchema, rxLineInputSchema, rxReportQuerySchema, rxReportSchema, rxSaveSchema, savedSchema,
   searchTextSchema, templateInputSchema, templateSchema, templateUpdateSchema, versionSchema, vitalsSaveSchema,
 } from '@rivecore/contracts';
 import { idParam } from '../../common/http';
@@ -67,6 +67,15 @@ export function clinicalRoutes(db: Database, files: FileStore) {
     const id = idParam(req);
     const { branchId, values } = vitalsSaveSchema.parse(req.body);
     res.status(201).json({ id: await run(req, (call) => call('app.vitals_save', id, branchId, values)) });
+  });
+  router.get('/queue/:id/preparation', async (req, res) => {
+    const id = idParam(req);
+    res.json(preparationSchema.parse(await run(req, (call) => call('app.preparation_get', id))));
+  });
+  router.post('/queue/:id/preparation', async (req, res) => {
+    const id = idParam(req), input = preparationInputSchema.parse(req.body);
+    await run(req, (call) => call('app.preparation_save', id, input));
+    res.status(204).end();
   });
   router.post('/vitals/:id/void', async (req, res) => {
     const id = idParam(req);

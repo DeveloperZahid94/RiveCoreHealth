@@ -6,6 +6,8 @@ import patients from '../patients/en.json';
 import en from './en.json';
 
 const creates = allowed((s) => s.can('billing.create'));
+/** The pharmacy opens the invoices it made; the database refuses any other. */
+const opens = allowed((s) => s.bills() || s.sells());
 
 const routes: Routes = [
   {
@@ -14,6 +16,7 @@ const routes: Routes = [
     children: [
       {
         path: '',
+        canActivate: [allowed((s) => s.bills() || s.can('report.finance'))],
         loadComponent: () => import('./billing.page'),
         children: [
           { path: '', pathMatch: 'full', canActivate: [allowed((s) => s.bills())], loadComponent: () => import('./work.page') },
@@ -23,9 +26,9 @@ const routes: Routes = [
         ],
       },
       { path: 'new', canActivate: [creates], loadComponent: () => import('./new-invoice.page') },
-      { path: 'receipt/:id', canActivate: [allowed((s) => s.bills())], loadComponent: () => import('./receipt.page') },
-      { path: ':id', pathMatch: 'full', canActivate: [allowed((s) => s.bills())], canDeactivate: [mayLeave], loadComponent: () => import('./invoice.page') },
-      { path: ':id/print', canActivate: [allowed((s) => s.bills())], loadComponent: () => import('./invoice-print.page') },
+      { path: 'receipt/:id', canActivate: [opens], loadComponent: () => import('./receipt.page') },
+      { path: ':id', pathMatch: 'full', canActivate: [opens], canDeactivate: [mayLeave], loadComponent: () => import('./invoice.page') },
+      { path: ':id/print', canActivate: [opens], loadComponent: () => import('./invoice-print.page') },
     ],
   },
 ];

@@ -48,5 +48,6 @@
   "staff.pharmacy.atMost": "At most {n} {unit}",
   "staff.pharmacy.reason": "Reason",
   "staff.pharmacy.useBefore": "use before {day}",
-  "staff.pharmacy.children": "Keep out of the reach of children."
+  "staff.pharmacy.children": "Keep out of the reach of children.",
+  "staff.pharmacy.takings": "My takings"
 }

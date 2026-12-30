@@ -64,5 +64,15 @@
   "staff.consult.addendum": "Addendum",
   "staff.consult.signedBy": "Signed by {name}, {when}",
   "staff.consult.open": "Open visit",
-  "staff.consult.start": "Start visit"
+  "staff.consult.start": "Start visit",
+  "staff.consult.remove": "Remove",
+  "staff.consult.removeLabel": "Remove {name}",
+  "staff.prepare.add": "Prepare",
+  "staff.prepare.of": "Prepare: {name}",
+  "staff.prepare.reason": "Reason for coming",
+  "staff.prepare.reasonHint": "In the patient's words. The doctor sees it with the visit.",
+  "staff.prepare.allergies": "New allergies",
+  "staff.prepare.allergiesHint": "Ask every time. Separate several with a comma.",
+  "staff.prepare.none": "Asked: no known allergies",
+  "staff.prepare.later": "Later"
 }

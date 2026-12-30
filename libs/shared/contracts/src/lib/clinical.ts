@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { optionalText } from './clinic';
-import { FIELD_TYPES, FREQUENCIES, LETTER_KINDS, PRESCRIPTION_STATUSES, ROUTES, SEXES, TOOTH_SURFACES } from './codes';
+import { FIELD_TYPES, FREQUENCIES, LETTER_KINDS, PRESCRIPTION_STATUSES, ROUTES, SEVERITIES, SEXES, TOOTH_SURFACES } from './codes';
 import { patientLineSchema } from './patient';
 import { rxDentalSchema, rxPaperSchema } from './rx';
 import { ticketSchema } from './scheduling';
@@ -55,6 +55,17 @@ export const vitalsSchema = z.object({
   systolic: value, diastolic: value, pulse: value, temperatureC: value, breaths: value, spo2: value, weightKg: value, heightCm: value, headCm: value, glucose: value, pain: value,
 });
 export type Vitals = z.infer<typeof vitalsSchema>;
+
+/** Before the doctor: reason, allergies, vitals. Reception does it without the medical records (EM-12). */
+export const preparationInputSchema = z.object({
+  reason: optionalText(300), /** Only new ones. */ allergies: z.array(z.object({ name: label(200), severity: z.enum(SEVERITIES) })).max(10).default([]),
+  /** Null: not asked. */ noKnownAllergies: z.boolean().nullable().default(null), /** Null: nothing was measured. */ vitals: vitalsInputSchema.nullable().default(null),
+});
+export type PreparationInput = z.input<typeof preparationInputSchema>;
+export const preparationSchema = z.object({
+  reason: text, noKnownAllergies: z.boolean(), allergies: z.array(z.object({ id: z.uuid(), name: z.string(), severity: z.enum(SEVERITIES).nullable() })), /** Since the patient arrived. */ vitals: z.array(vitalsSchema),
+});
+export type Preparation = z.infer<typeof preparationSchema>;
 
 // ---- Prescriptions
 export const rxLineInputSchema = z.object({
@@ -135,7 +146,7 @@ export const encounterSchema = z.object({
   /** Entered well after the visit: both times are shown (C-12). */
   enteredLater: z.boolean(), signed: moment.nullable(), signedBy: text, writer: z.string(),
   /** This person is the one who writes it now. */
-  writing: z.boolean(), mine: z.boolean(), answers: z.record(z.string(), answer),
+  writing: z.boolean(), mine: z.boolean(), /** Why the patient came, written down at the desk. */ reason: text, answers: z.record(z.string(), answer),
   template: z.object({ id: z.uuid(), name: z.string(), number: count, definition: definitionSchema }).nullable(),
   diagnoses: z.array(z.object({ name: z.string(), icd10: text })), procedures: z.array(z.object({ serviceId: z.uuid(), service: z.string(), quantity: count, note: text, tooth: count.nullable(), surfaces: z.array(z.enum(TOOTH_SURFACES)), planItemId: z.uuid().nullable(), toothText: text })),
   vitals: z.array(vitalsSchema), prescriptions: z.array(prescriptionSchema), addenda: z.array(z.object({ id: z.uuid(), body: z.string(), by: z.string(), at: moment })), letters: z.array(letterSchema),
@@ -152,6 +163,8 @@ export type PatientVisits = z.infer<typeof patientVisitsSchema>;
 export const myWorkSchema = z.object({
   /** The signed-in person sees patients. */
   practitioner: z.boolean(), queue: z.array(ticketSchema),
+  /** Still to come today. */
+  later: z.array(z.object({ id: z.uuid(), patient: patientLineSchema, time: z.string(), service: text })),
   unsigned: z.array(z.object({ id: z.uuid(), patient: patientLineSchema, visit: moment, branch: z.string() })),
   followUps: z.array(z.object({ id: z.uuid(), patient: patientLineSchema, reason: text, dueOn: z.string() })),
 });

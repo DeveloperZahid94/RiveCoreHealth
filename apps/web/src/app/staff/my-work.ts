@@ -23,9 +23,13 @@ import { onLiveChange } from './live';
       <div class="lists">
         <section class="rc-card rc-stack" aria-labelledby="m-queue"><h2 id="m-queue">{{ 'staff.work.queue' | t }}</h2>
           <ul>@for (x of d.queue; track x.id) {
-            <li><span><strong>{{ x.number }} · {{ x.patient.fullName }}</strong><br /><span class="rc-muted">{{ x.service }}@if (x.measured) { {{ 'staff.work.measured' | t }}}</span></span>
+            <li><span><strong>{{ x.number }} · {{ x.patient.fullName }}</strong><br /><span class="rc-muted">{{ x.service }}@if (x.measured) { {{ 'staff.work.measured' | t }}}</span>@if (x.note) {<br />{{ 'staff.work.reason' | t: { reason: x.note } }}}</span>
               <button type="button" class="rc-btn" [disabled]="state.busy()" [attr.aria-label]="((x.visitId ? 'staff.open' : 'staff.work.start') | t) + ': ' + x.patient.fullName" (click)="open(x)">{{ (x.visitId ? 'staff.open' : 'staff.work.start') | t }}</button></li>
           } @empty {<li class="rc-muted">{{ 'staff.work.nobody' | t }}</li>}</ul></section>
+        @if (d.later.length) {
+          <section class="rc-card rc-stack" aria-labelledby="m-later"><h2 id="m-later">{{ 'staff.work.later' | t }}</h2>
+            <ul>@for (x of d.later; track x.id) {<li><span><strong>{{ x.time }}</strong>&ngsp;<a [routerLink]="['/patients', x.patient.id]">{{ x.patient.fullName }}</a><br /><span class="rc-muted">{{ x.service }}</span></span></li>}</ul></section>
+        }
         @if (d.unsigned.length) {
           <section class="rc-card rc-stack" aria-labelledby="m-unsigned"><h2 id="m-unsigned">{{ 'staff.work.unsigned' | t }}</h2>
             <ul>@for (x of d.unsigned; track x.id) {<li><span><a [routerLink]="['/visits', x.id]">{{ x.patient.fullName }}</a><br /><span class="rc-muted">{{ x.visit.day | day }}, {{ x.visit.time }}</span></span></li>}</ul></section>
@@ -51,7 +55,7 @@ export class MyWorkView {
   protected readonly state = new FormState(inject(FormBuilder).group({}));
 
   constructor() {
-    onLiveChange(this.branch.id, ['queue.changed', 'visit.changed'], () => this.data.reload());
+    onLiveChange(this.branch.id, ['appointment.changed', 'queue.changed', 'visit.changed'], () => this.data.reload());
   }
   protected open = (x: Ticket) => this.state.submit(() => this.api.open({ ticketId: x.id }));
 }

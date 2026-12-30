@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '@rivecore/web-core';
 import { Tab } from '@rivecore/ui';
+import { ClinicStore } from '../clinic.store';
 
 @Component({
   selector: 'rc-pharmacy-page',
@@ -15,5 +16,8 @@ import { Tab } from '@rivecore/ui';
   `,
 })
 export default class PharmacyPage {
-  protected readonly pages = [{ label: 'staff.pharmacy.queue', link: '/pharmacy' }, { label: 'staff.pharmacy.sale', link: '/pharmacy/sale' }, { label: 'staff.pharmacy.given', link: '/pharmacy/given' }];
+  private readonly store = inject(ClinicStore);
+  protected readonly pages = [{ label: 'staff.pharmacy.queue', link: '/pharmacy' }, { label: 'staff.pharmacy.sale', link: '/pharmacy/sale' }, { label: 'staff.pharmacy.given', link: '/pharmacy/given' },
+    // Who has Billing counts the drawer there.
+    ...(this.store.sells() && !this.store.can('billing.collect') ? [{ label: 'staff.pharmacy.takings', link: '/pharmacy/takings' }] : [])];
 }

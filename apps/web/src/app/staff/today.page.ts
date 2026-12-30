@@ -38,10 +38,10 @@ import { TodoList } from './todo-list';
       @if (store.managesClinic() && !clinic.setupDone) {
         <rc-setup-checklist />
         @if (store.online()) {<rc-todo-list />}
-      } @else if (store.schedules() || store.bills() || store.stocks()) {
+      } @else if (store.desk() || store.bills() || store.stocks()) {
         <!-- One part at a time: who is at the desk does not read past the money, and the other way round. -->
         <rc-tabs [label]="'staff.today.parts' | t">
-          @if (store.schedules()) {<rc-tab-page key="day" [label]="'staff.today.partDay' | t"><rc-dashboard /></rc-tab-page>}
+          @if (store.desk()) {<rc-tab-page key="day" [label]="'staff.today.partDay' | t"><rc-dashboard /></rc-tab-page>}
           @if (store.dispenses()) {<rc-tab-page key="stock" [label]="'staff.today.partPharmacy' | t"><rc-stock-today /></rc-tab-page>}
           @if (store.bills()) {<rc-tab-page key="money" [label]="'staff.today.partMoney' | t"><rc-billing-today /></rc-tab-page>}
           @if (store.stocks() && !store.dispenses()) {<rc-tab-page key="stock" [label]="'staff.nav.stock' | t"><rc-stock-today /></rc-tab-page>}

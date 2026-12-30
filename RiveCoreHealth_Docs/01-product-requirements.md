@@ -210,6 +210,7 @@ Requirement IDs are used in the delivery plan and in test names.
 | EM-9 | Print or share: prescription, visit summary, medical certificate, referral letter |
 | EM-10 | Follow-up: book the next appointment from the visit |
 | EM-11 | Clinical templates: clinics copy and edit pack templates; versions are kept |
+| EM-12 | Prepare a patient: reason for coming, allergies and vitals are asked at the desk or by the nurse, and the doctor sees them. This gives no access to the medical records |
 
 ### Dental (DN)
 
@@ -365,13 +366,13 @@ Checks use permission codes, never role names. v1 ships fixed roles; custom role
 | `branch.all` | ✓ | ✓ | | | | | | | | ✓ |
 | `settings.manage` | ✓ | ✓ | branch | | | | | | | |
 | `staff.manage` | ✓ | ✓ | branch | | | | | | | |
-| `patient.view` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | | ✓ | |
+| `patient.view` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | | | ✓ | |
 | `patient.manage` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | | | | |
 | `patient.merge` | ✓ | ✓ | | | | | | | | |
 | `appointment.manage` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | | | | |
 | `appointment.overbook` | ✓ | ✓ | ✓ | ✓ | | | | | | |
 | `emr.view` | ✓ | | | ✓ | ✓ | | | | | |
-| `emr.vitals` | | | | ✓ | ✓ | | | | | |
+| `emr.vitals` | | | | ✓ | ✓ | ✓ | | | | |
 | `emr.write` | | | | ✓ | | | | | | |
 | `emr.sign` | | | | ✓ | | | | | | |
 | `rx.write` | | | | ✓ | | | | | | |
@@ -380,9 +381,9 @@ Checks use permission codes, never role names. v1 ships fixed roles; custom role
 | `inventory.view` | ✓ | ✓ | ✓ | | | | ✓ | ✓ | | ✓ |
 | `inventory.manage` | ✓ | ✓ | | | | | ✓ | ✓ | | |
 | `inventory.adjust` | ✓ | ✓ | | | | | | ✓ | | |
-| `billing.view` | ✓ | ✓ | ✓ | | | ✓ | ✓ | | ✓ | ✓ |
-| `billing.create` | ✓ | ✓ | ✓ | | | ✓ | ✓ | | ✓ | |
-| `billing.collect` | ✓ | ✓ | ✓ | | | ✓ | ✓ | | ✓ | |
+| `billing.view` | ✓ | ✓ | ✓ | | | ✓ | | | ✓ | ✓ |
+| `billing.create` | ✓ | ✓ | ✓ | | | ✓ | | | ✓ | |
+| `billing.collect` | ✓ | ✓ | ✓ | | | ✓ | | | ✓ | |
 | `billing.discount` | ✓ | ✓ | ✓ | | | | | | | |
 | `billing.refund` | ✓ | ✓ | | | | | | | | |
 | `expense.manage` | ✓ | ✓ | branch | | | | | | | ✓ |
@@ -398,11 +399,11 @@ Checks use permission codes, never role names. v1 ships fixed roles; custom role
 
 ### Modules of one person
 
-A role brings its modules. For a single person, the clinic can take one away or add one (Settings, Staff): patients, appointments, visits, billing, pharmacy, stock, expenses, reports, attendance, salaries, settings.
+A role brings its modules. For a single person, the clinic can take one away or add one (Settings, Staff): patients, appointments, preparing patients, visits, billing, pharmacy, stock, expenses, reports, attendance, salaries, settings.
 
 - A module taken away also takes the permissions of the role in it. This holds in the database, not only in the menu, from the next click.
 - A module that is added brings its ordinary work, not the sensitive parts. Writing and signing visits, prescribing, merging patients, large discounts, refunds and stock corrections come only from a role.
-- Appointments, visits, billing and the pharmacy need Patients.
+- Appointments, preparing, visits and billing need Patients. The pharmacy does not.
 - An owner always has everything the roles bring, so nobody can lock an owner out. Nobody changes their own modules.
 - Owner and Admin add any module; a branch manager only those they have themselves.
 - Only the differences are stored (`core.user_modules`), so a new role brings its own modules. Every change is in the activity log.
@@ -410,9 +411,9 @@ A role brings its modules. For a single person, the clinic can take one away or 
 Key privacy lines:
 
 - Attendance and leave are seen by the person and by managers of their branch; salaries by the person and by `payroll.manage` only. A branch manager does not see salaries.
-- Reception and cashiers see demographics, appointments and bills, never clinical notes.
-- Allergies and alerts are on the banner for everyone who sees the patient. Conditions, medication, histories and clinical documents (clinical, lab result, X-ray, referral) need `emr.view`. Nurses and doctors record allergies and the medical background; alerts are for everyone with `patient.manage`. Reception can scan a clinical paper in, and then no longer sees it.
-- A pharmacist sees prescriptions and allergies, not consultation notes.
+- Reception and cashiers see demographics, appointments and bills, never clinical notes. Reception prepares a patient (EM-12) and sees the allergies and what was measured since the arrival, nothing older. A clinic where the nurse does it unticks "Prepare patients" for the desk.
+- Allergies and alerts are on the banner for everyone who sees the patient. Conditions, medication, histories and clinical documents (clinical, lab result, X-ray, referral) need `emr.view`. Nurses and doctors record the medical background and change allergies; who prepares patients can only add an allergy; alerts are for everyone with `patient.manage`. Reception can scan a clinical paper in, and then no longer sees it.
+- A pharmacist sees prescriptions and allergies, not consultation notes, the list of patients or the bills of visits. For a sale, a customer is found by typing at least three characters of the name or number. The pharmacist reads and collects invoices of the pharmacy only, and sees their own takings.
 - An owner who is not a practitioner can read clinical records (they are the data controller) but cannot write or sign them.
 - Platform admins see no patient data without an approved support-access grant.
 

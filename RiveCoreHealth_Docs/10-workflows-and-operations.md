@@ -6,7 +6,7 @@ This document covers what the other documents leave between the lines: how recor
 
 ```text
 Book (staff or portal) -> Reminder email -> Check in -> Queue token
-   -> Vitals (nurse) -> Consultation (doctor) -> Prescription / procedures / dental plan
+   -> Prepare: reason, allergies, vitals (reception or nurse) -> Consultation (doctor) -> Prescription / procedures / dental plan
    -> Sign visit -> Draft invoice -> Issue -> Payment
    -> Pharmacy: dispense -> stock falls -> pharmacy invoice -> Payment
    -> Follow-up booked or recall set
@@ -73,7 +73,7 @@ True offline working (a local queue with conflict handling) is a v2 topic, and o
 
 | Record | Rule |
 |---|---|
-| Open visit | One writer at a time. A second clinician sees "Dr A is editing" and opens it read-only, or takes over with a click that is logged. The nurse's vitals are a separate section and never block the doctor |
+| Open visit | One writer at a time. A second clinician sees "Dr A is editing" and opens it read-only, or takes over with a click that is logged. What is measured before the visit is a separate section and never block the doctor |
 | Appointments | Last move wins if it passes the exclusion constraint; everyone's calendar updates live |
 | Invoice draft | Version check; the second saver sees what changed |
 | Stock documents | No drafts; posting is atomic. Orders: version check |

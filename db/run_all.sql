@@ -33,6 +33,7 @@
 \i db/migrations/V026__reviews.sql
 \i db/migrations/V027__booking_questions.sql
 \i db/migrations/V028__ticket_keys.sql
+\i db/migrations/V029__prepare_patients.sql
 \i db/functions/R__10_core_helpers.sql
 \i db/functions/R__20_sys_auth.sql
 \i db/functions/R__25_accounts_for_clinics.sql

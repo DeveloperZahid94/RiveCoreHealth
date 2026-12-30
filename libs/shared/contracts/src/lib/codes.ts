@@ -16,7 +16,7 @@ export const ROLES = [
 export type Role = (typeof ROLES)[number];
 
 /** What one person sees: a role brings its modules, the clinic takes one away or adds one. */
-export const MODULES = ['patients', 'appointments', 'visits', 'billing', 'pharmacy', 'stock', 'expenses', 'reports', 'attendance', 'payroll', 'settings'] as const;
+export const MODULES = ['patients', 'appointments', 'preparation', 'visits', 'billing', 'pharmacy', 'stock', 'expenses', 'reports', 'attendance', 'payroll', 'settings'] as const;
 export type ModuleCode = (typeof MODULES)[number];
 
 export const ROOM_KINDS = ['consultation', 'dental_chair', 'procedure'] as const;

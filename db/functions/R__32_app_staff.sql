@@ -101,7 +101,7 @@ BEGIN
         SELECT 1 FROM core.modules m LEFT JOIN jsonb_array_elements(v_new) x ON x ->> 'code' = m.code
          WHERE m.needs_patients AND coalesce((x ->> 'on')::boolean, core.roles_open(p_roles, m.code))
            AND ((x ->> 'on')::boolean OR core.roles_open(p_roles, 'patients'))) THEN
-        RAISE EXCEPTION 'Appointments, visits, billing and the pharmacy need the module Patients' USING ERRCODE = 'RC422', HINT = 'needs_patients';
+        RAISE EXCEPTION 'Appointments, preparing, visits and billing need the module Patients' USING ERRCODE = 'RC422', HINT = 'needs_patients';
     END IF;
     DELETE FROM core.user_modules WHERE tenant_id = v_t AND user_id = p_user;
     INSERT INTO core.user_modules (tenant_id, user_id, module_code, allowed) SELECT v_t, p_user, x ->> 'code', (x ->> 'on')::boolean FROM jsonb_array_elements(v_new) x;

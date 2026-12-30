@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import {
-  type AllergyCheck, API_BASE, type Encounter, type EncounterSave, type EncounterStart, type Favourite, type Icd10, type LetterInput, type Medicine, type MyWork, type PatientVisits, type Prescription,
+  type AllergyCheck, API_BASE, type Encounter, type EncounterSave, type EncounterStart, type Favourite, type Icd10, type LetterInput, type Medicine, type MyWork, type PatientVisits, type Preparation, type PreparationInput, type Prescription,
   type PrescriptionDocument, type RxLineInput, type RxReport, type Saved, type Template, type TemplateInput, type VitalsInput,
 } from '@rivecore/contracts';
 import { firstValueFrom } from 'rxjs';
@@ -33,6 +33,9 @@ export class ClinicalApi {
   addLetter = (id: string, data: LetterInput) => this.post<{ id: string }>(`encounters/${id}/letters`, data);
   ofPatient = (id: string) => this.get<PatientVisits>(`patients/${id}/visits`);
   addVitals = (patient: string, branchId: string, values: VitalsInput) => this.post<{ id: string }>(`patients/${patient}/vitals`, { branchId, values });
+  /** Of one ticket in the queue: what is asked and measured before the doctor. */
+  preparation = (ticket: string) => this.get<Preparation>(`queue/${ticket}/preparation`);
+  prepare = (ticket: string, data: PreparationInput) => this.post(`queue/${ticket}/preparation`, data);
   voidVitals = (id: string) => this.post(`vitals/${id}/void`);
 
   saveRx = (visit: string, data: { version: number | null; note: string | null; items: RxLineInput[] }) => this.put<Prescription>(`encounters/${visit}/prescription`, data);
