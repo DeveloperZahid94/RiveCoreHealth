@@ -13,6 +13,7 @@ import { ClinicStore } from '../clinic.store';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="rc-page-head"><h1 class="rc-page-title">{{ 'staff.website.title' | t }}</h1>
+      <a class="rc-btn" routerLink="/settings/poster"><rc-icon name="image" />{{ 'staff.poster.title' | t }}</a>
       @if (portal.value()) {<a class="rc-btn" [href]="address()" target="_blank" rel="noopener"><rc-icon name="globe" />{{ 'staff.website.see' | t }}</a>}</div>
     <p class="rc-muted">{{ 'staff.website.text' | t }}</p>
     @if (portal.value() === false) {<rc-alert kind="info">{{ 'staff.website.closed' | t }}&ngsp;<a routerLink="/settings/portal">{{ 'staff.portal.title' | t }}</a></rc-alert>}

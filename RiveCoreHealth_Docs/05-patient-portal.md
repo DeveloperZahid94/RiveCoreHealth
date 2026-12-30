@@ -17,6 +17,8 @@ The portal is the `/c/:slug` area of the one Angular app. It is a separate lazy 
 | PP-9 | Receive confirmations and reminders by email, and by WhatsApp where the clinic offers it and the patient agrees |
 | PP-11 | Find the clinic through a modern website that works on every screen size, and sign in there to "My page": next visit, balance, estimates to answer |
 | PP-12 | Download a prescription as a PDF file, and any X-ray or document the clinic has released, at any time: from "My page", from the visit it belongs to, or from Records |
+| PP-13 | Answer the clinic's own questions while booking (section 5.3) |
+| PP-14 | Review a visit after it. The clinic decides what appears on its website (section 5.12) |
 | PP-10 | Online payment *(later)* |
 
 ## 5.2 Addresses and branding
@@ -28,7 +30,7 @@ The portal is the `/c/:slug` area of the one Angular app. It is a separate lazy 
 
 ## 5.3 Booking journey
 
-Four connected steps, one decision each. A line on top fills on the way; steps that are done show what was chosen and open again with a tap:
+Four connected steps, one decision each, and up to three of the clinic's own before the last. A line on top fills on the way; steps that are done show what was chosen and open again with a tap:
 
 1. **Service**: the branch (skipped if there is one), then the service. A link from the website with a service starts at step 2.
 2. **Time**: with whom ("Anyone available" unless chosen), a week of days, then the times of the morning, afternoon or evening.
@@ -37,7 +39,8 @@ Four connected steps, one decision each. A line on top fills on the way; steps t
 
 Rules:
 
-- A tap on a choice opens the next step; there is no "Next".
+- A tap on a choice opens the next step; there is no "Next", except on the clinic's own steps.
+- **The clinic's questions** (Settings, Booking questions): up to three steps with four questions each, between "Patient" and "Confirm". An answer is a short or long text, yes or no, or one from a list, and can be required. Choosing with whom and the note can be switched off. Service, time, patient and confirm are always there. Answers are kept with the appointment in the words of that day, and staff see them there. When the clinic changes the questions meanwhile, the patient answers again and keeps the time.
 - Nothing to choose from is below the edge of the window: the page shows as many services and times as fit (`fewAtOnce`), with arrows and a search for the others.
 - Choosing a slot places a **hold** for five minutes. A visible countdown shows it, and in the last minute one button keeps it five minutes longer. The hold is released if the patient leaves. One internet address keeps at most 20 at a time.
 - The step is in the address, so the phone's back button goes one step back.
@@ -171,7 +174,7 @@ The logo leads to the website, everywhere: in the staff area, where it opens in 
 **Rules**
 
 - Pictures are re-encoded, so that no location stays in them, and each needs words for people who cannot see it.
-- Facts come only from the clinic's own data. No invented reviews, numbers or awards. "Before and after" is a drawing and says so.
+- Facts come only from the clinic's own data. No invented reviews, numbers or awards: reviews are those of section 5.12. "Before and after" is a drawing and says so.
 - Everything can be read and used without 3D. Each scene starts as a picture; the 3D code loads when the scene comes into view, and a device that is slow or has no graphics chip keeps the picture.
 - Movement stops with one button, and does not start for people who ask their device for less motion.
 - The words are plain text, never HTML.
@@ -184,3 +187,19 @@ The logo leads to the website, everywhere: in the staff area, where it opens in 
 | A template | In the console. No release |
 | A look | `SITE_LOOKS` in the contracts, `looks.scss`, a name in `site-words.ts`, then `node tools/models/make-previews.mjs` |
 | A design | `SITE_DESIGNS`, the check in `core.site_templates` (new migration), a page beside `smile.page.ts`, a case in `start.page.ts`, a name and a preview |
+
+## 5.12 Reviews
+
+1. After a visit that took place, the patient finds "How was your visit?" on the page of that visit: one to five stars, words if they like, and whether their first name is shown. One review for each visit. They can change it; then the clinic looks at it again.
+2. The clinic sees it under Settings, Reviews, and on the Today page. It allows or hides the review and can write an answer. Nothing is public before that.
+3. The website shows the average, the number of reviews and the newest twelve with words, as first name and initial ("Maria L.") or "A patient", with the month. Never the full name, the service or the practitioner.
+4. The website says that reviews are written by patients after a visit and that the clinic allows each one. Hiding only the bad ones is misleading and against the law in some countries: the legal review (6.5) decides whether a clinic must give a reason.
+5. The clinic moves or hides the section like every other part of the website.
+
+## 5.13 QR poster
+
+Under Settings, QR poster, the clinic makes an A4 page for its wall: logo, name, a headline of its own, one of the six colours of its paper, three steps, and a QR code that opens `/c/<clinic-slug>`. It is printed, or kept as a PDF; the code alone is a PNG.
+
+- The code holds the plain address of the website: no tracking, no service of others, no patient data. It works as long as the clinic keeps its address.
+- It is drawn in the browser (`drawPoster` in `libs/web/paper`); nothing is stored. Black on white, with a white edge, at error correction Q.
+- The page warns when the portal is closed, and on `localhost`, which phones cannot open.

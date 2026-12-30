@@ -113,8 +113,8 @@ test('from the first check-in to the salary', async ({ page, browser, browserNam
   await at(rosa.context(), 40.7129);
   await checkIn(rosa, browserName === 'chromium');
   await expect(page.getByRole('listitem').filter({ hasText: 'Here now' })).toContainText('1');
-  await page.getByRole('button', { name: /^Open Rosa/ }).click();
-  const facts = page.getByRole('dialog');
+  await page.getByRole('button', { name: /^Photo and place of Rosa/ }).click();
+  const facts = page.getByRole('dialog', { name: /^Rosa/ });
   await expect(facts.getByText(/At the branch \(\d m\)/)).toBeVisible();
   await expect(facts.getByRole('img', { name: 'Picture taken at the check-in' })).toHaveCount(browserName === 'chromium' ? 1 : 0);
   await sound(page);
@@ -126,6 +126,16 @@ test('from the first check-in to the salary', async ({ page, browser, browserNam
   await correct.getByRole('button', { name: 'Save' }).click();
   await expect(correct.locator('.error').first()).toBeVisible();
   await correct.getByRole('button', { name: 'Cancel' }).click();
+  // Every day counts until somebody rejects it.
+  await facts.getByRole('button', { name: 'Reject this day' }).click();
+  const reject = page.getByRole('dialog', { name: 'Reject this day' });
+  await reject.getByLabel('Reason').fill('Not at the clinic');
+  await sound(page);
+  await reject.getByRole('button', { name: 'Reject this day' }).click();
+  await expect(facts.getByText('This day does not count for attendance or salary.')).toBeVisible();
+  await sound(page);
+  await facts.getByRole('button', { name: 'Accept this day again' }).click();
+  await expect(facts.getByRole('button', { name: 'Reject this day' })).toBeVisible();
   await facts.getByRole('button', { name: 'Close' }).click();
 
   // ---- Out from far away: written down as such.

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
 import compression from 'compression';
 import cors from 'cors';
 import express from 'express';
@@ -12,6 +13,7 @@ import { limiter } from './common/rate-limit';
 import { requireTrustedOrigin } from './common/middleware/trusted-origin';
 import { Downloads } from './common/security/downloads';
 import type { SecretBox } from './common/security/secrets';
+import { ServiceGate } from './common/security/service-gate';
 import { SessionGuard } from './common/security/session-guard';
 import type { TokenService } from './common/security/tokens';
 import type { Env } from './config/env';
@@ -22,6 +24,7 @@ import type { Mailer } from './infrastructure/mail/mailer';
 import type { ClinicMessenger } from './infrastructure/messages/clinic-messenger';
 import { importRoutes } from './modules/administration/import.routes';
 import { administrationRoutes } from './modules/administration/administration.routes';
+import { ticketRoutes } from './modules/administration/tickets.routes';
 import { accountRoutes, authRoutes } from './modules/auth/auth.routes';
 import { SignIn, type SignInDeps } from './modules/auth/sign-in';
 import { clinicRoutes } from './modules/clinic/clinic.routes';
@@ -42,6 +45,9 @@ import { portalRoutes } from './modules/portal/portal.routes';
 import { publicRoutes } from './modules/portal/public.routes';
 import { operationsRoutes } from './modules/platform/operations.routes';
 import { channelRoutes } from './modules/platform/channels.routes';
+import { prover } from './modules/platform/prove';
+import { platformTicketRoutes } from './modules/platform/tickets.routes';
+import { toolRoutes } from './modules/platform/tools.routes';
 import { platformRoutes } from './modules/platform/platform.routes';
 import { schedulingRoutes, visitRoutes } from './modules/scheduling/scheduling.routes';
 
@@ -107,6 +113,7 @@ export function createApp({ env, db, tokens, mailer, messages, files, box, live,
   };
   const staff = new SignIn('staff', deps), platform = new SignIn('platform', deps);
 
+  const gate = new ServiceGate(db);
   const downloads = new Downloads(box, files, production);
 
   const api = express.Router();
@@ -114,6 +121,8 @@ export function createApp({ env, db, tokens, mailer, messages, files, box, live,
   api.use(downloads.routes()); // before compression: the size is known, and it is compressed already
   // Sign-in is checked before the body is even read (rule A-7).
   api.use('/auth', requireTrustedOrigin(env.CORS_ORIGINS));
+  api.use(['/auth/staff', '/staff'], gate.for('staff'));
+  api.use(['/auth/portal', '/portal', '/public', '/visit'], gate.for('patients'));
   api.use('/visit', requireTrustedOrigin(env.CORS_ORIGINS));
   const trusted = requireTrustedOrigin(env.CORS_ORIGINS);
   api.use('/public', (req, res, next) => (req.method === 'GET' ? next() : trusted(req, res, next)));
@@ -123,9 +132,9 @@ export function createApp({ env, db, tokens, mailer, messages, files, box, live,
   api.use('/staff', importRoutes(db)); // files with many rows: its own limit
   api.use(compression(), express.json({ limit: '100kb' }));
   api.use(authRoutes('staff', staff, production), authRoutes('platform', platform, production), visitRoutes(db, production), publicRoutes(db, files, production), portalAuthRoutes({ db, tokens, guard, box, messages }, production));
-  api.use('/staff', accountRoutes('staff', staff, production), clinicRoutes(db), setupRoutes(db, files), staffRoutes(db, guard, staff), patientRoutes(db, files), schedulingRoutes(db, guard, live), clinicalRoutes(db, files), billingRoutes(db), expenseRoutes(db, files), teamRoutes(db, files), inventoryRoutes(db), pharmacyRoutes(db), dentalRoutes(db), portalInboxRoutes(db, files), administrationRoutes(db, guard, staff, downloads, production));
+  api.use('/staff', accountRoutes('staff', staff, production, gate), clinicRoutes(db), setupRoutes(db, files), staffRoutes(db, guard, staff), patientRoutes(db, files), schedulingRoutes(db, guard, live), clinicalRoutes(db, files), billingRoutes(db), expenseRoutes(db, files), teamRoutes(db, files), inventoryRoutes(db), pharmacyRoutes(db), dentalRoutes(db), portalInboxRoutes(db, files), administrationRoutes(db, guard, staff, downloads, production), ticketRoutes(db));
   api.use('/portal', portalRoutes(db, files, guard, production));
-  api.use('/platform', accountRoutes('platform', platform, production), platformRoutes(db, guard, staff, platform), operationsRoutes(db, files, guard, platform, downloads, production), channelRoutes(db, box, messages, production));
+  api.use('/platform', accountRoutes('platform', platform, production, gate), platformRoutes(db, guard, staff, platform), operationsRoutes(db, files, guard), platformTicketRoutes(db), toolRoutes({ db, files, guard, gate, downloads, prove: prover(platform, production), uploadsDir: join(env.FILES_DIR, 'restore') }), channelRoutes(db, box, messages, production));
 
   app.use(API_BASE, api);
   app.use(notFoundHandler);

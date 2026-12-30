@@ -171,6 +171,46 @@ AS $$
       FROM core.branches b, clinic.services s, patient.patients p WHERE b.id = a.branch_id AND s.tenant_id = a.tenant_id AND s.id = a.service_id AND p.tenant_id = a.tenant_id AND p.id = a.patient_id
 $$;
 
+-- After a visit that took place, for half a year.
+CREATE OR REPLACE FUNCTION core.reviewable(a sched.appointments) RETURNS boolean
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$ SELECT a.status = 'completed' AND a.ends_at > now() - interval '180 days' $$;
+
+-- What the website says instead of a name: "Maria L." with the patient's yes, or nothing.
+CREATE OR REPLACE FUNCTION core.review_name(p_name text, p_show boolean) RETURNS text
+LANGUAGE sql IMMUTABLE
+SET search_path = pg_catalog, pg_temp
+AS $$ SELECT CASE WHEN p_show THEN split_part(btrim(p_name), ' ', 1) || coalesce(' ' || upper(left(nullif(split_part(btrim(p_name), ' ', -1), split_part(btrim(p_name), ' ', 1)), 1)) || '.', '') END $$;
+
+-- What everybody may read on the website: only what the clinic allowed, and never which treatment it was.
+CREATE OR REPLACE FUNCTION core.reviews_shown(p_tenant uuid) RETURNS jsonb
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+    SELECT jsonb_build_object('count', count(*), 'average', round(avg(r.stars), 1), 'items', (
+               SELECT coalesce(jsonb_agg(jsonb_build_object('name', core.review_name(p.full_name, x.show_name), 'stars', x.stars, 'comment', x.comment, 'reply', x.reply, 'month', to_char(x.created_at, 'YYYY-MM')) ORDER BY x.id DESC), '[]')
+                 FROM (SELECT * FROM patient.reviews WHERE tenant_id = p_tenant AND status = 'published' AND comment IS NOT NULL ORDER BY id DESC LIMIT 12) x JOIN patient.patients p ON p.tenant_id = p_tenant AND p.id = x.patient_id))
+      FROM patient.reviews r WHERE r.tenant_id = p_tenant AND r.status = 'published'
+$$;
+
+-- The answers to the clinic's own questions ({"question id": "text"}), as they are kept: in the words of today. Unknown ones are left out.
+CREATE OR REPLACE FUNCTION core.booking_answers(p_answers jsonb) RETURNS jsonb
+LANGUAGE plpgsql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE q jsonb; v text; r jsonb := '[]';
+BEGIN
+    FOR q IN SELECT x FROM jsonb_array_elements(core.tenant_settings(core.current_tenant()) #> '{questions,steps}') s, jsonb_array_elements(s -> 'questions') x LOOP
+        v := nullif(btrim(p_answers ->> (q ->> 'id')), '');
+        IF (v IS NULL AND (q ->> 'required')::boolean) OR (v IS NOT NULL AND q ->> 'kind' = 'choice' AND NOT q -> 'options' ? v) OR length(v) > 1000 THEN
+            RAISE EXCEPTION 'The questions have changed. Please look at them again.' USING ERRCODE = 'RC422', HINT = 'questions_changed';
+        END IF;
+        IF v IS NOT NULL THEN r := r || jsonb_build_object('question', q ->> 'label', 'answer', v); END IF;
+    END LOOP;
+    RETURN r;
+END $$;
+
 -- Locks an appointment that the account may change.
 CREATE OR REPLACE FUNCTION core.portal_take(p_id uuid) RETURNS sched.appointments
 LANGUAGE plpgsql VOLATILE
@@ -254,7 +294,7 @@ BEGIN
              WHERE s.tenant_id = v_t AND s.archived_at IS NULL AND s.portal_bookable)
         SELECT jsonb_build_object('slug', t.slug, 'name', t.name, 'theme', t.theme, 'currency', t.currency, 'hasLogo', t.logo_file_id IS NOT NULL, 'phone', v #>> '{profile,phone}', 'email', v #>> '{profile,email}', 'website', v #>> '{profile,website}',
             'booking', core.has_feature('appointments') AND t.status <> 'read_only' AND EXISTS (SELECT 1 FROM offers),
-            'approval', v #> '{portal,approval}', 'cancelHours', v #> '{portal,cancelHours}', 'policy', v #>> '{portal,policy}', 'site', core.site_of(v_t),
+            'approval', v #> '{portal,approval}', 'cancelHours', v #> '{portal,cancelHours}', 'policy', v #>> '{portal,policy}', 'site', core.site_of(v_t), 'reviews', core.reviews_shown(v_t), 'questions', v -> 'questions',
             'branches', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'name', b.name, 'address', b.address, 'phone', b.phone, 'timezone', b.timezone, 'bookable', b.portal_open,
                                 'hours', (SELECT coalesce(jsonb_agg(jsonb_build_object('weekday', h.weekday, 'from', to_char(h.opens, 'HH24:MI'), 'to', to_char(h.closes, 'HH24:MI')) ORDER BY h.weekday, h.opens), '[]')
                                             FROM core.branch_hours h WHERE h.tenant_id = v_t AND h.branch_id = b.id),
@@ -501,7 +541,8 @@ END $$;
 -- ---- Appointments ---------------------------------------------------------------------------------------
 
 -- Gives the held time to a patient. The same key always gives the same answer (A-4).
-CREATE OR REPLACE FUNCTION portal.booking_confirm(p_key uuid, p_hold bytea, p_patient uuid, p_note text) RETURNS jsonb
+DROP FUNCTION IF EXISTS portal.booking_confirm(uuid, bytea, uuid, text);
+CREATE OR REPLACE FUNCTION portal.booking_confirm(p_key uuid, p_hold bytea, p_patient uuid, p_note text, p_answers jsonb DEFAULT '{}') RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
@@ -519,7 +560,7 @@ BEGIN
     IF NOT FOUND OR a.starts_at <= now() THEN RAISE EXCEPTION 'The time was kept for five minutes and is free again. Choose a time once more.' USING ERRCODE = 'RC409', HINT = 'hold_expired'; END IF;
     PERFORM core.assert_daily_limit(p_patient, a.branch_id, a.starts_at, a.id);
     v_ask := core.portal_setting('approval')::boolean;
-    UPDATE sched.appointments SET patient_id = p_patient, status = 'booked', needs_approval = v_ask, note = nullif(btrim(p_note), ''), idempotency_key = p_key, hold_expires_at = NULL
+    UPDATE sched.appointments SET patient_id = p_patient, status = 'booked', needs_approval = v_ask, note = nullif(btrim(p_note), ''), answers = core.booking_answers(p_answers), idempotency_key = p_key, hold_expires_at = NULL
      WHERE tenant_id = v_t AND id = a.id RETURNING * INTO a;
     PERFORM core.appointment_event(a, CASE WHEN v_ask THEN 'requested' ELSE 'booked' END, jsonb_build_object('at', a.starts_at));
     PERFORM core.appointment_mail(a, CASE WHEN v_ask THEN 'requested' ELSE 'booked' END);
@@ -539,7 +580,8 @@ BEGIN
                 SELECT core.portal_visit_of(r.patient_id, r.encounter_id, NULL) FROM emr.prescriptions r WHERE r.tenant_id = core.current_tenant() AND r.patient_id IN (SELECT patient_id FROM mine) AND r.status NOT IN ('draft', 'cancelled')
                 UNION ALL SELECT core.portal_visit_of(d.patient_id, d.encounter_id, d.dated) FROM patient.documents d WHERE d.tenant_id = core.current_tenant() AND d.patient_id IN (SELECT patient_id FROM mine) AND d.archived_at IS NULL AND d.released_at IS NOT NULL) x (visit)
              WHERE visit IS NOT NULL GROUP BY visit)
-            SELECT coalesce(jsonb_agg(core.portal_appointment(a) || jsonb_build_object('files', coalesce((SELECT n FROM files WHERE visit = a.id), 0)) ORDER BY a.starts_at DESC), '[]')
+            SELECT coalesce(jsonb_agg(core.portal_appointment(a) || jsonb_build_object('files', coalesce((SELECT n FROM files WHERE visit = a.id), 0), 'canReview', core.reviewable(a),
+                       'review', (SELECT jsonb_build_object('stars', w.stars, 'comment', w.comment, 'showName', w.show_name, 'status', w.status, 'reply', w.reply) FROM patient.reviews w WHERE w.tenant_id = a.tenant_id AND w.appointment_id = a.id)) ORDER BY a.starts_at DESC), '[]')
               FROM (SELECT x.id FROM sched.appointments x WHERE x.tenant_id = core.current_tenant() AND x.patient_id IN (SELECT patient_id FROM core.portal_links()) ORDER BY x.starts_at DESC LIMIT 100) i
               JOIN sched.appointments a ON a.tenant_id = core.current_tenant() AND a.id = i.id);
 END $$;

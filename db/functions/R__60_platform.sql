@@ -67,6 +67,7 @@ BEGIN
         'nextSteps', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'status', t.status, 'next', n.status, 'at', n.at) ORDER BY n.at), '[]')
                         FROM core.tenants t CROSS JOIN LATERAL core.next_step(t.id) n WHERE t.status <> 'trial' AND n.at < now() + interval '14 days'),
         'failingJobs', (SELECT count(*) FROM core.job_runs WHERE failures > 0),
+        'ticketsOpen', (SELECT count(*) FROM core.tickets WHERE status = 'open'),
         'supportWaiting', (SELECT count(*) FROM core.support_grants g WHERE g.status = 'asked' AND g.expires_at > now() AND core.tenant_settings(g.tenant_id) #>> '{security,supportBy}' = 'platform' AND g.admin_id <> auth.require_admin()),
         'trialsEnding', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'trialEndsAt', t.trial_ends_at) ORDER BY t.trial_ends_at), '[]')
                            FROM (SELECT * FROM core.tenants WHERE status = 'trial' AND trial_ends_at < now() + interval '14 days'

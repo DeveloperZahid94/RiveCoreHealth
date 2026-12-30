@@ -41,7 +41,8 @@ services:
       MAIL_FROM: ${MAIL_FROM:?}
       TRUST_PROXY: 1
       BUILD_NUMBER: ${BUILD_NUMBER:?}
-    volumes: [files:/files]
+    # What the console keeps of a deleted clinic. The folder must belong to user 1000 (docs 11.1).
+    volumes: [files:/files, '${BACKUP_FOLDER:-./backups}/clinics:/clinic-backups']
   web:
     image: rivecorehealth/web:${BUILD_NUMBER:?}
     build: { context: .., dockerfile: deploy/Dockerfile, target: web, args: { BUILD_NUMBER: '${BUILD_NUMBER:?}' } }

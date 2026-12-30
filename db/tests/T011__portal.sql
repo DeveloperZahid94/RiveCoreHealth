@@ -52,7 +52,7 @@ DECLARE
     pat jsonb := '{"fullName":"Maria Lopez","sex":"female","birthDate":"1990-05-01","phone":"+1 555 010 2030","email":"maria@t011.test"}';
     open jsonb := '{"open":true,"approval":false,"prices":true,"noticeHours":0,"daysAhead":30,"cancelHours":24,"dailyLimit":1,"guardianAge":18,"policy":"Be on time"}';
     week jsonb := (SELECT jsonb_agg(jsonb_build_object('weekday', d, 'from', '09:00', 'to', '11:00')) FROM generate_series(1, 7) d);
-    a uuid; b uuid; ao uuid; bo uuid; ab uuid; bb uuid; doc uuid; doc2 uuid; dp uuid; dp2 uuid; svc uuid; hidden uuid; r jsonb; x jsonb; s text; v int; d date := (now() AT TIME ZONE 'UTC')::date + 3; later timestamptz;
+    a uuid; b uuid; ao uuid; bo uuid; ab uuid; bb uuid; doc uuid; doc2 uuid; dp uuid; dp2 uuid; svc uuid; hidden uuid; r jsonb; w jsonb; x jsonb; s text; v int; d date := (now() AT TIME ZONE 'UTC')::date + 3; later timestamptz;
     maria uuid; ma uuid; anna uuid; kid uuid; kid2 uuid; ap uuid; ap2 uuid; k uuid := gen_random_uuid(); lk uuid; file uuid; docu uuid; visit uuid; rx uuid; inv uuid; plan uuid; rec uuid;
     b_account uuid; b_patient uuid; b_ap uuid; b_link uuid; b_docu uuid; b_svc uuid;
 BEGIN
@@ -175,6 +175,47 @@ BEGIN
     PERFORM sys.t_fails(format('SELECT portal.booking_confirm(%L, %L, %L, NULL)', gen_random_uuid(), sys.t_h('h8'), maria), 'daily_limit');
     ap2 := portal.booking_confirm(gen_random_uuid(), sys.t_h('h8'), kid, NULL) ->> 'id';
     PERFORM sys.t_ok(jsonb_array_length(portal.appointment_list()) = 2, 'my own and my child''s');
+
+    -- ---- The clinic's own questions (docs 5.3): checked, and kept in the words of that day.
+    PERFORM sys.t_staff(a, ao);
+    PERFORM app.settings_update((app.settings_get() ->> 'version')::int, 'questions', '{"practitioner":true,"note":true,"steps":[{"title":"About you","questions":[{"id":"q1","label":"First visit?","kind":"yes_no","options":[],"required":true},{"id":"q2","label":"Which language?","kind":"choice","options":["English","Spanish"],"required":false}]}]}');
+    PERFORM sys.t_out();
+    PERFORM sys.t_ok(sys.public_clinic_get('t011-alpha') #>> '{questions,steps,0,questions,0,label}' = 'First visit?', 'the page asks them');
+    PERFORM sys.portal_hold_place('t011-alpha', NULL, sys.t_h('hq'), x || jsonb_build_object('day', d + 6));
+    PERFORM sys.t_pat(a, ma);
+    PERFORM sys.t_fails(format('SELECT portal.booking_confirm(%L, %L, %L, NULL)', gen_random_uuid(), sys.t_h('hq'), maria), 'questions_changed');
+    PERFORM sys.t_fails(format('SELECT portal.booking_confirm(%L, %L, %L, NULL, %L)', gen_random_uuid(), sys.t_h('hq'), maria, '{"q1":"Yes","q2":"Klingon"}'), 'questions_changed');
+    visit := portal.booking_confirm(gen_random_uuid(), sys.t_h('hq'), maria, NULL, '{"q1":"Yes","q2":"Spanish","q9":"left out"}') ->> 'id';
+    PERFORM sys.t_staff(a, ao);
+    PERFORM sys.t_ok(app.appointment_get(visit) -> 'answers' = '[{"question":"First visit?","answer":"Yes"},{"question":"Which language?","answer":"Spanish"}]', 'staff read the answers');
+    PERFORM app.settings_update((app.settings_get() ->> 'version')::int, 'questions', '{"practitioner":true,"note":true,"steps":[]}');
+
+    -- ---- Reviews (docs 5.12): only after a visit, on the website only when the clinic allows it.
+    PERFORM sys.t_pat(a, ma);
+    PERFORM sys.t_fails(format('SELECT portal.review_save(%L, %L)', visit, '{"stars":5,"showName":true}'), 'status_changed');
+    PERFORM sys.t_direct(format('UPDATE sched.appointments SET status = ''completed'', starts_at = now() - interval ''2 days'', ends_at = now() - interval ''47 hours'', busy = tstzrange(now() - interval ''2 days'', now() - interval ''47 hours'') WHERE id = %L', visit));
+    PERFORM portal.review_save(visit, '{"stars":5,"comment":" Very kind. ","showName":true}');
+    PERFORM sys.t_ok((SELECT e -> 'review' ->> 'status' = 'waiting' AND (e ->> 'canReview')::boolean FROM jsonb_array_elements(portal.appointment_list()) e WHERE e ->> 'id' = visit::text), 'the patient sees that it waits');
+    PERFORM sys.t_out();
+    PERFORM sys.t_ok(sys.public_clinic_get('t011-alpha') -> 'reviews' = '{"count":0,"average":null,"items":[]}', 'nothing before the clinic said yes');
+    PERFORM sys.t_staff(a, ao);
+    w := app.review_list('waiting', 0);
+    PERFORM sys.t_ok(w ->> 'total' = '1' AND w #>> '{rows,0,shownAs}' = 'Maria L.' AND w #>> '{rows,0,comment}' = 'Very kind.', 'waits for the clinic');
+    file := (w #>> '{rows,0,id}')::uuid;
+    PERFORM app.review_decide(file, (w #>> '{rows,0,version}')::int, true, 'Thank you!');
+    PERFORM sys.t_fails(format('SELECT app.review_decide(%L, 1, false, NULL)', file), 'version_conflict');
+    PERFORM sys.t_staff(b, bo);
+    PERFORM sys.t_fails(format('SELECT app.review_decide(%L, 2, false, NULL)', file), 'not_found');
+    PERFORM sys.t_ok(app.review_list(NULL, 0) ->> 'total' = '0', 'B sees no review of A');
+    PERFORM sys.t_out();
+    w := sys.public_clinic_get('t011-alpha') -> 'reviews';
+    PERFORM sys.t_ok(w ->> 'count' = '1' AND w #>> '{items,0,name}' = 'Maria L.' AND w #>> '{items,0,reply}' = 'Thank you!' AND w::text NOT LIKE '%Lopez%', 'on the website, without the full name');
+    PERFORM sys.t_ok(sys.public_clinic_get('t011-beta') #>> '{reviews,count}' = '0', 'and only on this one');
+    PERFORM sys.t_pat(a, ma);
+    PERFORM portal.review_save(visit, '{"stars":1,"comment":"Changed","showName":false}');
+    PERFORM sys.t_out();
+    PERFORM sys.t_ok(sys.public_clinic_get('t011-alpha') #>> '{reviews,count}' = '0', 'changed, it waits again');
+    PERFORM sys.t_pat(a, ma);
 
     -- ---- Moving and cancelling (PP-5).
     PERFORM sys.t_ok(portal.move_times_get(ap, dp, d, 1) #>> '{days,0,times,0}' = '09:00', 'its own time does not stand in the way');
@@ -370,7 +411,7 @@ BEGIN
     FOREACH s IN ARRAY ARRAY[
         format('portal.booking_confirm(%L, %L, %L, NULL)', gen_random_uuid(), sys.t_h('x'), maria), format('portal.appointment_cancel(%L, NULL)', ap), format('portal.move_times_get(%L, NULL, NULL, 7)', ap),
         format('portal.appointment_move(%L, 1, %L)', ap, '{"day":"2030-01-01","time":"09:00"}'), format('portal.records_get(%L)', maria), format('portal.prescription_get(%L)', rx), format('portal.document_open(%L)', docu),
-        format('portal.bills_get(%L)', maria), format('portal.invoice_get(%L)', inv), format('portal.plan_accept(%L, 1)', plan)] LOOP
+        format('portal.bills_get(%L)', maria), format('portal.invoice_get(%L)', inv), format('portal.plan_accept(%L, 1)', plan), format('portal.review_save(%L, %L)', visit, '{"stars":1,"showName":false}')] LOOP
         PERFORM sys.t_fails('SELECT ' || s, 'not_found');
     END LOOP;
     PERFORM sys.t_staff(a, ao);

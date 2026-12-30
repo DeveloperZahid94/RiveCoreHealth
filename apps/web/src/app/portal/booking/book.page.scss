@@ -14,6 +14,10 @@ h1 { margin: 0; font-size: var(--rc-text-xl); }
 @media (prefers-reduced-motion: reduce) { .step { animation: none; } }
 .places { display: flex; flex-wrap: wrap; gap: var(--rc-space-2); }
 .places [aria-pressed='true'] { border-color: var(--rc-brand); background: var(--rc-brand-soft); color: var(--rc-brand-strong); }
+.ask { display: grid; gap: var(--rc-space-2); }
+.ask > p:first-child { font-weight: 600; }
+.ask .rc-muted { font-weight: 400; }
+.missing { color: var(--rc-danger); font-size: var(--rc-text-sm); }
 .find { position: relative; display: block; }
 .find rc-icon { position: absolute; inset-inline-start: var(--rc-space-3); inset-block-start: 50%; translate: 0 -50%; color: var(--rc-text-muted); pointer-events: none; }
 .find input { inline-size: 100%; padding-inline-start: 2.5rem; }
@@ -33,6 +37,9 @@ dl { display: grid; margin: 0; }
 dl div { display: flex; justify-content: space-between; gap: var(--rc-space-4); padding-block: var(--rc-space-2); border-block-end: 1px solid var(--rc-border); }
 dt { flex: none; color: var(--rc-text-muted); }
 dd { margin: 0; font-weight: 600; text-align: end; }
+// The clinic's questions can be long, and so can the answers.
+.given dt { flex: 0 1 auto; min-inline-size: 0; }
+.given dd { display: -webkit-box; flex: 0 1 auto; overflow: hidden; min-inline-size: 30%; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 dd span { font-size: var(--rc-text-sm); font-weight: 400; }
 .note { justify-self: start; margin-inline-start: calc(-1 * var(--rc-space-3)); }
 .book { min-block-size: 52px; font-size: var(--rc-text-md); }

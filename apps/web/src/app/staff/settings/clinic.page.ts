@@ -41,7 +41,7 @@ export default class ClinicSettingsPage {
     name: ['', [Validators.required, Validators.minLength(2)]], theme: ['teal' as Theme], legalName: [''], taxNumber: [''], phone: [''], email: ['', Validators.email], website: [''],
   });
   protected readonly profileState = new FormState(this.profile);
-  protected readonly security = this.fb.group({ idleMinutes: [30, [Validators.required, Validators.min(5), Validators.max(240)]], twoStepRoles: [[] as Role[]] });
+  protected readonly security = this.fb.group({ idleMinutes: [30, [Validators.required, Validators.min(5), Validators.max(240)]], twoStepRoles: [[] as Role[]], oneDevice: [true] });
   protected readonly securityState = new FormState(this.security);
 
   protected readonly money = this.fb.group({ currency: ['', Validators.required], confirmed: [false] });
@@ -73,7 +73,7 @@ export default class ClinicSettingsPage {
       const text = Object.fromEntries(Object.entries(s.profile).map(([k, v]) => [k, v ?? '']));
       refill(this.profile, { name: s.name, theme: s.theme, ...text });
       refill(this.money, { currency: s.currency, confirmed: false });
-      refill(this.security, { idleMinutes: s.security.idleMinutes, twoStepRoles: s.security.twoStepRoles });
+      refill(this.security, { idleMinutes: s.security.idleMinutes, twoStepRoles: s.security.twoStepRoles, oneDevice: s.security.oneDevice });
     });
   }
 

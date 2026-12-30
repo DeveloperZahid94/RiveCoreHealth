@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { toDataURL } from 'qrcode';
-import type { AuthRealm, LinkInfo, Session, SignInResult, TwoStepSetup } from '@rivecore/contracts';
+import type { AuthRealm, LinkInfo, Session, SessionOver, SignInResult, TwoStepSetup } from '@rivecore/contracts';
 import { AppError } from '../../common/errors';
 import { assertGoodPassword, hashPassword, verifyPassword } from '../../common/security/passwords';
 import { hashRecoveryCode, hashToken, newCode, newRecoveryCodes, newToken, type SecretBox } from '../../common/security/secrets';
@@ -129,6 +129,9 @@ export class SignIn {
     if (!session) this.d.guard.recheck(); // it may have ended because the token was stolen
     return session && (await this.done(session, next)).issued;
   }
+
+  /** For the sign-in page, after a refresh that did not work. */
+  why = (token: string, meta: Meta) => this.d.db.system(meta, (call) => call<SessionOver['ended'] | null>('sys.auth_session_why', this.realm, hashToken(token)));
 
   async signOut(token: string, meta: Meta): Promise<void> {
     await this.d.db.system(meta, (call) => call('sys.auth_sign_out', this.realm, hashToken(token)));

@@ -68,6 +68,7 @@ export class IdleService {
     this.ending = true;
     const { auth, router } = this;
     // Without a connection the page is still cleared; the next visit finds the same old time.
+    auth?.over.set('idle');
     auth?.signOut(router.url).catch(() => auth.leave(router.url));
     return false;
   }

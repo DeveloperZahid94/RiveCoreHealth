@@ -22,7 +22,7 @@ export class PortalStore {
   async open(slug: string): Promise<boolean> {
     if (this.clinic()?.slug === slug) return true;
     try {
-      this.clinic.set(await firstValueFrom(this.http.get<PublicClinic>(this.url('', slug))));
+      await this.load(slug);
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) return false;
       throw e;
@@ -30,6 +30,10 @@ export class PortalStore {
     this.document.documentElement.dataset['theme'] = this.clinic()?.theme;
     this.installable(slug);
     return true;
+  }
+  /** Again, when the clinic changed something meanwhile. */
+  async load(slug = this.clinic()?.slug): Promise<void> {
+    this.clinic.set(await firstValueFrom(this.http.get<PublicClinic>(this.url('', slug))));
   }
   /** Each clinic's pages can be put on the home screen as an app of their own. */
   private installable(slug: string): void {
@@ -45,7 +49,7 @@ export function sitePartsOf(c: PublicClinic | null) {
   if (!c) return [];
   const { site } = c, known = site.design === 'simple' ? SIMPLE_SECTIONS : SITE_SECTIONS, order = siteSections(site.sections, site.blocks).filter((s) => (known as readonly string[]).includes(s.id) || site.blocks.some((b) => b.id === s.id));
   let stories = 0;
-  return order.filter((s) => s.on && (s.id !== 'treatments' || c.services.length) && (s.id !== 'team' || (site.team && c.practitioners.length))).flatMap(({ id }) => {
+  return order.filter((s) => s.on && (s.id !== 'treatments' || c.services.length) && (s.id !== 'team' || (site.team && c.practitioners.length)) && (s.id !== 'reviews' || c.reviews.items.length)).flatMap(({ id }) => {
     const block = site.blocks.find((b) => b.id === id);
     if (block && !block.title && !block.text && !block.pictures.length && !block.items.length) return []; // not written yet
     return [{ id, block, turned: block?.kind === 'story' && stories++ % 2 === 1 }];

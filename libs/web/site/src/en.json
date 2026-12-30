@@ -97,5 +97,7 @@
   "site.pictures.busy": "Adding the pictures",
   "site.pictures.count": "{n} of 12 pictures",
   "site.length": "Up to {n} characters.",
-  "site.saved": "Saved"
+  "site.saved": "Saved",
+  "site.part.reviews": "Reviews",
+  "site.from.reviews": "Shown once you allowed a review under Settings, Reviews."
 }

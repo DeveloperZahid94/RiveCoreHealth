@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import pg from 'pg';
 import { removeTestData, TEST_SLUG, TEST_TEAM } from '../../../tools/db/test-data.mjs';
 import { totpCode } from './common/security/totp';
 import { Database } from './infrastructure/database/db';
@@ -14,11 +15,14 @@ const ownerUrl = process.env['DATABASE_MIGRATION_URL'] as string;
 /** The whole way in, over HTTP: first Super Admin, a clinic, its owner, and suspension. */
 const run = randomUUID().slice(0, 8);
 const PASSWORD = 'copper lantern drift';
-const db = new Database(process.env['DATABASE_URL'] as string, undefined, 4);
+const db = new Database(process.env['DATABASE_URL'] as string, undefined, 4), sql = new pg.Client({ connectionString: ownerUrl });
 let t: Awaited<ReturnType<typeof startApp>>;
-beforeAll(async () => void (t = await startApp(db)));
+beforeAll(async () => {
+  await sql.connect();
+  t = await startApp(db);
+});
 afterAll(async () => {
-  await Promise.all([t?.close(), db.close()]);
+  await Promise.all([t?.close(), db.close(), sql.end()]);
   await removeTestData(ownerUrl);
 });
 
@@ -59,7 +63,9 @@ it('brings in the first Super Admin, who must set up two-step sign-in', async ()
   const again = await (await post('/auth/platform/sign-in', { email: team, password: PASSWORD })).json();
   expect(again.step).toBe('code');
   expect((await post('/auth/platform/code', { challenge: again.challenge, code: totpCode(setup.secret, step()) })).status).toBe(400); // used
-  expect((await post('/auth/platform/code', { challenge: again.challenge, code: body.recoveryCodes[3] })).status).toBe(200);
+  const back = await post('/auth/platform/code', { challenge: again.challenge, code: body.recoveryCodes[3] });
+  expect(back.status).toBe(200);
+  admin = (await back.json()).session.accessToken; // the first one ended with it: one device at a time
   expect((await post('/platform/account/two-step/stop', { password: PASSWORD }, { token: admin })).status).toBe(403);
 });
 
@@ -93,7 +99,7 @@ it('onboards a clinic; the owner accepts, signs in and stays signed in', async (
   // Signing out ends the access token too, at once.
   await post('/auth/staff/sign-out', undefined, { cookie: cookieOf(refreshed) });
   expect((await t.request('GET', '/api/v1/staff/clinic', session.accessToken)).status).toBe(401);
-  expect((await post('/auth/staff/refresh', undefined, { cookie: cookieOf(refreshed) })).status).toBe(204);
+  expect(await (await post('/auth/staff/refresh', undefined, { cookie: cookieOf(refreshed) })).json()).toEqual({ ended: 'ended' });
 });
 
 it('adds a clinic whose owner starts with a temporary password', async () => {
@@ -142,16 +148,24 @@ it('refuses sign-in requests from another website', async () => {
 
 it('changes the own password and lists devices', async () => {
   const signIn = async (password: string) => (await post('/auth/staff/sign-in', { email, password })).json();
+  // One device at a time: the older one learns why.
+  const first = await post('/auth/staff/sign-in', { email, password: PASSWORD }), old = (await first.json()).session.accessToken, cookie = String(first.headers.get('set-cookie')).split(';')[0];
+  expect((await t.request('GET', '/api/v1/staff/session', old)).status).toBe(200);
+  await signIn(PASSWORD);
+  await vi.waitFor(async () => expect((await t.request('GET', '/api/v1/staff/session', old)).status).toBe(401), { timeout: 12_000, interval: 500 });
+  expect(await (await t.request('POST', '/api/v1/auth/staff/refresh', undefined, {}, { cookie })).json()).toEqual({ ended: 'replaced' });
+  // A clinic can allow several.
+  await sql.query(`UPDATE core.tenants t SET settings = settings || '{"security":{"oneDevice":false}}' FROM core.users u WHERE u.tenant_id = t.id AND u.email = $1`, [email]);
   const [one, two] = [(await signIn(PASSWORD)).session.accessToken, (await signIn(PASSWORD)).session.accessToken];
   const devices = await (await t.request('GET', '/api/v1/staff/account/sessions', one)).json();
-  expect(devices.map((d: { current: boolean }) => d.current)).toEqual([true, false]);
+  expect(devices.map((d: { current: boolean }) => d.current)).toEqual([true, false, false]);
   const wrong = await post('/staff/account/password', { currentPassword: 'nope', newPassword: 'velvet anchor maple' }, { token: one });
   expect((await wrong.json()).error.details[0].path).toBe('currentPassword');
   expect((await post('/staff/account/password', { currentPassword: PASSWORD, newPassword: 'velvet anchor maple' }, { token: one })).status).toBe(204);
   expect((await t.request('GET', '/api/v1/staff/clinic', one)).status).toBe(200);
   expect((await t.request('GET', '/api/v1/staff/clinic', two)).status).toBe(401);
   expect((await signIn(PASSWORD)).error.code).toBe('invalid_credentials');
-});
+}, 30_000);
 
 it('uses up the code that stops two-step sign-in', async () => {
   const { session } = await (await post('/auth/staff/sign-in', { email, password: 'velvet anchor maple' })).json(), as = { token: session.accessToken };

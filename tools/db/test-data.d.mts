@@ -1,7 +1,7 @@
 export const TEST_SLUG: string;
 export const TEST_TEAM: string;
 export function addTestClinic(connectionString: string, clinic: { run: string; name?: string; categories?: string[]; planCode?: string }): Promise<string>;
-export function closedLongAgo(connectionString: string, run: string): Promise<void>;
+export function finishVisit(connectionString: string, run: string): Promise<string>;
 export function removeTestData(connectionString: string): Promise<void>;
 export function openTestClinic(connectionString: string, run: string): Promise<Record<'receptionist' | 'nurse' | 'doctor' | 'pharmacist', string>>;
 export function remindNow(connectionString: string, run: string): Promise<void>;

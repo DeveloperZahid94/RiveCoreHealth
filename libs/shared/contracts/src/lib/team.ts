@@ -33,10 +33,10 @@ export type AttendanceCheck = z.input<typeof attendanceCheckSchema>;
 const trace = z.object({ at, photo: z.boolean(), lat: z.number().nullable(), lng: z.number().nullable(), accuracy: count.nullable(), metres: count.nullable(), away: z.boolean(), note: text });
 export const shiftSchema = z.object({ id: z.uuid(), day: z.string(), branch: z.string(), branchId: z.uuid(), missed: z.boolean(), tracesGone: z.boolean(), changedBy: text, changeNote: text, version: count, in: trace, out: trace.nullable() });
 export type Shift = z.infer<typeof shiftSchema>;
-/** `waiting`: today, not here yet. `extra`: worked on a day off. `none`: did not work here then. */
-export const DAY_STATUSES = ['none', 'off', 'holiday', 'leave', 'present', 'half', 'absent', 'extra', 'waiting', 'upcoming'] as const;
+/** `waiting`: today, not here yet. `extra`: worked on a day off. `none`: did not work here then. `rejected`: here, but a manager did not accept it. */
+export const DAY_STATUSES = ['none', 'off', 'holiday', 'leave', 'present', 'half', 'absent', 'extra', 'waiting', 'upcoming', 'rejected'] as const;
 export type DayStatus = (typeof DAY_STATUSES)[number];
-const dayRow = z.object({ day: z.string(), status: z.enum(DAY_STATUSES), holiday: text, leave: text, halfLeave: z.boolean(), in: text, out: text, minutes: count, open: z.boolean(), missed: z.boolean(), late: count });
+const dayRow = z.object({ day: z.string(), status: z.enum(DAY_STATUSES), holiday: text, leave: text, halfLeave: z.boolean(), in: text, out: text, minutes: count, open: z.boolean(), missed: z.boolean(), late: count, /** Why the day does not count. */ rejected: text });
 export type TeamDay = z.infer<typeof dayRow>;
 const totals = z.object({ due: days, worked: days, leavePaid: days, leaveUnpaid: days, absent: days, extra: days, late: count, missed: count, minutes: count, overtime: count });
 const monthSchema = z.object({ days: z.array(dayRow), totals });
@@ -90,6 +90,8 @@ export const teamPersonSchema = monthSchema.extend({ id: z.uuid(), name: z.strin
 export type TeamPerson = z.infer<typeof teamPersonSchema>;
 export const shiftInputSchema = z.object({ userId: z.uuid(), day, in: time, out: time, reason });
 export const shiftUpdateSchema = z.object({ version, in: time, out: time, reason });
+/** null: the day counts again. */
+export const dayRejectSchema = z.object({ day, reason: reason.nullable() });
 export const shiftCancelSchema = z.object({ version, reason });
 
 const work = z.object({

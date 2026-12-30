@@ -1,8 +1,9 @@
 import { type CookieOptions, type Request, type Response, Router } from 'express';
 import {
   API_BASE, type AuthRealm, changePasswordSchema, codeSchema, confirmCodeSchema, confirmPasswordSchema, deviceSchema, emailCodeSchema,
-  forgotPasswordSchema, linkInfoSchema, linkSchema, proofSchema, setPasswordSchema, signInSchema, supportCodeSchema, type TwoStepState,
+  forgotPasswordSchema, linkInfoSchema, linkSchema, proofSchema, setPasswordSchema, signInSchema, supportCodeSchema, type SessionOver, type TwoStepState,
 } from '@rivecore/contracts';
+import type { ServiceGate } from '../../common/security/service-gate';
 import { idParam, requestMeta } from '../../common/http';
 import { ownIdentity } from '../../common/middleware/authenticate';
 import { ipKey, limiter } from '../../common/rate-limit';
@@ -60,7 +61,11 @@ export function authRoutes(realm: AuthRealm, signIn: SignIn, production: boolean
       return;
     }
     // Not an error: simply nobody signed in on this device.
-    if (token) res.clearCookie(COOKIE, cookieOptions);
+    if (token) {
+      res.clearCookie(COOKIE, cookieOptions);
+      const ended = await signIn.why(token, meta(req));
+      if (ended) return void res.json({ ended } satisfies SessionOver);
+    }
     res.status(204).end();
   });
   router.post(`${at}/sign-out`, async (req, res) => {
@@ -98,7 +103,7 @@ export function authRoutes(realm: AuthRealm, signIn: SignIn, production: boolean
 }
 
 /** /{realm}/account/...: the signed-in person's own password, two-step sign-in and devices. */
-export function accountRoutes(realm: AuthRealm, signIn: SignIn, production: boolean) {
+export function accountRoutes(realm: AuthRealm, signIn: SignIn, production: boolean, service: ServiceGate) {
   const router = Router();
   // The current password can be guessed here too, by someone at an unlocked computer.
   const limits = limiter({
@@ -106,6 +111,8 @@ export function accountRoutes(realm: AuthRealm, signIn: SignIn, production: bool
     key: (req) => ownIdentity(req, realm).subject,
   });
 
+  // Asked again and again by an open page: reaching this line means the session still counts.
+  router.get('/session', async (_req, res) => void res.json(await service.notice()));
   router.post('/account/password', limits, async (req, res) => {
     const { currentPassword, newPassword } = changePasswordSchema.parse(req.body);
     const me = ownIdentity(req, realm);

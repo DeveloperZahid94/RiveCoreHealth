@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, resource } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@rivecore/web-core';
+import { AdministrationApi } from './administration-api';
 import { BranchStore } from './branch.store';
 import { ClinicStore } from './clinic.store';
 import { onLiveChange } from './live';
@@ -29,16 +30,20 @@ export class TodoList {
   private readonly branch = inject(BranchStore);
   private readonly store = inject(ClinicStore);
   private readonly api = inject(PortalDeskApi);
+  private readonly administration = inject(AdministrationApi);
+  private readonly reviews = resource({ params: () => (this.store.managesClinic() && this.store.has('portal') ? true : undefined), loader: () => this.administration.reviews('waiting', 0) });
   private readonly inbox = resource({ params: () => (this.store.online() ? this.branch.id() : undefined), loader: ({ params }) => this.api.inbox(params) });
   protected readonly rows = computed(() => {
     const box = this.inbox.hasValue() ? this.inbox.value() : undefined;
     return [
       { text: 'staff.today.online', n: box ? box.requests.length + box.people.length : 0, open: 'staff.today.openOnline', link: '/appointments/online' },
+      { text: 'staff.today.reviews', n: this.reviews.hasValue() ? this.reviews.value().waiting : 0, open: 'staff.today.openReviews', link: '/settings/reviews' },
       { text: 'staff.today.toRemind', n: this.remind(), open: 'staff.today.openReminders', link: '/appointments/reminders' },
       { text: 'staff.today.recalls', n: this.recalls(), open: 'staff.today.openRecalls', link: '/appointments/recalls' },
     ].filter((x) => x.n);
   });
   constructor() {
     onLiveChange(this.branch.id, ['portal.changed'], () => this.inbox.reload());
+    onLiveChange(this.branch.id, ['review.changed'], () => this.reviews.reload());
   }
 }

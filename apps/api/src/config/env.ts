@@ -23,6 +23,8 @@ const envSchema = z.object({
   PLATFORM_TWO_STEP: z.enum(['on', 'off']).default('on'),
   /** Folder for uploaded files. Holds patient documents: private, encrypted and backed up in production. */
   FILES_DIR: z.string().min(1).default('var/files'),
+  /** Folder that gets the backup of a clinic before it is deleted. Nothing removes it from there: same care as FILES_DIR. */
+  BACKUPS_DIR: z.string().min(1).default('var/backups/clinics'),
   /** Number of reverse proxies in front of the API, for correct client IPs. */
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   /** Increasing release number; 0 in development. */

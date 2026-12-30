@@ -124,13 +124,13 @@ Requirement IDs are used in the delivery plan and in test names.
 |---|---|
 | SA-1 | Onboard a tenant: clinic details, categories, plan, first branch with time zone and currency. The owner gets an email invitation or a temporary password. The console can make a new one only until the owner has a password of their own |
 | SA-2 | Suspend, reactivate and close a tenant. Suspension blocks staff and portal sign-in at once and shows a clear notice |
-| SA-3 | Delete a tenant only after a verified backup download (two-step, checksum-confirmed) |
+| SA-3 | Delete a tenant from the console: name, reason and password. The server first makes a full backup, checks it and keeps it in its backup folder; only then everything of the tenant is deleted. A Super Admin can stop it until then |
 | SA-4 | Manage plans: included modules and limits (branches, staff users, storage) |
 | SA-5 | Manage subscriptions: trial, active, past due, suspended; renewal dates; manual payment record |
 | SA-6 | Override modules and limits for one tenant |
 | SA-7 | Manage the category catalogue, packs and the medicine master list offered to new clinics |
 | SA-8 | See usage per tenant: staff, patients, appointments, storage, emails sent |
-| SA-9 | Support access: time-limited, reason required, read-only by default, visible in the clinic's audit log. No clinical data without it |
+| SA-9 | Support access: time-limited, reason required, read-only, visible in the clinic's audit log. The owner agrees first. A Super Admin can also open the clinic as one of its people without waiting: password again, reason, read-only, at most 4 hours, an email to the owners, and the owner can end it |
 | SA-10 | Platform announcements shown in the staff app |
 | SA-11 | Manage platform admins, their sessions and mandatory two-step sign-in |
 | SA-12 | Operations: applied migrations, background job health, storage housekeeping, platform audit log |
@@ -139,6 +139,11 @@ Requirement IDs are used in the delivery plan and in test names.
 | SA-15 | Create demo clinics filled with synthetic data for sales and training |
 | SA-16 | Manage website templates (design, colours, words, kind of clinic) and give one to a clinic. See [05](05-patient-portal.md) section 5.11 |
 | SA-17 | Set the email service and the WhatsApp service of one clinic, and send a test. See [02](02-solution-architecture.md) section 2.12 |
+| SA-18 | People of a clinic: list them, and give any of them a temporary password, which ends their open sessions |
+| SA-19 | Data of one clinic as an Excel file (a sheet for each kind of record) or as a full backup. A backup is brought back from the console, also from a file |
+| SA-20 | Maintenance mode: closes the software for clinics now or at a planned time, with a message they see before; the websites and the portal only if chosen. The console always works |
+| SA-21 | Database page: health (connections, size, largest tables), and SQL. SELECT only reads; UPDATE and DELETE are tried first, show the number of rows, and need the password. Tables with patients stay empty without open access to the records of that clinic |
+| SA-22 | Support requests of all clinics: filter, assign, answer, note for the own team, status. The team gets an email without the content |
 
 ### Clinic setup (CS)
 
@@ -293,6 +298,7 @@ A record for reporting, not accounting. A module of its own: the Super Admin giv
 | AT-9 | A manager chooses who takes part, whether once or several times a day, the working hours, days off, first and last day of work |
 | AT-10 | Rules of the clinic: days off, hours, when somebody is late, half a day, overtime, the place of each branch. A check-in away from the branch is marked, never refused. Pictures and places are deleted after a number of days the clinic sets (90 unless changed); the times stay |
 | AT-11 | A report for any period up to a year: days worked, extra days, leave, absences, times late, hours, overtime; for one person day by day. Prints and exports to CSV. Only who manages attendance, for their own branches; never pictures or places |
+| AT-12 | Every day counts until a manager rejects it, with a reason the person sees. A rejected day is no day worked and is not paid. It can be accepted again until the month is approved. Pictures and places open from the day and from the calendar of one person |
 
 ### Leave (LV)
 
@@ -348,6 +354,7 @@ See [05-patient-portal.md](05-patient-portal.md).
 | NA-3 | Audit log of every change: who, what, when, branch, before and after for key fields |
 | NA-4 | Access log of who opened a patient's clinical record |
 | NA-5 | Audit screen for Owner and Admin with filters and export |
+| NA-6 | Support requests: anybody in the clinic can write to RiveCoreHealth and follows their own; who manages the clinic sees all of them. Urgent, category, answers, solved, open again |
 
 ## 1.8 Roles and permissions
 

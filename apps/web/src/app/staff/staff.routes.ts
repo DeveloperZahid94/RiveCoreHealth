@@ -2,7 +2,7 @@ import { computed, inject, provideEnvironmentInitializer } from '@angular/core';
 import type { Routes } from '@angular/router';
 import { type NavItem, NotFoundPage, Shell } from '@rivecore/ui';
 import { accountPage, authPages, provideAreaAuth } from '@rivecore/web-auth';
-import { I18n, signedIn, StaffAuth } from '@rivecore/web-core';
+import { I18n, mayLeave, signedIn, StaffAuth } from '@rivecore/web-core';
 import { AttendanceStore } from './attendance/attendance.store';
 import { ClinicNotices } from './clinic-notices';
 import { allowed, ClinicStore, clinicLoaded } from './clinic.store';
@@ -25,6 +25,7 @@ function navigation() {
     ...(attendance.now() || (store.has('payroll') && !store.isOwner()) ? [{ label: 'staff.nav.my', link: '/my', icon: 'clock', group: 'staff.nav.group.team' } as const] : []),
     ...(store.leads() || store.paysPeople() ? [{ label: 'staff.nav.team', link: '/team', icon: 'badge', group: 'staff.nav.group.team' } as const] : []),
     ...(managesSomething(store) ? [{ label: 'staff.nav.settings', link: '/settings', icon: 'settings', group: 'staff.nav.group.manage' } as const] : []),
+    { label: 'staff.tickets.title', link: '/tickets', icon: 'mail', group: 'staff.nav.group.manage' },
     { label: 'staff.nav.help', link: '/help', icon: 'help', group: 'staff.nav.group.manage' },
   ]);
 }
@@ -64,6 +65,8 @@ const routes: Routes = [
               { path: 'pharmacy', canActivate: [allowed((s) => s.dispenses())], loadChildren: () => import('./pharmacy/pharmacy.routes') },
               { path: 'reports', canActivate: [allowed((s) => s.reports())], loadChildren: () => import('./reports/reports.routes') },
               { path: 'settings', canActivate: [allowed(managesSomething)], loadChildren: () => import('./settings/settings.routes') },
+              { path: 'tickets', pathMatch: 'full', loadComponent: () => import('./tickets/tickets.page') },
+              { path: 'tickets/:id', canDeactivate: [mayLeave], loadComponent: () => import('./tickets/ticket.page') },
               { path: 'help', loadComponent: () => import('./help/help.page') },
               accountPage,
             ],

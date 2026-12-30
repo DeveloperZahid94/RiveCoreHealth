@@ -104,6 +104,9 @@ export type LogKind = (typeof LOG_KINDS)[number];
 /** `records`: also patients. A support guest can only look. */
 export const SUPPORT_SCOPES = ['setup', 'records'] as const;
 export type SupportScope = (typeof SUPPORT_SCOPES)[number];
+/** 'person': a Super Admin sees what one person sees, without asking first. */
+export const GRANT_SCOPES = [...SUPPORT_SCOPES, 'person'] as const;
+export type GrantScope = (typeof GRANT_SCOPES)[number];
 export const SUPPORT_STATUSES = ['asked', 'given', 'refused', 'ended'] as const;
 export type SupportStatus = (typeof SUPPORT_STATUSES)[number];
 export const TENANT_STATUSES = ['trial', 'active', 'past_due', 'read_only', 'suspended', 'closed'] as const;
@@ -134,10 +137,10 @@ export const SITE_TEXTS = {
 } as const;
 export type SiteText = keyof typeof SITE_TEXTS;
 /** The parts of a website under its first screen, in the order they start with. A clinic turns them off, moves them and puts its own between them. */
-export const SITE_SECTIONS = ['treatments', 'technology', 'change', 'promises', 'team', 'contact', 'closing'] as const;
+export const SITE_SECTIONS = ['treatments', 'technology', 'change', 'promises', 'team', 'reviews', 'contact', 'closing'] as const;
 export type SiteSectionKey = (typeof SITE_SECTIONS)[number];
 /** The simple design has only these of them. */
-export const SIMPLE_SECTIONS: readonly SiteSectionKey[] = ['treatments', 'team', 'contact'];
+export const SIMPLE_SECTIONS: readonly SiteSectionKey[] = ['treatments', 'team', 'reviews', 'contact'];
 /** Parts that a clinic adds itself: a picture with text, a gallery, questions with answers. */
 export const SITE_BLOCKS = ['story', 'gallery', 'faq'] as const;
 export type SiteBlockKind = (typeof SITE_BLOCKS)[number];

@@ -58,8 +58,8 @@
           </section>
         }
 
-        @if (api.isSuperAdmin() && (c.isDemo || c.status === 'closed')) {<rc-clinic-end [clinic]="c" />}
       </rc-tab-page>
+      @if (api.supports()) {<rc-tab-page key="people" [label]="'platform.people.title' | t"><rc-clinic-people [clinic]="c" /></rc-tab-page>}
       <rc-tab-page key="profile" [label]="'platform.clinic.profileTab' | t">
         <section class="rc-card" aria-labelledby="c-profile">
           <form class="rc-stack" [formGroup]="profile" (ngSubmit)="saveProfile(c)" novalidate>
@@ -126,6 +126,7 @@
         <section class="rc-card rc-stack" aria-labelledby="c-support"><h2 id="c-support">{{ 'platform.support.title' | t }}</h2>
           <p>{{ (c.supportBy === 'owner' ? 'platform.support.ownerDecides' : 'platform.support.weDecide') | t }}</p><rc-support-list [clinic]="c.id" /></section>
       </rc-tab-page>}
+      @if (api.isSuperAdmin()) {<rc-tab-page key="backups" [label]="'platform.backup.title' | t"><rc-clinic-backups [clinic]="c" (changed)="refresh()" /></rc-tab-page>}
       <rc-tab-page key="history" [label]="'platform.clinic.history' | t">
         <section class="rc-stack" aria-labelledby="c-history">
           <h2 id="c-history">{{ 'platform.clinic.history' | t }}</h2>

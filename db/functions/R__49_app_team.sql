@@ -68,7 +68,7 @@ END $$;
 DROP FUNCTION IF EXISTS core.team_days(uuid[], date, date);
 CREATE OR REPLACE FUNCTION core.team_days(p_people uuid[], p_from date, p_to date)
 RETURNS TABLE (user_id uuid, day date, status text, holiday text, leave_name text, leave_half boolean, first_in timestamptz, last_out timestamptz, minutes int, is_open boolean, missed boolean, late int, overtime int,
-               due numeric, worked numeric, leave_paid numeric, leave_unpaid numeric, absent numeric, pending numeric, extra numeric)
+               due numeric, worked numeric, leave_paid numeric, leave_unpaid numeric, absent numeric, pending numeric, extra numeric, rejected text)
 LANGUAGE sql STABLE
 SET search_path = pg_catalog, pg_temp
 AS $$
@@ -79,28 +79,29 @@ AS $$
     w AS (SELECT h.user_id, h.day, min(h.in_at) AS first_in, max(h.out_at) AS last_out, bool_or(h.missed_out) AS missed, bool_or(h.out_at IS NULL AND NOT h.missed_out) AS is_open,
                  (sum(extract(epoch FROM CASE WHEN h.missed_out THEN interval '0' ELSE coalesce(h.out_at, least(now(), h.in_at + interval '16 hours')) - h.in_at END)) / 60)::int AS minutes
             FROM hr.shifts h WHERE h.tenant_id = core.current_tenant() AND h.user_id = ANY (p_people) AND h.day BETWEEN p_from AND p_to AND h.cancelled_at IS NULL GROUP BY 1, 2),
-    d AS (SELECT p.*, g::date AS day, w.first_in, w.last_out, coalesce(w.minutes, 0) AS minutes, coalesce(w.is_open, false) AS is_open, coalesce(w.missed, false) AS missed, l.name AS leave_name, l.paid, coalesce(l.half_day, false) AS half, o.name AS holiday,
+    d AS (SELECT p.*, g::date AS day, w.first_in, w.last_out, coalesce(w.minutes, 0) AS minutes, coalesce(w.is_open, false) AS is_open, coalesce(w.missed, false) AS missed, j.reason AS rejected, l.name AS leave_name, l.paid, coalesce(l.half_day, false) AS half, o.name AS holiday,
                  g::date >= p.started_on AND (p.ended_on IS NULL OR g::date <= p.ended_on) AS employed, extract(isodow FROM g)::smallint = ANY (p.off) AS is_off,
-                 CASE WHEN w.first_in IS NULL THEN 0 WHEN w.missed OR w.is_open OR w.minutes >= p.half_below THEN 1 ELSE 0.5 END AS was_here,
+                 CASE WHEN w.first_in IS NULL OR j.reason IS NOT NULL THEN 0 WHEN w.missed OR w.is_open OR w.minutes >= p.half_below THEN 1 ELSE 0.5 END AS was_here,
                  CASE WHEN l.name IS NULL THEN 0 WHEN l.half_day THEN 0.5 ELSE 1 END AS away
             FROM p CROSS JOIN generate_series(p_from::timestamp, p_to::timestamp, interval '1 day') g
             LEFT JOIN w ON w.user_id = p.user_id AND w.day = g::date
+            LEFT JOIN hr.rejected_days j ON j.tenant_id = p.tenant_id AND j.user_id = p.user_id AND j.day = g::date
             LEFT JOIN core.branch_holidays o ON o.tenant_id = p.tenant_id AND o.branch_id = p.branch_id AND o.day = g::date
             LEFT JOIN LATERAL (SELECT t.name, t.paid, v.half_day FROM hr.leaves v JOIN hr.leave_types t ON t.tenant_id = v.tenant_id AND t.id = v.type_id
                                 WHERE v.tenant_id = p.tenant_id AND v.user_id = p.user_id AND v.status = 'approved' AND g::date BETWEEN v.first_day AND v.last_day LIMIT 1) l ON true),
     u AS (SELECT d.*, d.employed AND NOT d.is_off AND d.holiday IS NULL AS workday FROM d),
     f AS (SELECT u.*, CASE WHEN workday THEN 1 ELSE 0 END AS due_, CASE WHEN workday THEN least(was_here, 1 - away) ELSE 0 END AS worked_, CASE WHEN workday THEN away ELSE 0 END AS away_ FROM u)
     SELECT f.user_id, f.day,
-           CASE WHEN NOT employed THEN CASE WHEN was_here > 0 THEN 'extra' ELSE 'none' END
+           CASE WHEN rejected IS NOT NULL THEN 'rejected' WHEN NOT employed THEN CASE WHEN was_here > 0 THEN 'extra' ELSE 'none' END
                 WHEN NOT workday THEN CASE WHEN was_here > 0 THEN 'extra' WHEN holiday IS NOT NULL THEN 'holiday' ELSE 'off' END
                 WHEN away = 1 THEN 'leave' WHEN worked_ + away_ = 1 THEN 'present' WHEN worked_ > 0 THEN 'half'
                 WHEN f.day > today THEN 'upcoming' WHEN f.day = today THEN 'waiting' WHEN away_ > 0 THEN 'half' ELSE 'absent' END,
-           holiday, CASE WHEN workday THEN leave_name END, half, first_in, last_out, minutes, is_open, missed,
-           CASE WHEN workday AND away = 0 AND first_in IS NOT NULL AND (first_in AT TIME ZONE tz)::time > work_from AND extract(epoch FROM (first_in AT TIME ZONE tz)::time - work_from) / 60 > grace
+           holiday, CASE WHEN workday THEN leave_name END, half, first_in, last_out, CASE WHEN rejected IS NULL THEN minutes ELSE 0 END, is_open, missed AND rejected IS NULL,
+           CASE WHEN rejected IS NULL AND workday AND away = 0 AND first_in IS NOT NULL AND (first_in AT TIME ZONE tz)::time > work_from AND extract(epoch FROM (first_in AT TIME ZONE tz)::time - work_from) / 60 > grace
                 THEN (extract(epoch FROM (first_in AT TIME ZONE tz)::time - work_from) / 60)::int ELSE 0 END,
-           CASE WHEN workday THEN greatest(minutes - full_minutes, 0)::int ELSE 0 END,
+           CASE WHEN rejected IS NULL AND workday THEN greatest(minutes - full_minutes, 0)::int ELSE 0 END,
            due_, worked_, CASE WHEN paid THEN away_ ELSE 0 END, CASE WHEN NOT paid THEN away_ ELSE 0 END,
-           CASE WHEN f.day < today THEN due_ - worked_ - away_ ELSE 0 END, CASE WHEN f.day >= today THEN due_ - worked_ - away_ ELSE 0 END, CASE WHEN NOT workday THEN was_here ELSE 0 END
+           CASE WHEN f.day < today OR rejected IS NOT NULL THEN due_ - worked_ - away_ ELSE 0 END, CASE WHEN f.day >= today AND rejected IS NULL THEN due_ - worked_ - away_ ELSE 0 END, CASE WHEN NOT workday THEN was_here ELSE 0 END, rejected
       FROM f
 $$;
 
@@ -112,7 +113,7 @@ AS $$
     WITH z AS (SELECT core.branch_tz(branch_id) AS tz FROM hr.people WHERE tenant_id = core.current_tenant() AND user_id = p_user), d AS MATERIALIZED (SELECT * FROM core.team_days(ARRAY[p_user], p_from, p_to))
     SELECT jsonb_build_object(
         'days', (SELECT coalesce(jsonb_agg(jsonb_build_object('day', day, 'status', status, 'holiday', holiday, 'leave', leave_name, 'halfLeave', leave_half AND leave_name IS NOT NULL, 'in', to_char(first_in AT TIME ZONE z.tz, 'HH24:MI'), 'out', to_char(last_out AT TIME ZONE z.tz, 'HH24:MI'),
-                              'minutes', minutes, 'open', is_open, 'missed', missed, 'late', late) ORDER BY day), '[]') FROM d, z),
+                              'minutes', minutes, 'open', is_open, 'missed', missed, 'late', late, 'rejected', rejected) ORDER BY day), '[]') FROM d, z),
         'totals', (SELECT jsonb_build_object('due', coalesce(sum(due), 0), 'worked', coalesce(sum(worked), 0), 'leavePaid', coalesce(sum(leave_paid), 0), 'leaveUnpaid', coalesce(sum(leave_unpaid), 0), 'absent', coalesce(sum(absent), 0), 'extra', coalesce(sum(extra), 0),
                           'late', count(*) FILTER (WHERE late > 0), 'missed', count(*) FILTER (WHERE missed), 'minutes', coalesce(sum(minutes), 0), 'overtime', coalesce(sum(overtime), 0)) FROM d))
 $$;
@@ -351,7 +352,7 @@ BEGIN
     v_tz := core.branch_tz(p_branch);
     v_people := ARRAY(SELECT x.user_id FROM hr.people x JOIN core.users u ON u.tenant_id = v_t AND u.id = x.user_id AND u.status <> 'disabled' AND u.archived_at IS NULL WHERE x.tenant_id = v_t AND x.branch_id = p_branch AND x.attendance AND x.started_on <= p_day AND (x.ended_on IS NULL OR x.ended_on >= p_day));
     RETURN jsonb_build_object('today', core.branch_today(p_branch), 'asked', (SELECT count(*) FROM hr.leaves l JOIN hr.people x ON x.tenant_id = v_t AND x.user_id = l.user_id AND x.branch_id = p_branch WHERE l.tenant_id = v_t AND l.status = 'asked'),
-        'people', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'name', u.full_name, 'status', d.status, 'leave', d.leave_name, 'holiday', d.holiday, 'in', to_char(d.first_in AT TIME ZONE v_tz, 'HH24:MI'), 'out', to_char(d.last_out AT TIME ZONE v_tz, 'HH24:MI'), 'minutes', d.minutes, 'open', d.is_open, 'missed', d.missed, 'late', d.late,
+        'people', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'name', u.full_name, 'status', d.status, 'leave', d.leave_name, 'holiday', d.holiday, 'in', to_char(d.first_in AT TIME ZONE v_tz, 'HH24:MI'), 'out', to_char(d.last_out AT TIME ZONE v_tz, 'HH24:MI'), 'minutes', d.minutes, 'open', d.is_open, 'missed', d.missed, 'late', d.late, 'rejected', d.rejected,
                               'shifts', (SELECT coalesce(jsonb_agg(core.shift_line(h) ORDER BY h.in_at), '[]') FROM hr.shifts h WHERE h.tenant_id = v_t AND h.user_id = u.id AND h.day = p_day AND h.cancelled_at IS NULL)) ORDER BY lower(u.full_name)), '[]')
                      FROM core.team_days(v_people, p_day, p_day) d JOIN core.users u ON u.tenant_id = v_t AND u.id = d.user_id));
 END $$;
@@ -392,7 +393,7 @@ BEGIN
                                'minutes', coalesce(sum(d.minutes), 0), 'overtime', coalesce(sum(d.overtime), 0)) AS line
                           FROM p LEFT JOIN d USING (user_id) GROUP BY p.user_id, p.full_name, p.branch) s),
             'days', CASE WHEN p_person IS NOT NULL THEN (SELECT coalesce(jsonb_agg(jsonb_build_object('day', d.day, 'status', d.status, 'holiday', d.holiday, 'leave', d.leave_name, 'halfLeave', d.leave_half AND d.leave_name IS NOT NULL,
-                               'in', to_char(d.first_in AT TIME ZONE v_tz, 'HH24:MI'), 'out', to_char(d.last_out AT TIME ZONE v_tz, 'HH24:MI'), 'minutes', d.minutes, 'open', d.is_open, 'missed', d.missed, 'late', d.late) ORDER BY d.day), '[]')
+                               'in', to_char(d.first_in AT TIME ZONE v_tz, 'HH24:MI'), 'out', to_char(d.last_out AT TIME ZONE v_tz, 'HH24:MI'), 'minutes', d.minutes, 'open', d.is_open, 'missed', d.missed, 'late', d.late, 'rejected', d.rejected) ORDER BY d.day), '[]')
                           FROM d WHERE d.user_id = p_person AND d.status <> 'none') END));
 END $$;
 
@@ -458,6 +459,29 @@ BEGIN
     PERFORM core.assert_pay_open(p.branch_id, h.day, h.day);
     UPDATE hr.shifts SET cancelled_at = now(), changed_by = core.current_user_id(), change_note = btrim(p_reason) WHERE tenant_id = h.tenant_id AND id = p_id;
     PERFORM core.audit('attendance.removed', 'shift', p_id, jsonb_build_object('person', h.user_id, 'day', h.day, 'in', h.in_at, 'out', h.out_at, 'reason', p_reason), p.branch_id);
+    PERFORM core.emit('attendance.changed', '{}', p.branch_id);
+END $$;
+
+-- A day that does not count (AT-12): the times, pictures and places stay as they are. p_reason NULL: it counts again.
+CREATE OR REPLACE FUNCTION app.attendance_day_reject(p_user uuid, p_day date, p_reason text) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE p hr.people%ROWTYPE;
+BEGIN
+    PERFORM core.assert_team(true);
+    p := core.team_person(p_user, true);
+    PERFORM 1 FROM hr.people WHERE tenant_id = p.tenant_id AND user_id = p_user FOR UPDATE;
+    PERFORM core.assert_pay_open(p.branch_id, p_day, p_day);
+    IF p_reason IS NULL THEN
+        DELETE FROM hr.rejected_days WHERE tenant_id = p.tenant_id AND user_id = p_user AND day = p_day;
+        IF NOT FOUND THEN PERFORM core.raise_stale(false, 'day'); END IF;
+    ELSE
+        IF NOT EXISTS (SELECT 1 FROM hr.shifts WHERE tenant_id = p.tenant_id AND user_id = p_user AND day = p_day AND cancelled_at IS NULL) THEN PERFORM core.raise_stale(false, 'check-in'); END IF;
+        INSERT INTO hr.rejected_days (tenant_id, user_id, day, reason, rejected_by) VALUES (p.tenant_id, p_user, p_day, btrim(p_reason), core.current_user_id())
+        ON CONFLICT (tenant_id, user_id, day) DO UPDATE SET reason = EXCLUDED.reason, rejected_by = EXCLUDED.rejected_by, created_at = now();
+    END IF;
+    PERFORM core.audit(CASE WHEN p_reason IS NULL THEN 'attendance.accepted' ELSE 'attendance.rejected' END, 'person', p_user, jsonb_strip_nulls(jsonb_build_object('day', p_day, 'reason', btrim(p_reason))), p.branch_id);
     PERFORM core.emit('attendance.changed', '{}', p.branch_id);
 END $$;
 

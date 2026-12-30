@@ -33,7 +33,10 @@ export default class SettingsPage {
       { label: 'staff.settings.groupOnline', pages: [
         { label: 'staff.booking.title', link: '/settings/booking', show: clinic && this.store.has('appointments') },
         { label: 'staff.portal.title', link: '/settings/portal', show: clinic && this.store.has('portal') },
+        { label: 'staff.questions.title', link: '/settings/questions', show: clinic && this.store.has('portal') },
         { label: 'staff.website.title', link: '/settings/website', show: clinic && this.store.has('portal') },
+        { label: 'staff.poster.title', link: '/settings/poster', show: clinic && this.store.has('portal') },
+        { label: 'staff.reviews.title', link: '/settings/reviews', show: clinic && this.store.has('portal') },
       ].filter((p) => p.show) },
       { label: 'staff.settings.groupMoney', pages: [
         { label: 'staff.billing.title', link: '/settings/billing', show: clinic },

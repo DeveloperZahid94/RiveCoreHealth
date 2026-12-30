@@ -17,7 +17,7 @@ test('a person is added with a temporary password and chooses their own', async 
   await sound(page);
   await page.getByRole('button', { name: 'Add person' }).click();
   const dialog = page.getByRole('dialog', { name: 'Temporary password' });
-  await expect(dialog.getByText(email)).toBeVisible();
+  await expect(dialog.getByText(email).first()).toBeVisible();
   await sound(page);
   const password = await dialog.locator('code').innerText();
   await dialog.getByRole('button', { name: 'Done' }).click();
@@ -125,7 +125,7 @@ test('the Super Admin adds a clinic and hands its owner a temporary password', a
   await sound(admin);
   await admin.getByRole('button', { name: 'Add clinic', exact: true }).click();
   const dialog = admin.getByRole('dialog', { name: 'Temporary password' });
-  await expect(dialog.getByText(email)).toBeVisible();
+  await expect(dialog.getByText(email).first()).toBeVisible();
   await sound(admin);
   const lost = await dialog.locator('code').innerText();
   await dialog.getByRole('button', { name: 'Done' }).click();
@@ -151,6 +151,6 @@ test('the Super Admin adds a clinic and hands its owner a temporary password', a
   await expect(hanna.getByRole('heading', { name: `Set up Hand ${run}` })).toBeVisible();
   // ---- The account is the owner's now: the console offers no password any more.
   await admin.reload();
-  await expect(admin.getByText(email)).toBeVisible();
+  await expect(admin.getByText(email).first()).toBeVisible();
   await expect(admin.getByRole('button', { name: 'Give a temporary password' })).toHaveCount(0);
 });

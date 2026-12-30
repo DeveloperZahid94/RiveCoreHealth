@@ -174,10 +174,11 @@ A tenant, branch or patient ID in a URL or body is only ever a *request*. It is 
 | Access token | EdDSA JWT, 15 minutes, held in memory only |
 | Refresh token | Opaque, stored as SHA-256 hash, httpOnly `SameSite=Strict` cookie scoped to the realm's auth path, rotated on every use, reuse revokes the session family |
 | Session length | Staff: 12 hours unused, 30 days in all. Platform: 1 hour unused, 12 hours in all |
+| One device | An account of staff or platform is signed in on one device. A new sign-in ends the earlier one, which says why within half a minute. A clinic can switch this off for its staff; not for the platform |
 | Lost answers | For 10 seconds a used refresh token still works, so a dropped connection does not sign anyone out. After that, reuse ends the session |
 | Session check | The session ID rides in the token and is checked on every request, so sign-out and suspension take effect at once |
 | Two-step sign-in | TOTP is mandatory for platform admins, optional for clinic staff, and can be required by the clinic for chosen roles: those people set it up at their next sign-in and cannot turn it off. `PLATFORM_TWO_STEP=off` lifts it for platform admins during development; when the setting is missing it is on |
-| Idle limit | Set by the clinic, 5 to 240 minutes, 30 by default. The app asks "still there?" in the last minute, then signs out; time while the browser was closed or asleep counts. It guards an unattended screen and runs in the browser: the server only knows the session length above |
+| Idle limit | Set by the clinic, 5 to 240 minutes, 30 by default. The app asks "still there?" in the last minute, then signs out; time while the browser was closed or asleep counts. It guards an unattended screen and runs in the browser: the server only knows the session length above The console has 30 minutes |
 | Patient sign-in | Email address and one-time code, see [05](05-patient-portal.md) |
 | Staff sign-in with a code | Instead of the password: six digits by email, valid 5 minutes and once, 5 attempts, one every 30 seconds and 6 an hour. A wrong one counts like a wrong password. Two-step sign-in still follows. Not for platform admins, support visits or temporary passwords. The Super Admin can switch it off for a clinic. An unknown address gets the same answer |
 | Invitations | Staff join by a single-use email link (7 days) and set their own password. Reset links work for 30 minutes. The token is after the `#`, so it never reaches a server log |
@@ -216,6 +217,7 @@ A tenant, branch or patient ID in a URL or body is only ever a *request*. It is 
 | Subscription state (trial end, past due, suspend), its warning emails, support access that ran out | Every 10 minutes |
 | Copies of a clinic's data and backups, one at a time | Every 15 seconds |
 | Remove copies after three days, demo clinics after 30, files of deleted clinics | Hourly |
+| Delete a clinic after its backup was made, checked and stored | Every 15 seconds |
 | Remove uploads no record used within a day | Hourly |
 | Mark no-shows | Hourly, for branch days that have ended, if the clinic enables it |
 

@@ -99,10 +99,12 @@ it('gives a temporary password that opens nothing until the person chose their o
   const own = await auth('set-password', { token: token2, password: PASSWORD });
   expect(own.body.step).toBe('signed_in');
   expect((await auth('sign-in', { email, password })).status).toBe(401);
-  expect((await auth('sign-in', { email, password: PASSWORD })).body.step).toBe('signed_in');
+  const next = await auth('sign-in', { email, password: PASSWORD }); // on another device: the first one is signed out
+  expect(next.body.step).toBe('signed_in');
+  expect(await refused('GET', 'branches', undefined, own.body.session.accessToken)).toEqual([401, 'session_ended']);
 
   // A forgotten password: the new one ends what is open. Not for oneself, and not by reception.
-  const tom = own.body.session.accessToken, me = (await ok('GET', 'clinic')).user.id;
+  const tom = next.body.session.accessToken, me = (await ok('GET', 'clinic')).user.id;
   expect(await refused('POST', `people/${me}/temporary-password`, {}, tom)).toEqual([403, 'permission_denied']);
   const again = await ok('POST', `people/${added.id}/temporary-password`);
   expect(await refused('GET', 'branches', undefined, tom)).toEqual([401, 'session_ended']);

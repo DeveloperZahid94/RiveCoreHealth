@@ -35,14 +35,15 @@ export const RX_COLORS: Record<RxColor, Colors> = {
 
 const { width: WIDTH, height: HEIGHT } = PAPER, INK = '#17212b', SOFT = '#4d5b67', LINE = '#d5dce2', RED = '#b42318';
 const MARK = { finding: '#c0281c', there: '#1e4fa8', planned: '#a15c07', today: '#177a3c' };
-const FACE = "'Inter Variable', system-ui, 'Segoe UI', sans-serif", SERIF = "Georgia, 'Times New Roman', serif";
-const font = (size: number, weight = 400, face = FACE) => `${weight} ${size}px ${face}`;
+export const FACE = "'Inter Variable', system-ui, 'Segoe UI', sans-serif";
+const SERIF = "Georgia, 'Times New Roman', serif";
+export const font = (size: number, weight = 400, face = FACE) => `${weight} ${size}px ${face}`;
 
 interface Box { left: number; right: number; top: number; bottom: number }
 interface TextStyle { weight?: number; color?: string; x?: number; right?: number; face?: string; align?: 'left' | 'center' | 'right' }
 
 /** The pages, drawn from the top down. A design paints each new page and says where its text may stand. */
-class Sheet {
+export class Sheet {
   readonly pages: HTMLCanvasElement[] = [];
   y = 0;
   box: Box = { left: 48, right: WIDTH - 48, top: 48, bottom: HEIGHT - 48 };

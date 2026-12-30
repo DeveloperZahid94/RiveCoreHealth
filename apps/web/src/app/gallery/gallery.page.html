@@ -126,6 +126,11 @@
     </rc-welcome>
   </section>
   <section>
+    <h2>Stars and messages</h2>
+    <div class="row"><rc-stars [value]="4" /><rc-stars [value]="1" /></div>
+    <rc-messages [messages]="talk" side="ours" />
+  </section>
+  <section>
     <h2>Type-ahead</h2>
     <rc-combobox label="Fruit" placeholder="Type two letters" [search]="findFruit" [typed]="asTyped" (picked)="lastResult.set('Picked ' + $event)" (entered)="lastResult.set('Typed ' + $event)" />
   </section>

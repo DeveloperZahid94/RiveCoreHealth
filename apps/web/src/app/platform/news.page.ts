@@ -7,7 +7,7 @@ import { FormState, I18n, ToastService, TranslatePipe } from '@rivecore/web-core
 import { PlatformApi } from './platform-api';
 
 /** A moment as a date-and-time field wants it, on this computer's clock. */
-const local = (at: Date) => new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+export const local = (at: Date) => new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
 /** What every clinic sees above its pages, for example planned maintenance. */
 @Component({

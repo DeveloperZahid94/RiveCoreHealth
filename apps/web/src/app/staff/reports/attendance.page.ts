@@ -69,7 +69,7 @@ export default class AttendanceReportPage {
   protected readonly days = listPages(() => (this.data.hasValue() ? this.data.value().days : []), () => this.period());
 
   protected choose = (person: string) => void this.router.navigate([], { queryParams: { person: person || null }, queryParamsHandling: 'merge' });
-  protected what = (d: Day) => [this.i18n.t(DAY[d.status].label), d.holiday ?? d.leave, d.missed && this.i18n.t('staff.team.missed')].filter(Boolean).join(', ');
+  protected what = (d: Day) => [this.i18n.t(DAY[d.status].label), d.rejected ?? d.holiday ?? d.leave, d.missed && this.i18n.t('staff.team.missed')].filter(Boolean).join(', ');
   protected readonly table = (r: AttendanceReport): Table => {
     const t = (key: string) => this.i18n.t(key), rows = this.person() ? r.rows.filter((x) => x.id === this.person()) : r.rows;
     return [

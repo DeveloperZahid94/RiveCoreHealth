@@ -62,8 +62,8 @@ export class Database {
   }
 
   /** Before sign-in: no identity at all. */
-  system<T>(meta: RequestMeta, work: (call: Call<'sys'>) => Promise<T>): Promise<T> {
-    return this.transaction('sys', meta, {}, work);
+  system<T>(meta: RequestMeta, work: (call: Call<'sys'>) => Promise<T>, seconds?: number): Promise<T> {
+    return this.transaction('sys', meta, seconds ? { statement_timeout: `${seconds}s` } : {}, work);
   }
 
   /** Reads only, and everything as it was at one moment, however long it takes. */

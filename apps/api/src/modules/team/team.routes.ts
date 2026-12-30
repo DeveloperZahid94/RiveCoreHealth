@@ -1,6 +1,6 @@
 import { type Request, Router } from 'express';
 import {
-  attendanceCheckSchema, attendanceNowSchema, dayQuerySchema, holidayInputSchema, holidaySchema, leaveAllowanceSchema, leaveAnswerSchema, leaveInputSchema, leaveListSchema, leaveTypeInputSchema, leaveTypeUpdateSchema,
+  attendanceCheckSchema, attendanceNowSchema, dayQuerySchema, dayRejectSchema, holidayInputSchema, holidaySchema, leaveAllowanceSchema, leaveAnswerSchema, leaveInputSchema, leaveListSchema, leaveTypeInputSchema, leaveTypeUpdateSchema,
   monthQuerySchema, myAttendanceSchema, payExtraInputSchema, payInputSchema, payrollPaySchema, payrollReopenSchema, payrollSchema, payslipLineSchema, payslipSchema, placeInputSchema, shiftCancelSchema, shiftInputSchema, shiftUpdateSchema,
   teamDaySchema, teamListSchema, teamMonthSchema, teamPersonSchema, workInputSchema, yearQuerySchema,
 } from '@rivecore/contracts';
@@ -85,6 +85,11 @@ export function teamRoutes(db: Database, files: FileStore) {
   router.post('/shifts/:id/cancel', async (req, res) => {
     const id = idParam(req), { version, reason } = shiftCancelSchema.parse(req.body);
     await run(req, (call) => call('app.shift_cancel', id, version, reason));
+    res.status(204).end();
+  });
+  router.put('/team/:id/rejected', async (req, res) => {
+    const id = idParam(req), { day, reason } = dayRejectSchema.parse(req.body);
+    await run(req, (call) => call('app.attendance_day_reject', id, day, reason));
     res.status(204).end();
   });
   router.put('/branches/:id/place', async (req, res) => {

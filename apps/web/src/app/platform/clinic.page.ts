@@ -7,9 +7,10 @@ import { Alert, Dialog, Field, Icon, InputDirective, LoadState, TabPage, TabPage
 import { TemporaryPasswordDialog } from '@rivecore/web-auth';
 import { FormState, I18n, ToastService, TranslatePipe } from '@rivecore/web-core';
 import { AuditTable } from './audit-table';
-import { ClinicEnd } from './clinic-end';
+import { ClinicBackups } from './clinic-backups';
 import { ClinicMessages } from './clinic-messages';
 import { ClinicPayments } from './clinic-payments';
+import { ClinicPeople } from './clinic-people';
 import { ClinicSite } from './clinic-site';
 import { PERSON_LABEL, STATUS_LABEL, StatusBadge, THEME_LABEL } from './labels';
 import { PlatformApi } from './platform-api';
@@ -26,7 +27,7 @@ const limit = [Validators.min(1), Validators.max(10_000_000)];
 /** One clinic: profile, plan with this clinic's exceptions, owners, status and history. */
 @Component({
   selector: 'rc-clinic-page',
-  imports: [Alert, AuditTable, ClinicEnd, ClinicMessages, ClinicPayments, ClinicSite, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, StatusBadge, SupportList, TabPage, TabPages, TemporaryPasswordDialog, TranslatePipe],
+  imports: [Alert, AuditTable, ClinicBackups, ClinicMessages, ClinicPayments, ClinicPeople, ClinicSite, DatePipe, Dialog, Field, Icon, InputDirective, LoadState, ReactiveFormsModule, RouterLink, StatusBadge, SupportList, TabPage, TabPages, TemporaryPasswordDialog, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './clinic.page.html',
   styles: `:host { display: block; } h1 { overflow-wrap: anywhere; } .back { margin-block-end: var(--rc-space-1); margin-inline-start: calc(-1 * var(--rc-space-4)); }`,

@@ -7,3 +7,4 @@ export * from './lib/stock';
 export * from './lib/teeth';
 export * from './lib/imports';
 export * from './lib/phone';
+export * from './lib/sql-check';

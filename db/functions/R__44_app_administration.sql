@@ -20,7 +20,15 @@ BEGIN
     VALUES (g.tenant_id, 'guest.' || gen_random_uuid() || '@support.invalid', left(g.admin_name, 100) || ' (RiveCoreHealth)', 'active', g.admin_id, v_until)
     ON CONFLICT (tenant_id, support_admin) WHERE support_admin IS NOT NULL DO UPDATE SET support_until = EXCLUDED.support_until, full_name = EXCLUDED.full_name RETURNING id INTO v_user;
     DELETE FROM core.user_roles WHERE tenant_id = g.tenant_id AND user_id = v_user;
-    INSERT INTO core.user_roles (tenant_id, user_id, role_code) VALUES (g.tenant_id, v_user, CASE g.scope WHEN 'records' THEN 'support_records' ELSE 'support' END);
+    DELETE FROM core.user_branches WHERE tenant_id = g.tenant_id AND user_id = v_user;
+    DELETE FROM core.user_modules WHERE tenant_id = g.tenant_id AND user_id = v_user;
+    IF g.view_as IS NULL THEN
+        INSERT INTO core.user_roles (tenant_id, user_id, role_code) VALUES (g.tenant_id, v_user, CASE g.scope WHEN 'records' THEN 'support_records' ELSE 'support' END);
+    ELSE -- the same roles, branches and modules as that person; a guest still changes nothing
+        INSERT INTO core.user_roles (tenant_id, user_id, role_code) SELECT tenant_id, v_user, role_code FROM core.user_roles WHERE tenant_id = g.tenant_id AND user_id = g.view_as;
+        INSERT INTO core.user_branches SELECT (jsonb_populate_record(b, jsonb_build_object('user_id', v_user))).* FROM core.user_branches b WHERE b.tenant_id = g.tenant_id AND b.user_id = g.view_as;
+        INSERT INTO core.user_modules SELECT (jsonb_populate_record(m, jsonb_build_object('user_id', v_user))).* FROM core.user_modules m WHERE m.tenant_id = g.tenant_id AND m.user_id = g.view_as;
+    END IF;
     INSERT INTO auth.accounts (user_id) VALUES (v_user) ON CONFLICT (user_id) DO NOTHING;
     UPDATE core.support_grants SET status = 'given', user_id = v_user, expires_at = v_until, answered_at = now() WHERE id = g.id;
 END $$;
@@ -174,7 +182,7 @@ BEGIN
     PERFORM core.assert_tenant_readable();
     PERFORM core.assert_permission('settings.manage');
     PERFORM core.assert_permission('branch.all');
-    RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'admin', g.admin_name, 'reason', g.reason, 'scope', g.scope, 'minutes', g.minutes, 'createdAt', g.created_at, 'expiresAt', g.expires_at,
+    RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'admin', g.admin_name, 'reason', g.reason, 'scope', g.scope, 'viewAs', (SELECT full_name FROM core.users u WHERE u.tenant_id = g.tenant_id AND u.id = g.view_as), 'minutes', g.minutes, 'createdAt', g.created_at, 'expiresAt', g.expires_at,
                 'status', CASE WHEN g.status IN ('asked', 'given') AND g.expires_at <= now() THEN 'ended' ELSE g.status END, 'wasGiven', g.user_id IS NOT NULL,
                 'answeredBy', CASE WHEN g.answered_by_admin IS NOT NULL THEN 'RiveCoreHealth' ELSE core.actor_name('user', g.answered_by) END) ORDER BY g.id DESC), '[]')
               FROM core.support_grants g WHERE g.tenant_id = core.current_tenant() AND g.created_at > now() - interval '1 year');

@@ -14,7 +14,7 @@ These are the non-negotiable rules of the project. Each has an ID so reviews and
 | T-6 | Every `app` and `portal` function has a test proving another tenant cannot use it |
 | T-7 | The three realms (staff, patient, platform) never accept each other's tokens |
 | T-8 | Rows of another tenant or an unauthorised branch answer "not found", not "forbidden" |
-| T-9 | Platform admins have no access to patient data without an approved, time-limited, audited support grant |
+| T-9 | Platform admins have no access to patient data without a time-limited, read-only, audited support grant: agreed to by the owner, or opened by a Super Admin with password and reason, of which the owners get an email |
 | T-10 | Module and plan-limit checks live in the database. The UI only mirrors them |
 | T-11 | Secrets never enter source control, logs or the browser |
 | T-12 | A clinic is never cut off from reading and exporting its own records for non-payment. Access narrows in the steps of [10](10-workflows-and-operations.md) section 10.3 |

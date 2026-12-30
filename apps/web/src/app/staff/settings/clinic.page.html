@@ -62,6 +62,8 @@
         <div class="rc-fields">
           <rc-field [label]="'staff.clinic.idle' | t" [hint]="'staff.clinic.idleHint' | t" [error]="securityState.error('idleMinutes')" [required]="true"><input rcInput type="number" min="5" max="240" formControlName="idleMinutes" /></rc-field>
         </div>
+        <label class="rc-check"><input type="checkbox" formControlName="oneDevice" />{{ 'staff.clinic.oneDevice' | t }}</label>
+        <p class="rc-muted">{{ 'staff.clinic.oneDeviceText' | t }}</p>
         @if (reference.hasValue()) {
           <fieldset class="rc-group">
             <legend>{{ 'staff.clinic.twoStep' | t }}</legend>

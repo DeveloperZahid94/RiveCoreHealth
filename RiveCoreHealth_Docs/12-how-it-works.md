@@ -40,6 +40,7 @@ A walk-in patient skips steps 1 and 2. A clinic without a pharmacy stops at the 
 | Part | What it does | Example |
 |---|---|---|
 | **Website** | A public page for the clinic, from a template of the platform | A dental clinic chooses "Midnight Dental", writes its own headline, and visitors book from the page with the 3D tooth |
+| **QR poster** | A page for the wall, made under Settings. Its code opens the clinic's website | A patient in the waiting room scans it, and books the next visit on their phone |
 | **Patients** | One record for each person: contacts, allergies, documents, history | Reception types a phone number that already exists, and the system warns of a possible duplicate |
 | **Appointments** | Calendar, queue, reminders, recalls | Two people try to book Dr. Khan at 10:00. The second is told the time is taken |
 | **Visits** | Vitals, notes, diagnosis, prescriptions, letters | The doctor forgot something after signing, and adds a dated note below the locked visit |
@@ -163,12 +164,32 @@ Staff can sign in without their password: **Email me a code instead** on the sig
 
 The demo clinic's patients are invented, so they get no messages. Try it with a clinic you add yourself.
 
-## 12.10 Not included yet
+## 12.10 When something is wrong
+
+**Example: labels print twice.** Rosa opens **Support requests**, writes what happens and marks it urgent. The RiveCoreHealth team gets an email, answers in the console under **Requests**, or gives it to a colleague. Rosa sees the answer in the same place and presses **It is solved**.
+
+What the Super Admin can do in the console:
+
+| Need | Where |
+|---|---|
+| Somebody cannot get in | The clinic, **People**, **New password** |
+| See what the person sees | The clinic, **People**, **Open as**. Only looking, and the owners get an email |
+| Excel file, full backup, restore, delete | The clinic, **Backups** |
+| Close the software for an update | **Maintenance** |
+| Ask the database, see if it is well | **Database** |
+
+## 12.11 Reviews and booking questions
+
+**Example: a review.** Maria opens her past visit in the portal, gives five stars and writes two sentences. The owner reads it under Settings, **Reviews**, and puts it on the website, where it says "Maria L.".
+
+**Example: own questions.** The owner opens Settings, **Booking questions**, and adds a step "Your visit" with "Is it your first visit?". From then on every patient who books online is asked, and reception sees the answer with the appointment.
+
+## 12.12 Not included yet
 
 - **Not in this version:** online payment, SMS, insurance claims, structured lab results, working offline, hospital wards.
 - **Before real patients:** an outside security test, a legal review, checks by a pharmacist, a clinician and a dentist, and a trial in two clinics. See the [Delivery Plan](09-delivery-plan.md), Phase 11.
 
-## 12.11 Read more
+## 12.13 Read more
 
 | Question | Document |
 |---|---|

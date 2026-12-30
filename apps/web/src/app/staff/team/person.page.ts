@@ -1,23 +1,24 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, resource, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, resource, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { LeaveBalance, TeamDay } from '@rivecore/contracts';
 import { localDay } from '@rivecore/domain';
 import { Alert, Dialog, Field, Icon, InputDirective, LoadState, Stat, TabPage, TabPages, TableCards } from '@rivecore/ui';
 import { FormState, TranslatePipe } from '@rivecore/web-core';
+import { DayPipe } from '../appointment-text';
 import { ClinicStore } from '../clinic.store';
 import { injectSaved } from '../forms';
 import { TeamApi } from '../team-api';
+import { DayDialog } from './day-dialog';
 import { MonthCalendar } from './month-calendar';
 import { ShiftCard } from './shift-card';
-import { ShiftForm } from './shift-form';
 import { StepPicker } from './step-picker';
 import { addMonths, hours, monthName } from './team-text';
 
 /** One person's month, every check-in with its picture and place, and their days of leave. */
 @Component({
   selector: 'rc-team-person',
-  imports: [Alert, Dialog, Field, Icon, InputDirective, LoadState, MonthCalendar, ReactiveFormsModule, RouterLink, ShiftCard, ShiftForm, Stat, StepPicker, TabPage, TableCards, TabPages, TranslatePipe],
+  imports: [Alert, DayDialog, DayPipe, Dialog, Field, Icon, InputDirective, LoadState, MonthCalendar, ReactiveFormsModule, RouterLink, ShiftCard, Stat, StepPicker, TabPage, TableCards, TabPages, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
@@ -32,10 +33,10 @@ import { addMonths, hours, monthName } from './team-text';
       <rc-tabs [label]="d.name">
         <rc-tab-page key="calendar" [label]="'staff.team.calendar' | t">
           @if (!clinic.readOnly()) {<p class="rc-muted">{{ 'staff.team.tapDay' | t }}</p>}
-          <rc-month-calendar [days]="d.days" [today]="d.today" (picked)="correct($event)" />
+          <rc-month-calendar [days]="d.days" [today]="d.today" (picked)="show($event)" />
         </rc-tab-page>
         <rc-tab-page key="checks" [label]="'staff.team.checks' | t" [count]="d.totals.missed">
-          <div class="cards">@for (s of d.shifts; track s.id) {<rc-shift-card [shift]="s">@if (!clinic.readOnly()) {<div><button type="button" class="rc-btn" (click)="form().open(d, s.day, s)">{{ 'staff.team.correct' | t }}</button></div>}</rc-shift-card>} @empty {<p class="rc-muted">{{ 'staff.team.noShift' | t }}</p>}</div>
+          <div class="cards">@for (s of d.shifts; track s.id) {<rc-shift-card [shift]="s">@if (!clinic.readOnly()) {<div><button type="button" class="rc-btn" [attr.aria-label]="('staff.team.dayOpen' | t) + ': ' + (s.day | day)" (click)="pick(s.day)">{{ 'staff.team.dayOpen' | t }}</button></div>}</rc-shift-card>} @empty {<p class="rc-muted">{{ 'staff.team.noShift' | t }}</p>}</div>
         </rc-tab-page>
         <rc-tab-page key="leave" [label]="'staff.team.leave.balance' | t: { year: at().slice(0, 4) }">
           <div class="rc-table-wrap" tabindex="0" role="region" [attr.aria-label]="'staff.team.leaves' | t"><table class="rc-table">
@@ -44,7 +45,7 @@ import { addMonths, hours, monthName } from './team-text';
         </rc-tab-page>
       </rc-tabs>
     }
-    <rc-shift-form (saved)="data.reload()" />
+    <rc-day-dialog [person]="data.value()" [day]="picked()" [on]="on()" [all]="data.value()?.shifts ?? []" (changed)="data.reload()" />
     <rc-dialog #days [heading]="'staff.team.leave.allowance' | t: { name: kind()?.name ?? '', year: at().slice(0, 4) }">
       <form id="days-form" class="rc-stack" [formGroup]="daysForm" (ngSubmit)="saveDays(false)" novalidate>
         @if (daysState.summary()) {<rc-alert [requestId]="daysState.requestId()">{{ daysState.summary() }}</rc-alert>}
@@ -63,16 +64,21 @@ export default class TeamPersonPage {
   private readonly api = inject(TeamApi);
   private readonly notices = injectSaved();
   protected readonly clinic = inject(ClinicStore);
-  protected readonly form = viewChild.required(ShiftForm);
+  private readonly dayDialog = viewChild.required(DayDialog);
   private readonly dialog = viewChild.required<Dialog>('days');
   protected readonly name = monthName;
   protected readonly time = hours;
   protected readonly at = linkedSignal(() => (/^\d{4}-\d{2}$/.test(this.month() ?? '') ? (this.month() as string) : localDay(new Date(), 'UTC').slice(0, 7)));
   protected readonly data = resource({ params: () => ({ id: this.id(), month: this.at() }), loader: ({ params: p }) => this.api.person(p.id, p.month) });
   protected move = (n: number) => this.at.update((m) => addMonths(m, n));
-  protected correct(d: TeamDay): void {
-    const p = this.data.value();
-    if (p && d.day <= p.today && !this.clinic.readOnly()) this.form().open(p, d.day, p.shifts.find((s) => s.day === d.day) ?? null);
+  protected readonly on = signal('');
+  protected readonly picked = computed(() => (this.data.hasValue() ? this.data.value().days.find((d) => d.day === this.on()) : undefined));
+  protected show(d: TeamDay): void {
+    if (this.data.hasValue() && d.day <= this.data.value().today) this.pick(d.day);
+  }
+  protected pick(day: string): void {
+    this.on.set(day);
+    this.dayDialog().open();
   }
 
   protected readonly kind = linkedSignal<LeaveBalance | null>(() => null);

@@ -63,7 +63,7 @@ SET LOCAL ROLE rivecore_app;
 DO $$
 DECLARE
     base jsonb := '{"categories":["general_practice"],"planCode":"multi_branch","currency":"USD","theme":"teal","trialDays":14,"branchName":"Main","timezone":"UTC","ownerName":"Olive Owner"}';
-    a uuid; b uuid; ao uuid; bo uuid; ab uuid; bb uuid; west uuid; doc uuid; recep uuid; dp uuid; s1 uuid; s2 uuid; p uuid[] := '{}'; bp uuid; r jsonb; x jsonb; i int; v uuid; inv uuid; g uuid; g2 uuid; bg uuid; guest uuid; e uuid; be uuid; m uuid; k uuid; f text;
+    a uuid; b uuid; ao uuid; bo uuid; ab uuid; bb uuid; west uuid; doc uuid; recep uuid; dp uuid; s1 uuid; s2 uuid; p uuid[] := '{}'; bp uuid; r jsonb; x jsonb; i int; v uuid; inv uuid; g uuid; g2 uuid; bg uuid; guest uuid; e uuid; be uuid; m uuid; k uuid; f text; tab text; kept text;
     d date := (now() AT TIME ZONE 'UTC')::date; log jsonb := jsonb_build_object('from', (now() AT TIME ZONE 'UTC')::date - 1, 'to', (now() AT TIME ZONE 'UTC')::date + 1);
 BEGIN
     PERFORM sys.t_admin('a');
@@ -290,24 +290,30 @@ BEGIN
     r := sys.owner_mail_claim(); PERFORM sys.t_ok(r ? 'to', 'an email to write'); PERFORM sys.owner_mail_done((r ->> 'id')::uuid, true);
     PERFORM sys.job_ran('t012', 'XX000'); PERFORM sys.job_ran('t012', 'XX000'); PERFORM sys.t_is((SELECT y ->> 'failures' FROM jsonb_array_elements(plat.operations_get() -> 'jobs') y WHERE y ->> 'name' = 't012'), '2', 'failures in a row');
 
-    -- ---- Deletion needs a closed clinic, thirty days, and the backup in the admin's hands (exit rule) ----------------------------------
-    PERFORM sys.t_fails(format('SELECT plat.backup_start(%L)', a), 'not_closed');
-    PERFORM plat.tenant_status_set(a, 'closed', 'They left');
-    PERFORM sys.t_fails(format('SELECT plat.backup_start(%L)', a), 'closed_recently');
-    PERFORM sys.t_direct(format('UPDATE core.tenants SET status_changed_at = now() - interval ''31 days'' WHERE id = %L', a));
-    f := format('SELECT plat.tenant_delete(%L, ''t012-alpha'', sha256(''the file''), ''They left'')', a);
-    PERFORM sys.t_fails(f, 'backup_missing');
-    PERFORM plat.backup_start(a); PERFORM sys.t_fails(f, 'backup_missing');
-    PERFORM sys.t_export(); PERFORM sys.t_fails(f, 'backup_missing');
-    PERFORM plat.backup_open(a);
-    PERFORM sys.t_fails(format('SELECT plat.tenant_delete(%L, ''t012-alpha'', sha256(''another file''), ''They left'')', a), 'backup_mismatch');
-    PERFORM sys.t_fails(format('SELECT plat.tenant_delete(%L, ''t012-beta'', sha256(''the file''), ''They left'')', a), 'slug_mismatch');
+    -- ---- Deletion: closed, a backup that is really there, nothing changed since; then a restore (exit rule) ----------------------------------
+    PERFORM plat.backup_start(a, 'excel'); x := sys.t_export(); PERFORM sys.t_ok(x ->> 'kind' = 'excel' AND plat.backup_list(a) #>> '{0,status}' = 'ready' AND plat.backup_open(a, (x ->> 'id')::uuid) ->> 'name' LIKE 't012-alpha-%.xlsx', 'a file for people, of an open clinic');
+    PERFORM sys.t_fails(format('SELECT plat.backup_open(%L, %L)', b, x ->> 'id'), 'not_found');
+    f := format('SELECT plat.tenant_delete(%L, ''t012-alpha'', ''They left'')', a);
+    PERFORM sys.t_admin('b'); PERFORM sys.t_fails(f, 'permission_denied'); PERFORM sys.t_fails(format('SELECT plat.backup_start(%L, ''backup'')', a), 'permission_denied'); PERFORM sys.t_fails(format('SELECT plat.restore_begin(%L)', a), 'permission_denied');
+    PERFORM sys.t_admin('a');
+    PERFORM sys.t_fails(format('SELECT plat.tenant_delete(%L, ''t012-beta'', ''They left'')', a), 'slug_mismatch');
+    PERFORM sys.t_fails(format('SELECT plat.restore_begin(%L)', a), 'not_closed');
+    EXECUTE f; PERFORM sys.t_fails(f, 'already_running');
+    PERFORM sys.t_is(plat.tenant_get(a) ->> 'status', 'closed', 'closed at once, deleted later');
+    PERFORM plat.tenant_delete_cancel(a); x := sys.t_export();
+    PERFORM sys.t_ok(NOT sys.tenant_delete_finish((x ->> 'id')::uuid, sha256('the file')) AND sys.tenant_delete_claim() IS NULL, 'called off');
+    EXECUTE f; x := sys.t_export(); PERFORM sys.t_is(sys.tenant_delete_claim() ->> 'id', x ->> 'id', 'waiting for the check of the file');
+    PERFORM sys.t_ok(NOT sys.tenant_delete_finish((x ->> 'id')::uuid, sha256('another file')), 'a damaged file'); PERFORM sys.t_ok(plat.backup_list(a) #>> '{0,error}' = 'backup_damaged', 'stops it');
+    EXECUTE f; x := sys.t_export();
     PERFORM sys.t_direct(format('INSERT INTO core.audit_log (tenant_id, actor_type, action, entity_type) VALUES (%L, ''system'', ''t012.late'', ''tenant'')', a));
-    PERFORM sys.t_fails(f, 'backup_outdated');
-    PERFORM plat.backup_start(a); PERFORM sys.t_export(); PERFORM plat.backup_open(a);
-    PERFORM sys.t_ok(plat.backup_get(a) ->> 'status' = 'ready', 'a new backup');
-    PERFORM sys.t_admin('b'); PERFORM sys.t_fails(f, 'permission_denied');
-    PERFORM sys.t_admin('a'); EXECUTE f;
+    PERFORM sys.t_ok(NOT sys.tenant_delete_finish((x ->> 'id')::uuid, sha256('the file')), 'a change'); PERFORM sys.t_ok(plat.backup_list(a) #>> '{0,error}' = 'changed_meanwhile', 'too');
+    -- Back to that backup, over the closed clinic: the late row is gone, the passwords and the backups stay.
+    kept := sys.t_one(format('SELECT string_agg(id::text, '','' ORDER BY id) FROM auth.accounts WHERE user_id IN (%L, %L)', ao, doc));
+    PERFORM plat.restore_begin(a);
+    FOR tab IN SELECT key FROM jsonb_each(x -> 'all') LOOP PERFORM plat.restore_rows(tab, x -> 'all' -> tab); END LOOP;
+    PERFORM sys.t_ok(plat.restore_finish(a) = x -> 'rows', 'every row is back');
+    PERFORM sys.t_ok(sys.t_one(format('SELECT string_agg(id::text, '','' ORDER BY id) FROM auth.accounts WHERE user_id IN (%L, %L)', ao, doc)) = kept AND jsonb_array_length(plat.backup_list(a)) >= 4 AND sys.t_one(format('SELECT count(*) FROM core.audit_log WHERE tenant_id = %L AND action = ''t012.late''', a)) = '0', 'as it was');
+    EXECUTE f; x := sys.t_export(); PERFORM sys.t_ok(sys.tenant_delete_finish((x ->> 'id')::uuid, sha256('the file')), 'deleted');
     PERFORM sys.t_fails(format('SELECT plat.tenant_get(%L)', a), 'not_found');
     PERFORM sys.t_is(sys.t_one(format('SELECT count(*) FROM patient.patients WHERE tenant_id = %L', b)), '1', 'the other clinic is untouched');
     PERFORM sys.t_is(sys.t_one(format('SELECT count(*) FROM auth.accounts WHERE user_id IN (%L, %L, %L)', ao, doc, guest)), '0', 'nobody of it can sign in');

@@ -34,6 +34,8 @@ export class TeamApi {
   savePerson = (id: string, data: WorkInput) => this.put(`team/${id}`, data);
   addShift = (data: { userId: string; day: string; in: string; out: string; reason: string }) => this.post('shifts', data);
   saveShift = (id: string, data: { version: number; in: string; out: string; reason: string }) => this.put(`shifts/${id}`, data);
+  /** Without a reason the day counts again. */
+  rejectDay = (person: string, day: string, reason: string | null) => this.put(`team/${person}/rejected`, { day, reason });
   cancelShift = (id: string, version: number, reason: string) => this.post(`shifts/${id}/cancel`, { version, reason });
   setPlace = (branch: string, place: { lat: number; lng: number; radius: number } | null) => this.put(`branches/${branch}/place`, { place });
 

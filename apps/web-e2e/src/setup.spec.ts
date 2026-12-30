@@ -170,7 +170,7 @@ test('an unattended computer asks, and then signs out', async ({ page }) => {
   await page.clock.fastForward('28:30');
   await expect(question).toBeHidden();
   await page.clock.fastForward('02:00');
-  await expect(page.getByText('Your session has ended.')).toBeVisible();
+  await expect(page.getByText('nobody used this screen')).toBeVisible();
   // The browser was only left alone: the session itself is gone as well.
   await page.goto('/settings');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();

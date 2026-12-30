@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { offset, optionalText, pageOf } from './clinic';
 import { APPOINTMENT_STATUSES, QUEUE_ACTIONS, TICKET_STATUSES } from './codes';
 import { patientLineSchema } from './patient';
+import { givenAnswersSchema } from './questions';
 
 /** Appointments, queue, recalls (docs 1.7, AP-1 to AP-11). Days and times are on the branch's clock. */
 
@@ -33,7 +34,7 @@ const trailSchema = z.object({
   at: z.string(), via: z.enum(['staff', 'link', 'portal', 'system']), by: z.string().nullable(),
 });
 export type TrailKind = z.infer<typeof trailSchema>['kind'];
-export const appointmentSchema = appointmentLineSchema.extend({ cancelReason: z.string().nullable(), startsAt: z.string(), laterInSeries: z.number().int(), trail: z.array(trailSchema) });
+export const appointmentSchema = appointmentLineSchema.extend({ cancelReason: z.string().nullable(), /** To the clinic's questions in the online booking. */ answers: givenAnswersSchema, startsAt: z.string(), laterInSeries: z.number().int(), trail: z.array(trailSchema) });
 export type Appointment = z.infer<typeof appointmentSchema>;
 
 export const calendarQuerySchema = z.object({ from: day, days: z.coerce.number().int().min(1).max(7) });

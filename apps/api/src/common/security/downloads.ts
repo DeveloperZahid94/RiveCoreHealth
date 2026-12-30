@@ -39,7 +39,7 @@ export class Downloads {
       if (!file || file.until < Date.now()) throw new AppError(404, 'link_expired', 'This download is over. Ask for it again.');
       const content = await this.files.stream(file.tenantId, file.id);
       res.setHeader('Content-Length', file.size);
-      res.attachment(file.name).type('application/zip');
+      res.attachment(file.name).type(file.name.endsWith('.xlsx') ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/zip');
       content.on('error', () => res.destroy()).pipe(res);
       res.on('close', () => content.destroy());
     });

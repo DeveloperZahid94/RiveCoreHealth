@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { I18n, TranslatePipe } from '@rivecore/web-core';
 import { ClinicStore } from '../clinic.store';
 import { ShortcutList } from '../shortcuts';
@@ -28,12 +28,12 @@ const TOPICS: Topic[] = [
 
 @Component({
   selector: 'rc-help-page',
-  imports: [ShortcutList, TranslatePipe],
+  imports: [RouterLink, ShortcutList, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
     <h1 class="rc-page-title">{{ 'staff.nav.help' | t }}</h1>
-    <p>{{ 'staff.help.text' | t }}</p>
+    <p>{{ 'staff.help.text' | t }} <a routerLink="/tickets">{{ 'staff.help.ask' | t }}</a></p>
     @for (topic of topics(); track topic.id) {
       <details class="rc-card" [open]="topic.id === at()"><summary><h2>{{ topic.title | t }}</h2></summary>
         <ul>@for (line of topic.lines; track line) {<li>{{ line | t }}</li>}</ul></details>

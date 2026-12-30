@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { workspaceRoot } from '@nx/devkit';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { addPatients, addPrescription, addTestClinic, addVisitToBill, closedLongAgo, giveModules, openTestClinic, openTestPortal, remindNow, writePrescription } from '../../../tools/db/test-data.mjs';
+import { addPatients, addPrescription, addTestClinic, addVisitToBill, finishVisit, giveModules, openTestClinic, openTestPortal, remindNow, writePrescription } from '../../../tools/db/test-data.mjs';
 
 export const PASSWORD = 'copper lantern drift';
 const MAIL = process.env['MAIL_URL'] ?? 'http://localhost:8027';
@@ -186,5 +186,5 @@ export const newAdmin = async (browser: Browser, page: Page, run: string) => {
   await heading(admin, 'Overview');
   return { admin, nextCode };
 };
-/** A closed clinic can be deleted after 30 days. */
-export const waitAMonth = (run: string) => closedLongAgo(process.env['DATABASE_MIGRATION_URL'] as string, run);
+/** The visit that was booked last is over; its id. */
+export const visitDone = (run: string) => finishVisit(process.env['DATABASE_MIGRATION_URL'] as string, run);

@@ -7,6 +7,7 @@ import { PortalStore, sitePartsOf } from '../portal.store';
 import { SiteBlockView } from './block';
 import { FindUs } from './find-us';
 import { Motion } from './motion';
+import { SiteReviews } from './reviews';
 import { SceneView } from './scene';
 
 /** A picture that fits the name of a treatment; the others take turns. */
@@ -19,7 +20,7 @@ const TURNS = ['tooth', 'open', 'pair', 'implant'];
 /** The website "Smile" (docs 5.11): a dental clinic's public page with 3D scenes. Everything it says about the clinic comes from the clinic's own data. */
 @Component({
   selector: 'rc-smile-page',
-  imports: [FindUs, Icon, MoneyPipe, RouterLink, SceneView, SiteBlockView, TranslatePipe],
+  imports: [FindUs, Icon, MoneyPipe, RouterLink, SceneView, SiteBlockView, SiteReviews, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.quiet]': '!motion.on()' },
   templateUrl: './smile.page.html',
@@ -51,7 +52,7 @@ export class SmilePage {
   protected readonly links = computed(() => {
     return [
       { to: 'treatments', label: 'portal.site.navTreatments', show: this.has('treatments') }, { to: 'technology', label: 'portal.site.navTechnology', show: this.has('technology') },
-      { to: 'about', label: 'portal.site.navAbout', show: this.has('team') }, { to: 'contact', label: 'portal.site.navContact', show: this.has('contact') },
+      { to: 'about', label: 'portal.site.navAbout', show: this.has('team') }, { to: 'reviews', label: 'portal.site.navReviews', show: this.has('reviews') }, { to: 'contact', label: 'portal.site.navContact', show: this.has('contact') },
     ].filter((l) => l.show);
   });
   /** The dot on the ring around the tooth: the metal of the look. */

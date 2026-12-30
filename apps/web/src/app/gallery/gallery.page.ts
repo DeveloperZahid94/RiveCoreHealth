@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DOCUMENT, effect, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { Alert, Avatar, Combobox, Dialog, EmptyState, Field, Icon, InputDirective, Pager, type Period, Reveal, Stat, TableCards, TabPage, TabPages, ToothChart, type ToothMark, WeekHours, Welcome } from '@rivecore/ui';
+import { Alert, Avatar, Combobox, Dialog, EmptyState, Field, Icon, InputDirective, type Message, Messages, Pager, type Period, Reveal, Stars, Stat, TableCards, TabPage, TabPages, ToothChart, type ToothMark, WeekHours, Welcome } from '@rivecore/ui';
 import { listPages, ToastService } from '@rivecore/web-core';
 import { SiteWords, siteWordsForm } from '@rivecore/web-site';
 
@@ -10,7 +10,7 @@ import { SiteWords, siteWordsForm } from '@rivecore/web-site';
  */
 @Component({
   selector: 'rc-gallery-page',
-  imports: [Alert, Avatar, Combobox, Dialog, EmptyState, Field, Icon, InputDirective, Pager, ReactiveFormsModule, Reveal, SiteWords, Stat, TableCards, TabPage, TabPages, ToothChart, WeekHours, Welcome],
+  imports: [Alert, Avatar, Combobox, Dialog, EmptyState, Field, Icon, InputDirective, Messages, Pager, ReactiveFormsModule, Reveal, SiteWords, Stars, Stat, TableCards, TabPage, TabPages, ToothChart, WeekHours, Welcome],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './gallery.page.html',
   styles: `
@@ -25,6 +25,7 @@ export default class GalleryPage {
   protected readonly toasts = inject(ToastService);
   protected readonly themes = ['teal', 'indigo', 'forest'];
   protected readonly kinds = ['danger', 'warning', 'success', 'info'] as const;
+  protected readonly talk: Message[] = [{ id: '1', by: 'Anna Sample', ours: false, body: 'The label printer prints two labels.', at: '2026-01-05T09:00:00Z' }, { id: '2', by: 'Sam Helper', ours: true, note: true, body: 'Same as last week.', at: '2026-01-05T09:20:00Z' }, { id: '3', by: 'Sam Helper', ours: true, body: 'Please choose "1 copy" in the print window.', at: '2026-01-05T09:30:00Z' }];
   protected readonly theme = signal('teal');
   protected readonly dark = signal(false);
   protected readonly rooms = [{ id: '1', name: 'Room 1' }, { id: '2', name: 'Chair 2' }];

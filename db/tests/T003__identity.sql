@@ -24,6 +24,8 @@ CREATE FUNCTION sys.t_h(p text) RETURNS bytea LANGUAGE sql AS $$ SELECT sha256(p
 CREATE FUNCTION sys.t_ok(p boolean, p_what text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN IF p IS NOT TRUE THEN RAISE EXCEPTION 'FAIL: %', p_what; END IF; END $$;
 
+CREATE FUNCTION sys.t_one_device(p_tenant uuid, p_on boolean) RETURNS void LANGUAGE sql SECURITY DEFINER AS $$ UPDATE core.tenants SET settings = jsonb_build_object('security', jsonb_build_object('oneDevice', p_on)) || settings WHERE id = p_tenant $$;
+GRANT EXECUTE ON FUNCTION sys.t_one_device(uuid, boolean) TO rivecore_app;
 SET LOCAL ROLE rivecore_app;
 DO $$
 DECLARE
@@ -131,7 +133,14 @@ BEGIN
     r := sys.auth_session_list('staff', owner_id, sid);
     PERFORM sys.t_ok(jsonb_array_length(r) = 1 AND (r -> 0 ->> 'current')::boolean, 'session list ' || r::text);
     PERFORM sys.t_fails(format('SELECT sys.auth_session_end(''platform'', %L, %L)', root, sid), 'not_found');
+    -- One device at a time: the newer sign-in counts, and the older device can be told why (A-14).
+    PERFORM sys.auth_begin(acc, sys.t_h('s7a'), 'Phone');
+    PERFORM sys.t_ok(NOT sys.auth_session_active('staff', sid) AND sys.auth_session_rotate('staff', sys.t_h('s6'), sys.t_h('s6b')) IS NULL AND sys.auth_session_why('staff', sys.t_h('s6')) = 'replaced', 'the desk was signed out');
+    PERFORM sys.t_ok(sys.auth_session_why('platform', sys.t_h('s6')) IS NULL AND sys.auth_session_why('staff', sys.t_h('nothing')) IS NULL, 'nothing for another area');
+    PERFORM sys.t_one_device(t, false); -- a clinic that allows several
+    sid := sys.auth_begin(acc, sys.t_h('s6c'), 'Desk') -> 'session' ->> 'sessionId';
     PERFORM sys.auth_begin(acc, sys.t_h('s7'), 'Phone');
+    PERFORM sys.t_ok(jsonb_array_length(sys.auth_session_list('staff', owner_id, sid)) = 3, 'three devices');
     PERFORM sys.auth_password_change('staff', owner_id, '$argon2id$four', sid);
     PERFORM sys.t_ok(jsonb_array_length(sys.auth_session_list('staff', owner_id, sid)) = 1 AND sys.auth_session_active('staff', sid), 'password change keeps only this session');
 

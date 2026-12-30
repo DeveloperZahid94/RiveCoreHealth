@@ -12,6 +12,7 @@ export const DAY: Record<DayStatus, { label: string; short: string; icon: IconNa
   absent: { label: 'staff.team.day.absent', short: 'A', icon: 'close', tone: 'danger' },
   extra: { label: 'staff.team.day.extra', short: '+', icon: 'plus', tone: 'success' },
   waiting: { label: 'staff.team.day.waiting', short: '…', icon: 'clock', tone: 'warning' },
+  rejected: { label: 'staff.team.day.rejected', short: '✕', icon: 'close', tone: 'danger' },
   upcoming: { label: 'staff.team.day.upcoming', short: '', icon: null, tone: '' },
 };
 export const LEAVE: Record<Leave['status'], { label: string; icon: IconName; badge: string }> = {

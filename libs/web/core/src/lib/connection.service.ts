@@ -5,6 +5,8 @@ import { API_BASE } from '@rivecore/contracts';
 @Injectable({ providedIn: 'root' })
 export class ConnectionService {
   readonly online = signal(true);
+  /** Maintenance: what the server says while it lets nobody in. */
+  readonly stopped = signal('');
   private timer?: ReturnType<typeof setTimeout>;
 
   constructor() {

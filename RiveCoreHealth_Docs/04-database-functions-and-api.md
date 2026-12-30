@@ -219,8 +219,12 @@ The contract for each function (parameters, return shape, permission, errors) is
 | GET | `/platform/audit` | What the team did |
 | POST | `/platform/clinics/:id/support` | Ask to look in; `/platform/support` lists, `/:id/answer`, `/:id/open` (a code for one minute), `/:id/end` |
 | GET / POST | `/platform/clinics/:id/payments` | Subscription payments |
-| POST | `/platform/clinics/:id/backup` | Backup; `/backup/download` and `/delete` need the password again; `/delete-demo` |
+| GET / POST | `/platform/clinics/:id/backups` | Excel file or full backup; download, restore and delete need the password again |
 | GET | `/platform/usage`, `/platform/operations` | Usage; jobs, storage, versions, deletions |
+| GET / POST | `/platform/clinics/:id/people` | People; `/:userId/temporary-password` and `/:userId/view` need the password again |
+| GET / PUT | `/platform/maintenance` | Maintenance mode |
+| GET / POST | `/platform/database/health`, `/tables`, `/run`, `/change` | Health; SQL. Only `/change` changes something, with the password and the number of rows that was shown |
+| GET / POST / PUT | `/platform/tickets` | Support requests; `POST /:id/messages` answers or notes, `PUT /:id` assigns |
 | GET / POST / PUT | `/platform/announcements`, `/categories`, `/medicines` | News and the catalogue |
 | GET / POST / PUT | `/platform/site-templates` | Website templates; `PUT /platform/clinics/:id/site` gives one to a clinic |
 

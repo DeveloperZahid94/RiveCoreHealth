@@ -4,7 +4,7 @@ import { IdleService, noteActivity, type RealmAuth } from '../index';
 
 const signOut = vi.fn(() => Promise.resolve());
 const leave = vi.fn();
-const auth = { realm: 'staff', signOut, leave } as unknown as RealmAuth;
+const auth = { realm: 'staff', signOut, leave, over: { set: vi.fn() } } as unknown as RealmAuth;
 const minutes = (n: number) => vi.advanceTimersByTime(n * 60_000);
 let idle: IdleService;
 

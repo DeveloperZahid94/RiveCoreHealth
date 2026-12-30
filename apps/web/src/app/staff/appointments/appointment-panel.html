@@ -13,6 +13,7 @@
   </div>
   <p><strong>{{ a.day | day }}, {{ a.from }}–{{ a.to }}</strong><br />{{ a.service }}<br />{{ a.practitioner }}@if (a.room) {, {{ a.room }}}</p>
   @if (a.note) {<p>{{ a.note }}</p>}
+  @if (a.answers.length) {<dl class="answers" [attr.aria-label]="'staff.appt.answers' | t">@for (x of a.answers; track $index) {<dt>{{ x.question }}</dt><dd>{{ x.answer }}</dd>}</dl>}
   @if (a.cancelReason) {<p>{{ 'staff.visit.reasonWas' | t: { reason: a.cancelReason } }}</p>}
   <p class="rc-muted">{{ a.patient.mrn }}@if (a.patient.phone) {, <a [href]="'tel:' + a.patient.phone">{{ a.patient.phone }}</a>}</p>
   @if (!a.patient.restricted) {<a class="rc-btn" [routerLink]="['/patients', a.patient.id]"><rc-icon name="user" />{{ 'staff.visit.record' | t }}</a>}

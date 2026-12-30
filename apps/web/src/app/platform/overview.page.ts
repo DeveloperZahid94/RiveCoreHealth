@@ -23,6 +23,7 @@ const LOOK = {
       @let d = data.value();
       <div class="notes">
         @if (d.failingJobs) {<rc-alert>{{ 'platform.overview.failing' | t: { n: d.failingJobs } }} <a routerLink="/platform/operations">{{ 'platform.ops.title' | t }}</a></rc-alert>}
+        @if (d.ticketsOpen) {<rc-alert kind="warning">{{ 'platform.overview.tickets' | t: { n: d.ticketsOpen } }} <a routerLink="/platform/tickets">{{ 'platform.tickets.title' | t }}</a></rc-alert>}
         @if (d.supportWaiting && api.supports()) {<rc-alert kind="warning">{{ 'platform.overview.support' | t: { n: d.supportWaiting } }} <a routerLink="/platform/support">{{ 'platform.support.title' | t }}</a></rc-alert>}
         @if (d.demos) {<p class="rc-muted">{{ 'platform.overview.demos' | t: { n: d.demos } }}</p>}
       </div>

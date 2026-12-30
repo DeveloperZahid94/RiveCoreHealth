@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { type NavigationError, RedirectCommand, Router } from '@angular/router';
-import { ApiError, I18n, PAGE_LOAD, ToastService, TranslatePipe } from '@rivecore/web-core';
+import { ApiError, ConnectionService, I18n, PAGE_LOAD, ToastService, TranslatePipe } from '@rivecore/web-core';
 import { EmptyState } from './empty-state';
 
 /** Shown when the first page cannot open, for example because the server cannot be reached. */
@@ -10,7 +10,7 @@ import { EmptyState } from './empty-state';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'main', class: 'rc-narrow' },
   template: `
-    <rc-empty-state icon="alert" [heading]="'app.loadFailed.title' | t" [text]="'app.loadFailed.text' | t">
+    <rc-empty-state icon="alert" [heading]="(stopped() ? 'app.stopped.title' : 'app.loadFailed.title') | t" [text]="stopped() || ('app.loadFailed.text' | t)">
       <button type="button" class="rc-btn rc-btn-primary" (click)="load(url() ?? '/')">{{ 'app.retry' | t }}</button>
     </rc-empty-state>
   `,
@@ -19,6 +19,7 @@ export class LoadFailedPage {
   /** The page that was asked for. */
   readonly url = input<string>();
   protected readonly load = inject(PAGE_LOAD);
+  protected readonly stopped = inject(ConnectionService).stopped;
 }
 
 /** A page that cannot open never leaves a blank screen, and never throws away the page that is open. */

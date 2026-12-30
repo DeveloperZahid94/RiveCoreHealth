@@ -29,7 +29,7 @@ const STATUS: Record<SupportRequest['status'], { label: string; badge: string }>
           <article class="rc-card rc-stack">
             <div class="rc-row"><strong>{{ r.admin }}</strong><span class="rc-badge" [class]="status[r.status].badge">{{ status[r.status].label | t }}</span><span class="rc-muted">{{ r.createdAt | date: 'd MMM y, HH:mm' }}</span></div>
             <p>{{ r.reason }}</p>
-            <p class="rc-muted">{{ (r.scope === 'records' ? 'staff.support.records' : 'staff.support.setup') | t }} {{ 'staff.support.minutes' | t: { n: r.minutes } }}
+            <p class="rc-muted">{{ (r.scope === 'person' ? 'staff.support.person' : r.scope === 'records' ? 'staff.support.records' : 'staff.support.setup') | t: { name: r.viewAs ?? '' } }} {{ 'staff.support.minutes' | t: { n: r.minutes } }}
               @if (r.status === 'given') {{{ 'staff.support.until' | t: { time: (r.expiresAt | date: 'HH:mm') ?? '' } }}}
               @if (r.answeredBy) {{{ 'staff.support.answeredBy' | t: { name: r.answeredBy } }}}</p>
             @if (clinic.isOwner()) {

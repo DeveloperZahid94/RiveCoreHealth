@@ -79,7 +79,10 @@ Compliance with the launch country's law (for example GDPR, HIPAA, or a national
 2. A second platform admin approves, or the clinic owner approves from the staff app. The clinic chooses which in its settings; the default is owner approval.
 3. Access is always read-only. The request says whether patients are included; without them the guest sees settings, stock and reports.
 4. The console opens the clinic with a code that works once, for one minute. The guest is a user of the clinic of their own, with a banner on every page; asking, answering, each opening and every patient record opened are in the clinic's logs. A guest cannot save reports, logs or copies as files.
-5. The grant ends by itself. The owner can end it early: the session is over, and the next request is refused. Nobody approves their own request.
+5. **Without waiting**: a Super Admin can open the clinic as one of its people, to see what they see. It needs the password again and a reason, is read-only like every support visit, lasts at most 4 hours, and every owner gets an email with the name and the reason. The agreement with the clinic must say so.
+6. The grant ends by itself. The owner can end it early: the session is over, and the next request is refused. Nobody approves their own request.
+7. **SQL in the console** runs as the database role `rivecore_sql`, which sees only views in the schema `data`: no passwords, keys, tokens or files, and no rows of patients without an open grant for that clinic. The check of the typed text in the app is a help, not the wall.
+8. **A support request** can hold what somebody typed about a patient. The form asks not to, and emails about it never quote it.
 
 ## 6.7 Audit
 

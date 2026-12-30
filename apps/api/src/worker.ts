@@ -1,3 +1,8 @@
+import { createHash } from 'node:crypto';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import type { Logger } from 'pino';
 import type { PatientMessage } from '@rivecore/contracts';
 import { hashToken, newToken } from './common/security/secrets';
@@ -5,7 +10,7 @@ import type { Call, Database } from './infrastructure/database/db';
 import { type ExportJob, writeExport } from './infrastructure/exports/clinic-export';
 import type { FileStore } from './infrastructure/files/file-store';
 import type { LiveEvent, LiveUpdates } from './infrastructure/live/live-updates';
-import { appointmentMail, type AppointmentNotice, ownerMail, type OwnerNotice, whatsappValues } from './infrastructure/mail/mailer';
+import { appointmentMail, type AppointmentNotice, ownerMail, type OwnerNotice, ticketMail, type TicketNotice, whatsappValues } from './infrastructure/mail/mailer';
 import type { RetryingMailer } from './infrastructure/mail/retrying-mailer';
 import type { ClinicMessenger } from './infrastructure/messages/clinic-messenger';
 
@@ -14,6 +19,7 @@ export interface WorkerDeps {
   mailer: Pick<RetryingMailer, 'send' | 'retry'>;
   messages: Pick<ClinicMessenger, 'mail' | 'whatsapp'>;
   files: FileStore;
+  backupsDir: string;
   live: LiveUpdates;
   appUrl: string;
   logger: Logger;
@@ -34,7 +40,7 @@ export class Worker {
     this.every(1, 'events', () => this.events());
     this.every(10, 'mail', () => this.mail());
     this.every(30, 'online bookings', () => this.system((call) => call('sys.holds_release')));
-    this.every(15, 'copies', () => this.copies());
+    this.every(15, 'copies', () => this.copies().then(() => this.deletions()));
     this.every(60, 'reminders', () => this.system((call) => call('sys.notifications_plan')));
     this.every(600, 'subscriptions', () => this.system((call) => call('sys.subscriptions_advance')));
     this.every(600, 'repeating bills', () => this.system((call) => call('sys.expenses_repeat')));
@@ -66,9 +72,15 @@ export class Worker {
     }
     while (!this.stopped) {
       const notice = await this.system((call) => call<OwnerNotice | null>('sys.owner_mail_claim'));
-      if (!notice) return;
+      if (!notice) break;
       const sent = await this.d.mailer.send(ownerMail(notice, this.d.appUrl));
       await this.system((call) => call('sys.owner_mail_done', notice.id, sent));
+    }
+    while (!this.stopped) {
+      const ticket = await this.system((call) => call<TicketNotice | null>('sys.ticket_mail_claim'));
+      if (!ticket) return;
+      const sent = await Promise.all(ticket.to.map((to) => this.d.mailer.send(ticketMail(ticket, to, this.d.appUrl))));
+      if (sent.every(Boolean)) await this.system((call) => call('sys.ticket_mail_done', ticket.id));
     }
   }
   /** The next copy of a clinic's data. One that fails is tried three times. */
@@ -78,9 +90,24 @@ export class Worker {
     try {
       const made = await writeExport(this.d.db, this.d.files, job);
       await this.system((call) => call('sys.export_done', job.id, made.rows, made.size, made.sha256));
+      if (job.thenDelete) await this.deletions();
     } catch (err) {
       await this.system((call) => call('sys.export_done', job.id, null, null, null));
       throw err;
+    }
+  }
+  /** Clinics whose backup is ready (docs 10.7): a copy in the backup folder, read back from there, and only then the clinic goes. */
+  async deletions(): Promise<void> {
+    while (!this.stopped) {
+      const next = await this.system((call) => call<{ id: string; tenantId: string; slug: string } | null>('sys.tenant_delete_claim'));
+      if (!next) return;
+      await mkdir(this.d.backupsDir, { recursive: true });
+      const path = join(this.d.backupsDir, `${next.slug}-${new Date().toISOString().slice(0, 10)}-${next.id.slice(-8)}.zip`);
+      await pipeline(await this.d.files.stream(next.tenantId, next.id), createWriteStream(path, { mode: 0o600, flush: true }));
+      const hash = createHash('sha256');
+      await pipeline(createReadStream(path), hash);
+      // False: the clinic is still there. The console says why.
+      if (!(await this.d.db.system({ requestId: 'worker' }, (call) => call<boolean>('sys.tenant_delete_finish', next.id, hash.digest()), 600))) await rm(path, { force: true });
     }
   }
   async housekeeping(): Promise<void> {

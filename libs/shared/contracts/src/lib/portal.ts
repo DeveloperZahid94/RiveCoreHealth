@@ -4,6 +4,8 @@ import { APPOINTMENT_STATUSES, DOCUMENT_CATEGORIES, FREQUENCIES, INVOICE_STATUSE
 import { patientLineSchema } from './patient';
 import { appointmentLineSchema } from './scheduling';
 import { rxDentalSchema, rxPaperSchema } from './rx';
+import { answersInputSchema, bookingQuestionsSchema } from './questions';
+import { ownReviewSchema, publicReviewsSchema } from './reviews';
 import { publicSiteSchema } from './sites';
 
 /** Patient portal and online booking (docs 5). Days and times are on the branch's clock. */
@@ -19,7 +21,7 @@ export const publicClinicSchema = z.object({
   slug: z.string(), name: z.string(), theme: z.enum(THEMES), currency: z.string(), hasLogo: z.boolean(), phone: z.string().nullable(), email: z.string().nullable(), website: z.string().nullable(),
   /** False: nothing can be booked online, but patients can still sign in. */
   booking: z.boolean(), /** The clinic answers each request first. */ approval: z.boolean(), cancelHours: z.number().int(), policy: z.string().nullable(),
-  site: publicSiteSchema,
+  site: publicSiteSchema, reviews: publicReviewsSchema, questions: bookingQuestionsSchema,
   branches: z.array(z.object({
     id: z.uuid(), name: z.string(), address: z.string().nullable(), phone: z.string().nullable(), timezone: z.string(), bookable: z.boolean(),
     hours: z.array(z.object({ weekday: z.number().int(), from: z.string(), to: z.string() })), holidays: z.array(z.object({ day: z.string(), name: z.string() })),
@@ -75,10 +77,10 @@ export const portalAppointmentSchema = z.object({
   id: z.uuid(), version: z.number().int(), patientId: z.uuid(), patient: z.string(), branchId: z.uuid(), branch: z.string(), address: z.string().nullable(), phone: z.string().nullable(), timezone: z.string(),
   serviceId: z.uuid(), service: z.string(), practitionerId: z.uuid(), practitioner: z.string(), day: z.string(), from: z.string(), to: z.string(), startsAt: z.string(), endsAt: z.string(),
   status: z.enum(APPOINTMENT_STATUSES), needsApproval: z.boolean(), upcoming: z.boolean(), canCancel: z.boolean(), canMove: z.boolean(),
-  /** How many prescriptions and files belong to it. Only the list knows. */ files: z.number().int().default(0),
+  /** How many prescriptions and files belong to it. Only the list knows. */ files: z.number().int().default(0), canReview: z.boolean().default(false), review: ownReviewSchema.nullable().default(null),
 });
 export type PortalAppointment = z.infer<typeof portalAppointmentSchema>;
-export const portalBookSchema = z.object({ hold: holdToken, patientId: z.uuid(), note: optionalText(300) });
+export const portalBookSchema = z.object({ hold: holdToken, patientId: z.uuid(), note: optionalText(300), /** By the id of the clinic's question. */ answers: answersInputSchema.default({}) });
 export type PortalBookInput = z.input<typeof portalBookSchema>;
 export const portalCancelSchema = z.object({ reason: optionalText(200) });
 export const portalMoveSchema = chosenTime.extend({ version: z.number().int().positive() });

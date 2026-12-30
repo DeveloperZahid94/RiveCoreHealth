@@ -43,14 +43,16 @@ A clinic must never be suddenly cut off from its patients' records over a late p
 | `past_due` | Everything, with a banner for the owner | On | Grace period ends (default 14 days): `read_only` |
 | `read_only` | Read, print and export everything. No new records | Existing appointments visible; no new bookings | Default 30 days: `suspended` |
 | `suspended` | Owner only: sign in, see the notice, export data | Off, with a notice | Paid: `active`. Closed by request: `closed` |
-| `closed` | Nothing | Off | Deleted only by the verified backup-then-delete procedure, after the retention period |
+| `closed` | Nothing | Off | Deleted only by a Super Admin, after a checked backup |
 
 - Super Admins can move a tenant to any status by hand, with a reason; manual suspension for abuse skips the steps.
 - Every change emails the owners in advance (7 days, 1 day, on the day).
 - A Super Admin or Billing records payments by hand. A payment that covers today opens a clinic again that the calendar had narrowed; a status set by hand stays until it is changed by hand.
-- **Deletion**: 30 days after closing, a Super Admin makes a backup, downloads it, and chooses the downloaded file again. The browser computes its checksum and the server compares it, and compares the number of rows with the clinic as it is now. Only then everything is deleted, with name, reason and password. The server keeps the archive 30 days longer.
-- **Bringing it back**: `npm run clinic:restore -- --file <archive>` on the server, all or nothing. The clinic returns closed; people choose new passwords, because the backup never holds any.
+- **Deletion**: a Super Admin confirms with web address, reason and password. The clinic closes at once. The server makes a full backup, reads it again to check it, and stores it in the backup folder (`BACKUPS_DIR`). Only when that worked everything is deleted; if not, the clinic stays, closed. The file is kept until somebody removes it.
+- **Bringing it back**: from the console (Operations, Deleted clinics, or a file), or with `npm run clinic:restore -- --file <archive>` on the server. All or nothing. The clinic returns closed; people choose new passwords, because the backup never holds any. A clinic that still exists must be closed first, and is replaced.
 - **Demo clinics** are filled with invented people, send patients no email, and are removed after 30 days or by a click.
+- **Support request**: `open` (waits for us) → `working` or `waiting` (for the clinic) → `solved`. A message of the clinic opens it again.
+- **Review**: `waiting` → `published` or `hidden`; a change by the patient makes it `waiting` again.
 - `core.assert_tenant_writable()` is called by every writing function; `core.assert_tenant_readable()` by every reading one.
 
 ## 10.4 When the connection drops

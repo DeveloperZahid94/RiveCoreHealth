@@ -1,13 +1,13 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readdir, readFile, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import pg from 'pg';
 import { pino } from 'pino';
 import sharp from 'sharp';
 import yauzl from 'yauzl';
+import type { Backup } from '@rivecore/contracts';
 import { addTestClinic, addVisitToBill, openTestClinic, removeTestData, TEST_TEAM } from '../../../tools/db/test-data.mjs';
 import { restoreClinic } from '../../../tools/platform/restore-clinic.mjs';
 import { hashToken, newToken } from './common/security/secrets';
@@ -24,8 +24,8 @@ const owning = process.env['DATABASE_MIGRATION_URL'] as string;
 const db = new Database(process.env['DATABASE_URL'] as string, undefined, 6), sql = new pg.Client({ connectionString: owning });
 const PASSWORD = 'copper lantern drift', run = randomUUID().slice(0, 8), other = randomUUID().slice(0, 8);
 // The usual folder: a development server on this database may take the job instead.
-const filesDir = resolve(root, process.env['FILES_DIR'] ?? 'var/files');
-let t: Awaited<ReturnType<typeof startApp>>, worker: Worker, temp: string, owner: string, root1: string, helper: string, tenant: string, patientId: string;
+const filesDir = resolve(root, process.env['FILES_DIR'] ?? 'var/files'), keptDir = resolve(root, process.env['BACKUPS_DIR'] ?? 'var/backups/clinics');
+let t: Awaited<ReturnType<typeof startApp>>, worker: Worker, owner: string, root1: string, helper: string, tenant: string, patientId: string;
 
 const call = async (as: string | undefined, method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
   const res = await t.request(method, `/api/v1/${path}`, as, body, headers);
@@ -87,9 +87,8 @@ const rows = (files: Map<string, Buffer>, table: string) => JSON.parse(String(fi
 
 beforeAll(async () => {
   await sql.connect();
-  temp = await mkdtemp(join(tmpdir(), 'rc-restore-'));
   t = await startApp(db, { FILES_DIR: filesDir, PLATFORM_TWO_STEP: 'off' });
-  worker = new Worker({ db, mailer: { send: async () => true, retry: async () => undefined }, messages: t.messages, files: new DiskFileStore(filesDir), live: t.live, appUrl: 'https://app.test', logger: pino({ level: 'silent' }) });
+  worker = new Worker({ db, mailer: { send: async () => true, retry: async () => undefined }, messages: t.messages, files: new DiskFileStore(filesDir), backupsDir: keptDir, live: t.live, appUrl: 'https://app.test', logger: pino({ level: 'silent' }) });
   owner = await enter('staff', await addTestClinic(owning, { run }));
   await addTestClinic(owning, { run: other });
   await openTestClinic(owning, run);
@@ -108,7 +107,7 @@ afterAll(async () => {
   await sql.query('DELETE FROM core.clinic_deletions WHERE clinic_id = $1', [tenant]);
   await sql.end();
   await removeTestData(owning);
-  await rm(temp, { recursive: true, force: true });
+  for (const name of existsSync(keptDir) ? await readdir(keptDir) : []) if (name.startsWith(`test-${run}-`)) await rm(join(keptDir, name));
 });
 
 it('gives clinics a website, and lets them choose and write their own', async () => {
@@ -217,34 +216,116 @@ it('lets support look in after the owner said so, and never change anything', as
   expect(log.items.map((x: { action: string }) => x.action)).toEqual(['support.ended', 'support.opened', 'support.given', 'support.asked']);
 });
 
-it('deletes a clinic only with its backup in hand, and can bring it back whole', async () => {
-  const count = async () => (await sql.query('SELECT auth.clinic_rows($1) AS r', [tenant])).rows[0].r as Record<string, number>;
-  await ok(root1, 'POST', `platform/clinics/${tenant}/status`, { status: 'closed', reason: 'They left' });
-  expect(await refused(root1, 'POST', `platform/clinics/${tenant}/backup`)).toEqual([422, 'closed_recently']);
-  await sql.query(`UPDATE core.tenants SET status_changed_at = now() - interval '31 days' WHERE id = $1`, [tenant]);
-  expect(await refused(helper, 'POST', `platform/clinics/${tenant}/backup`)).toEqual([403, 'permission_denied']);
-  await ok(root1, 'POST', `platform/clinics/${tenant}/backup`);
-  await until(async () => (await ok(root1, 'GET', `platform/clinics/${tenant}/backup`)).status === 'ready');
-  const end = (sha256: string) => ({ slug: `test-${run}`, sha256, reason: 'They left', password: PASSWORD });
-  const bytes = await fetchFile(root1, `platform/clinics/${tenant}/backup/download`), sha = createHash('sha256').update(bytes).digest('hex');
-  expect(await refused(root1, 'POST', `platform/clinics/${tenant}/delete`, end(sha.replace(/^./, (c) => (c === '0' ? '1' : '0'))))).toEqual([422, 'backup_mismatch']);
-  const before = await count();
-  await ok(root1, 'POST', `platform/clinics/${tenant}/delete`, end(sha));
-  expect(await refused(root1, 'GET', `platform/clinics/${tenant}`)).toEqual([404, 'not_found']);
-  expect(await refused(owner, 'GET', 'staff/clinic')).toEqual([401, 'session_ended']);
-  await worker.housekeeping();
-  expect(await readdir(join(filesDir, tenant))).toHaveLength(1); // the backup, for thirty more days
+it('lets a Super Admin give a password, and look at the clinic as one person', async () => {
+  const people = await ok(helper, 'GET', `platform/clinics/${tenant}/people`), me = people.find((p: { email: string }) => p.email.startsWith('owner-'));
+  const reason = 'The report looks wrong', look = `platform/clinics/${tenant}/people/${me.id}/view`;
+  expect(await refused(helper, 'POST', look, { password: PASSWORD, reason, minutes: 30 })).toEqual([403, 'permission_denied']);
+  expect(await refused(root1, 'POST', look, { password: 'wrong', reason, minutes: 30 })).toEqual([400, 'wrong_password']);
+  const { code } = await ok(root1, 'POST', look, { password: PASSWORD, reason, minutes: 30 });
+  const guest = (await ok(undefined, 'POST', 'auth/staff/support', { code })).session.accessToken;
+  expect((await ok(guest, 'GET', 'staff/clinic')).user.roles).toEqual(['owner']);
+  expect((await ok(guest, 'GET', `staff/patients/${patientId}`)).id).toBe(patientId);
+  expect(await refused(guest, 'POST', 'staff/branches', { name: 'Mine', timezone: 'UTC' })).toEqual([403, 'support_read_only']);
+  expect((await ok(owner, 'GET', 'staff/clinic')).name).toBeTruthy(); // the owner goes on working
+  const [grant] = await ok(owner, 'GET', 'staff/support');
+  expect(grant).toMatchObject({ scope: 'person', viewAs: me.fullName, reason });
+  await ok(owner, 'POST', `staff/support/${grant.id}/answer`, { answer: 'end' });
+  expect(await refused(guest, 'GET', 'staff/clinic')).toEqual([401, 'session_ended']);
+});
 
-  const file = join(temp, 'backup.zip');
-  await writeFile(file, bytes);
-  const back = await restoreClinic({ file, connectionString: owning, filesDir });
-  expect(back).toMatchObject({ tenantId: tenant });
-  expect(back.files).toBeGreaterThanOrEqual(3); // the document and the pictures of the website
+it('takes a request of the clinic to our team and back, and keeps our notes to ourselves', async () => {
+  const key = randomUUID(), ask = () => call(owner, 'POST', 'staff/tickets', { subject: 'Labels print twice', category: 'problem', urgent: true, body: 'Since this morning.' }, { 'idempotency-key': key });
+  const [first, again] = [await ask(), await ask()], { id } = first.body;
+  expect([first.status, again.body.id]).toEqual([201, id]);
+  const list = await ok(helper, 'GET', `platform/tickets?status=open&clinic=${tenant}`);
+  expect(list).toMatchObject({ total: 1, rows: [{ id, urgent: true, status: 'open', assignee: null }] });
+  await ok(helper, 'POST', `platform/tickets/${id}/messages`, { body: 'It is the old driver', note: true, status: 'working' });
+  await ok(helper, 'POST', `platform/tickets/${id}/messages`, { body: 'Please choose one copy.', note: false, status: 'waiting' });
+  const seen = await ok(helper, 'GET', `platform/tickets/${id}`), mate = seen.team.find((p: { name: string }) => p.name === 'root Test');
+  expect(seen.messages.map((m: { note: boolean }) => m.note)).toEqual([false, true, false]);
+  const change = { version: seen.version, status: 'working', urgent: false, assignedTo: mate.id };
+  await ok(helper, 'PUT', `platform/tickets/${id}`, change);
+  expect(await refused(helper, 'PUT', `platform/tickets/${id}`, change)).toEqual([409, 'version_conflict']);
+  const mine = await ok(owner, 'GET', `staff/tickets/${id}`);
+  expect(JSON.stringify(mine)).not.toContain('old driver');
+  expect(mine).toMatchObject({ status: 'working', messages: [{ ours: false }, { ours: true, body: 'Please choose one copy.' }] });
+  await ok(owner, 'POST', `staff/tickets/${id}/messages`, { body: '', solved: true });
+  expect((await ok(owner, 'GET', 'staff/tickets')).total).toBe(0);
+  expect((await ok(owner, 'GET', 'staff/tickets?all=true')).rows).toHaveLength(1);
+});
+
+it('answers questions to the database, without patients or secrets', async () => {
+  const known = await ok(root1, 'GET', 'platform/database/tables'), patients = (name: string) => known.tables.find((x: { name: string }) => x.name === name).patients;
+  expect([patients('patients'), patients('tenants')]).toEqual([true, false]);
+  const ask = (as: string, sql: string, clinicId: string | null = tenant) => call(as, 'POST', 'platform/database/run', { sql, clinicId });
+  expect((await ask(root1, 'select slug from tenants')).body).toEqual({ kind: 'read', result: { columns: ['slug'], rows: [[`test-${run}`]], more: false } });
+  expect((await ask(root1, 'select * from patients')).body.result.rows).toEqual([]);
+  expect((await ask(helper, 'select 1')).body.error.code).toBe('permission_denied');
+  for (const sql of ['drop table tenants', 'delete from rooms', 'select * from auth.accounts', "select set_config('app.sql_scope', '', true)", 'select 1; select 2']) expect((await ask(root1, sql)).status, sql).toBe(422);
+  const sql = "update branches set address = 'Changed by hand' where true", trial = await ask(root1, sql);
+  expect(trial.body).toMatchObject({ kind: 'write', trial: { rows: 1 } });
+  expect((await ok(owner, 'GET', 'staff/branches'))[0].address).not.toBe('Changed by hand');
+  const change = (rows: number, password = PASSWORD) => call(root1, 'POST', 'platform/database/change', { sql, clinicId: tenant, rows, password });
+  expect((await change(1, 'wrong')).status).toBe(400);
+  expect((await change(2)).body.error.code).toBe('rows_changed');
+  expect((await change(1)).body.rows).toBe(1);
+  expect((await ok(owner, 'GET', 'staff/branches'))[0].address).toBe('Changed by hand');
+  expect((await ok(root1, 'GET', 'platform/database/health')).connections.max).toBeGreaterThan(0);
+});
+
+it('backs a clinic up, deletes it only after that, and brings it back whole', async () => {
+  const count = async () => (await sql.query('SELECT auth.clinic_rows($1) AS r', [tenant])).rows[0].r as Record<string, number>;
+  const list = () => ok(root1, 'GET', `platform/clinics/${tenant}/backups`) as Promise<Backup[]>;
+  const make = async (kind: string) => { const { id } = await ok(root1, 'POST', `platform/clinics/${tenant}/backups`, { kind }); await until(async () => (await list()).find((x) => x.id === id)?.status === 'ready'); return id as string; };
+  expect(await refused(helper, 'POST', `platform/clinics/${tenant}/backups`, { kind: 'backup' })).toEqual([403, 'permission_denied']);
+
+  // For people: a sheet for every table that holds something.
+  const excel = await make('excel'), book = await unzip(await fetchFile(root1, `platform/clinics/${tenant}/backups/${excel}/download`));
+  const sheets = [...String(book.get('xl/workbook.xml')).matchAll(/sheet name="([^"]+)" sheetId="(\d+)"/g)].map((m) => [m[1], m[2]]);
+  expect(sheets.map(([n]) => n)).toEqual(expect.arrayContaining(['Contents', 'Patients', 'Documents']));
+  expect(String(book.get(`xl/worksheets/sheet${Object.fromEntries(sheets)['Patients']}.xml`))).toContain('Omar Hassan');
+  expect([...book.values()].join('')).not.toContain('argon2');
+
+  // Back to an earlier day, over the clinic that is there.
+  const day = await make('backup'), before = await count();
+  await ok(owner, 'POST', 'staff/patients', { branchId: (await ok(owner, 'GET', 'staff/branches'))[0].id, fullName: 'Added Later', sex: 'male', birthDate: '1990-01-01', birthEstimated: false, phone: '+1 555 010 4041', email: '', address: '' });
+  let found = await ok(root1, 'POST', `platform/clinics/${tenant}/backups/${day}/restore`);
+  expect(found).toMatchObject({ clinicId: tenant, slug: `test-${run}`, status: 'trial' });
+  const slug = `test-${run}`, sure = { slug, password: PASSWORD };
+  expect(await refused(root1, 'POST', `platform/restores/${found.id}`, sure)).toEqual([422, 'not_closed']);
+  await ok(root1, 'POST', `platform/clinics/${tenant}/status`, { status: 'closed', reason: 'To restore it' });
+  expect(await refused(root1, 'POST', `platform/restores/${found.id}`, { ...sure, slug: 'other' })).toEqual([422, 'slug_mismatch']);
+  await ok(root1, 'POST', `platform/restores/${found.id}`, sure);
   expect(await count()).toEqual(before);
-  await expect(restoreClinic({ file, connectionString: owning, filesDir })).rejects.toThrow('still there');
+  expect(await list()).toHaveLength(2);
+  await ok(root1, 'POST', `platform/clinics/${tenant}/status`, { status: 'active', reason: 'It is back' });
+  owner = (await ok(undefined, 'POST', 'auth/staff/sign-in', { email: `owner-${run}@example.test`, password: PASSWORD })).session.accessToken; // passwords stay
+
+  // Deleted: closed at once, gone when its backup lies in the backup folder.
+  expect(await refused(root1, 'POST', `platform/clinics/${tenant}/delete`, { ...sure, slug: 'other', reason: 'They left' })).toEqual([422, 'slug_mismatch']);
+  await ok(root1, 'POST', `platform/clinics/${tenant}/delete`, { ...sure, reason: 'They left' });
+  expect(await refused(owner, 'GET', 'staff/clinic')).toEqual([401, 'session_ended']);
+  const last = await count();
+  await until(async () => (await call(root1, 'GET', `platform/clinics/${tenant}`)).status === 404);
+  const [kept] = (await readdir(keptDir)).filter((n) => n.startsWith(`test-${run}-`)), gone = (await ok(root1, 'GET', 'platform/operations')).deletions.find((d: { id: string }) => d.id === tenant);
+  expect(kept).toMatch(new RegExp(`^test-${run}-.*\\.zip$`));
+  await worker.housekeeping();
+  expect(await readdir(join(filesDir, tenant))).toEqual([gone.backup]); // here too, for thirty days
+  expect(await fetchFile(root1, `platform/clinics/${tenant}/backups/${gone.backup}/download`)).toEqual(await readFile(join(keptDir, kept)));
+
+  // Uploaded from somebody's computer: nonsense is refused, the backup is recognised.
+  const upload = async (as: string, bytes: Buffer) => call(as, 'POST', 'platform/restores', bytes);
+  expect((await upload(helper, Buffer.from('x'))).status).toBe(403);
+  expect((await upload(root1, Buffer.from('not a zip'))).body.error.code).toBe('not_a_backup');
+  found = (await upload(root1, await readFile(join(keptDir, kept)))).body;
+  expect(found).toMatchObject({ clinicId: tenant, status: null });
+  await ok(root1, 'POST', `platform/restores/${found.id}`, sure);
+  expect(await count()).toEqual(last);
+  expect((await readdir(join(filesDir, tenant))).length).toBeGreaterThanOrEqual(4); // the document and the pictures of the website are back
+  await expect(restoreClinic({ file: join(keptDir, kept), connectionString: owning, filesDir })).rejects.toThrow('still there');
   await ok(root1, 'POST', `platform/clinics/${tenant}/status`, { status: 'active', reason: 'They came back' });
   expect(await refused(undefined, 'POST', 'auth/staff/sign-in', { email: `owner-${run}@example.test`, password: PASSWORD })).toEqual([401, 'invalid_credentials']); // a new password first
-}, 60_000);
+}, 90_000);
 
 it('sets up a full demo clinic and removes it', async () => {
   const { id } = await ok(root1, 'POST', 'platform/clinics', {

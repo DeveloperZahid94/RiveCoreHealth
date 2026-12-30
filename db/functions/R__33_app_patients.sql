@@ -542,7 +542,7 @@ CREATE OR REPLACE FUNCTION app.patient_merge(p_source uuid, p_target uuid) RETUR
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
-DECLARE v_t uuid := core.current_tenant(); v_id uuid; v_health uuid[]; v_documents uuid[]; v_consents uuid[]; v_appointments uuid[]; v_tickets uuid[]; v_recalls uuid[]; v_visits uuid[]; v_vitals uuid[]; v_prescriptions uuid[]; v_invoices uuid[]; v_payments uuid[]; v_dispensations uuid[]; v_dental uuid[]; v_plans uuid[]; v_links uuid[];
+DECLARE v_t uuid := core.current_tenant(); v_id uuid; v_health uuid[]; v_documents uuid[]; v_consents uuid[]; v_appointments uuid[]; v_tickets uuid[]; v_recalls uuid[]; v_visits uuid[]; v_vitals uuid[]; v_prescriptions uuid[]; v_invoices uuid[]; v_payments uuid[]; v_dispensations uuid[]; v_dental uuid[]; v_plans uuid[]; v_links uuid[]; v_reviews uuid[];
 BEGIN
     IF p_source = p_target THEN RAISE EXCEPTION 'Choose another patient' USING ERRCODE = 'RC400', HINT = 'invalid_input'; END IF;
     -- Always in the same order, so two merges cannot wait for each other.
@@ -569,6 +569,7 @@ BEGIN
     WITH m AS (UPDATE inv.dispensations SET patient_id = p_target WHERE tenant_id = v_t AND patient_id = p_source RETURNING id) SELECT array_agg(id) INTO v_dispensations FROM m;
     WITH m AS (UPDATE emr.dental_records SET patient_id = p_target WHERE tenant_id = v_t AND patient_id = p_source RETURNING id) SELECT array_agg(id) INTO v_dental FROM m;
     WITH m AS (UPDATE emr.treatment_plans SET patient_id = p_target WHERE tenant_id = v_t AND patient_id = p_source RETURNING id) SELECT array_agg(id) INTO v_plans FROM m;
+    WITH m AS (UPDATE patient.reviews SET patient_id = p_target WHERE tenant_id = v_t AND patient_id = p_source RETURNING id) SELECT array_agg(id) INTO v_reviews FROM m;
     -- Portal accounts follow; one that sees both records keeps one of them.
     -- Who registered online made a record of their own, and was let in to that one only. Joined with another record
     -- it stays closed until staff confirm whose it is. The same when the other record is joined into theirs.
@@ -585,7 +586,7 @@ BEGIN
     VALUES (v_t, p_source, p_target, jsonb_build_object('health', coalesce(v_health, '{}'), 'documents', coalesce(v_documents, '{}'), 'consents', coalesce(v_consents, '{}'),
             'appointments', coalesce(v_appointments, '{}'), 'tickets', coalesce(v_tickets, '{}'), 'recalls', coalesce(v_recalls, '{}'),
             'visits', coalesce(v_visits, '{}'), 'vitals', coalesce(v_vitals, '{}'), 'prescriptions', coalesce(v_prescriptions, '{}'), 'invoices', coalesce(v_invoices, '{}'), 'payments', coalesce(v_payments, '{}'), 'dispensations', coalesce(v_dispensations, '{}'),
-            'dental', coalesce(v_dental, '{}'), 'plans', coalesce(v_plans, '{}'), 'links', coalesce(v_links, '{}')), core.current_user_id());
+            'dental', coalesce(v_dental, '{}'), 'plans', coalesce(v_plans, '{}'), 'links', coalesce(v_links, '{}'), 'reviews', coalesce(v_reviews, '{}')), core.current_user_id());
     PERFORM core.audit('patient.merged', 'patient', p_source, jsonb_build_object('into', p_target));
 END $$;
 
@@ -615,6 +616,7 @@ BEGIN
     UPDATE inv.dispensations SET patient_id = p_source WHERE tenant_id = v_t AND patient_id = m.target_id AND id IN (SELECT jsonb_array_elements_text(m.moved -> 'dispensations')::uuid);
     UPDATE emr.dental_records SET patient_id = p_source WHERE tenant_id = v_t AND patient_id = m.target_id AND id IN (SELECT jsonb_array_elements_text(m.moved -> 'dental')::uuid);
     UPDATE emr.treatment_plans SET patient_id = p_source WHERE tenant_id = v_t AND patient_id = m.target_id AND id IN (SELECT jsonb_array_elements_text(m.moved -> 'plans')::uuid);
+    UPDATE patient.reviews SET patient_id = p_source WHERE tenant_id = v_t AND patient_id = m.target_id AND id IN (SELECT jsonb_array_elements_text(m.moved -> 'reviews')::uuid);
     UPDATE patient.portal_links l SET patient_id = p_source,
            -- back to the record they made themselves: theirs again
            verified_at = CASE WHEN l.relation = 'self' AND p.created_by IS NULL THEN coalesce(l.verified_at, now()) ELSE l.verified_at END

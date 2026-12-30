@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { heading, newAdmin, newClinic, openClinicFor, openFromMenu, openPage, openTab, pageIsMarked, PASSWORD, saved, sound, visitToBill, waitAMonth } from './helpers';
+import { heading, newAdmin, newClinic, openClinicFor, openFromMenu, openPage, openTab, pageIsMarked, PASSWORD, saved, sound, visitToBill } from './helpers';
 
+test.use({ actionTimeout: 15_000 });
 // Phase 10: who may look in, what a clinic can take along, what the console does.
 test('an owner lets support look in, sees it in the log, and ends it', async ({ page, browser }) => {
   test.setTimeout(150_000);
@@ -172,47 +173,54 @@ test('the console looks after the platform, and a clinic is deleted only with a 
   await admin.getByRole('button', { name: 'Add clinic and invite owner' }).click();
   await expect(admin.getByText('A demo clinic with invented patients.')).toBeVisible({ timeout: 30_000 });
   await sound(admin);
+  await openTab(admin, 'Backups');
   await admin.getByRole('button', { name: 'Delete demo clinic' }).click();
   await admin.getByRole('dialog', { name: 'Delete demo clinic' }).getByRole('button', { name: 'Delete demo clinic' }).click();
   await heading(admin, 'Clinics');
 
-  // ---- A real one: closed for a month, backed up, downloaded, checked, deleted.
+  // ---- A real one: Excel, then deleted by itself after a checked backup, and back again from that backup.
   await admin.getByLabel('Search by name').fill(`Test ${run}`);
   await admin.getByRole('link', { name: `Test ${run}` }).click();
-  await admin.getByRole('button', { name: 'Set to Closed' }).click();
-  await admin.getByRole('dialog').getByLabel('Reason').fill('They left');
-  await admin.getByRole('dialog').getByRole('button', { name: 'Set to Closed' }).click();
-  await expect(admin.getByRole('heading', { name: 'Delete this clinic' })).toBeVisible();
-  await admin.getByRole('button', { name: 'Make a backup' }).click();
-  await expect(admin.getByText('A clinic can be deleted 30 days after it was closed')).toBeVisible();
-  await waitAMonth(run);
-  await admin.getByRole('button', { name: 'Make a backup' }).click();
+  await openTab(admin, 'Backups');
+  await admin.getByRole('button', { name: 'Make an Excel file' }).click();
   await expect(admin.getByText('Ready', { exact: true })).toBeVisible({ timeout: 60_000 });
-  await expect(admin.getByRole('button', { name: 'Delete for good' })).toBeDisabled();
+  await sound(admin);
   await admin.getByRole('button', { name: 'Download', exact: true }).click();
-  const proof = admin.getByRole('dialog', { name: 'Download' });
+  const proof = admin.getByRole('dialog', { name: 'Download' }), code = await nextCode();
   await proof.getByLabel('Your password').fill(PASSWORD);
-  await proof.getByLabel('Code from').fill(await nextCode());
-  const [backup] = await Promise.all([admin.waitForEvent('download'), proof.getByRole('button', { name: 'Download' }).click()]);
-  const path = await backup.path();
-  await admin.getByRole('button', { name: 'Delete for good' }).click();
+  if (code) await proof.getByLabel('Code from').fill(code);
+  const [sheet] = await Promise.all([admin.waitForEvent('download'), proof.getByRole('button', { name: 'Download' }).click()]);
+  expect(sheet.suggestedFilename()).toMatch(/\.xlsx$/);
+  await admin.getByRole('button', { name: 'Delete the clinic' }).click();
   const last = admin.getByRole('dialog', { name: `Delete Test ${run}?` });
-  await last.getByLabel('The backup you downloaded').setInputFiles({ name: 'other.zip', mimeType: 'application/zip', buffer: Buffer.from('another file') });
-  await expect(last.getByText('The file is read.')).toBeVisible();
   await last.getByLabel('to confirm').fill(`test-${run}`);
   await last.getByLabel('Reason').fill('They left');
+  await last.getByLabel('Your password').fill('not my password');
+  await last.getByRole('button', { name: 'Delete the clinic' }).click();
+  await expect(last.getByRole('alert').first()).toBeVisible();
+  await sound(admin);
   await last.getByLabel('Your password').fill(PASSWORD);
-  await last.getByLabel('Code from').fill(await nextCode());
-  await last.getByRole('button', { name: 'Delete for good' }).click();
-  await expect(last.getByText('This file is not the backup, or it is damaged.')).toBeVisible();
+  const second = await nextCode();
+  if (second) await last.getByLabel('Code from').fill(second);
+  await last.getByRole('button', { name: 'Delete the clinic' }).click();
+  await expect(last).toBeHidden();
+  await expect(async () => {
+    await admin.goto('/platform/operations');
+    await openTab(admin, 'Deleted clinics');
+    await expect(admin.getByRole('row', { name: new RegExp(`Test ${run}.*They left`) })).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 90_000 });
   await sound(admin);
-  await last.getByLabel('The backup you downloaded').setInputFiles(path);
-  await expect(last.getByText('The file is read.')).toBeVisible();
-  await last.getByLabel('Code from').fill(await nextCode());
-  await last.getByRole('button', { name: 'Delete for good' }).click();
-  await heading(admin, 'Clinics');
-  await openFromMenu(admin, 'Operations');
-  await openTab(admin, 'Deleted clinics');
-  await expect(admin.getByRole('row', { name: new RegExp(`Test ${run}.*They left`) })).toBeVisible();
+  await admin.getByRole('row', { name: new RegExp(`Test ${run}`) }).getByRole('button', { name: 'Restore' }).click();
+  const back = admin.getByRole('dialog', { name: /^Restore/ });
+  await expect(back.getByText(/records, \d+ documents/)).toBeVisible();
   await sound(admin);
+  await back.getByLabel('to confirm').fill(`test-${run}`);
+  await back.getByLabel('Your password').fill(PASSWORD);
+  const third = await nextCode();
+  if (third) await back.getByLabel('Code from').fill(third);
+  await back.getByRole('button', { name: 'Restore' }).click();
+  await expect(back).toBeHidden({ timeout: 30_000 });
+  await openFromMenu(admin, 'Clinics');
+  await admin.getByLabel('Search by name').fill(`Test ${run}`);
+  await expect(admin.getByRole('link', { name: `Test ${run}` })).toBeVisible();
 });

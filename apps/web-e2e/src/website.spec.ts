@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { heading, newAdmin, newClinic, openClinicFor, openPortal, openTab, saved, sound } from './helpers';
 
@@ -156,4 +157,45 @@ test('the platform makes a template and gives it to a clinic', async ({ page, br
   const visitor = await (await browser.newContext({ ...test.info().project.use, storageState: undefined })).newPage();
   await visitor.goto(`/c/${slug}`);
   await heading(visitor, 'Written for you');
+});
+
+test('the clinic prints a poster with the code of its website', async ({ page }) => {
+  test.slow();
+  const run = await newClinic(page);
+  await openClinicFor(run);
+  await page.goto('/settings/poster');
+  await heading(page, 'QR poster');
+  await expect(page.getByText('The code leads to a page that is not open yet.')).toBeVisible();
+  const { slug } = await openPortal(run);
+  await page.goto('/settings/website');
+  await page.getByRole('main').getByRole('link', { name: 'QR poster' }).last().click();
+  await heading(page, 'QR poster');
+  const poster = page.getByRole('img', { name: new RegExp(`opens .*/c/${slug}$`) });
+  await expect(poster).toBeVisible();
+  await expect(page.getByText('The code leads to a page that is not open yet.')).toHaveCount(0);
+  const before = await poster.getAttribute('src');
+  await page.getByLabel('Headline').fill('Scan me for a brighter smile');
+  await page.getByText('Violet', { exact: true }).click();
+  await expect(poster).not.toHaveAttribute('src', before ?? '');
+  await sound(page);
+  const saves = async (button: string, name: string, start: string) => {
+    const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: button }).click()]);
+    expect(file.suggestedFilename()).toBe(name);
+    expect(readFileSync(await file.path()).toString('latin1').slice(0, start.length)).toBe(start);
+  };
+  await saves('Download poster (PDF)', `poster-${slug}.pdf`, '%PDF-1.4');
+  await saves('Download only the code', `qr-${slug}.png`, '\x89PNG');
+});
+
+test('the clinic chooses the colour of its prescriptions, and the poster starts with it', async ({ page }) => {
+  test.slow();
+  await openClinicFor(await newClinic(page));
+  await page.goto('/settings/prescriptions');
+  await heading(page, 'Prescription design');
+  await page.getByText('Forest', { exact: true }).click();
+  await sound(page);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await saved(page);
+  await page.goto('/settings/poster');
+  await expect(page.getByRole('radio', { name: 'Forest' })).toBeChecked();
 });

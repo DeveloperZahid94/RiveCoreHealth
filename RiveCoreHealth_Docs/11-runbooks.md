@@ -20,7 +20,7 @@ You need one Linux server with Docker, an encrypted disk, 4 GB of memory or more
 
 1. Copy `deploy/.env.example` to `deploy/.env`, readable by one account only. Fill in every line. `npm run setup` in a separate, empty copy of the repository makes the key pair and the encryption key; `openssl rand -base64 32` makes `BACKUP_KEY`.
 2. Put `DATA_ENCRYPTION_KEY` and `BACKUP_KEY` in a second safe place, away from the server and away from the backups. **Without `BACKUP_KEY` no backup can be read.**
-3. Make the backup folder and give it to user 1000: `mkdir -p /srv/rivecorehealth/backups && chown 1000:1000 /srv/rivecorehealth/backups`.
+3. Make the backup folder and give it to user 1000: `mkdir -p /srv/rivecorehealth/backups/clinics && chown -R 1000:1000 /srv/rivecorehealth/backups`. The API stores the backups of deleted clinics in `clinics`; they are not encrypted, so the disk must be.
 4. `dc build`, then `dc run --rm ops node tools/db/migrate.mjs`, then `dc up -d`.
 5. Put a proxy or load balancer in front (Caddy, nginx, or the host's own). It must:
    - bring TLS, and send port 80 to 443;
@@ -36,7 +36,7 @@ Run **one** API container. A second one would leave some screens without live up
 
 ## 11.2 Deploy a release
 
-1. Read the change list. Is there a new `V###` migration? Then take a backup first (11.4).
+1. Read the change list. Is there a new `V###` migration? Then take a backup first (11.4). Did `db/bootstrap/00_roles.sql` change (as before V024)? Then run it again as `postgres` before the migrations: `dc exec db sh -c 'psql -U postgres -d rivecore -v owner_password="$RIVECORE_OWNER_PASSWORD" -v app_password="$RIVECORE_APP_PASSWORD" -f /rivecore/bootstrap/00_roles.sql'`. It adds what is missing and keeps passwords.
 2. Raise `BUILD_NUMBER` in `deploy/.env`. Never use a number twice: open apps compare it to know that there is an update.
 3. `dc build`
 4. `dc run --rm ops node tools/db/migrate.mjs --status` shows what will be applied. Then the same without `--status`.
@@ -109,8 +109,9 @@ It restores into a new database beside the real one, compares the number of rows
 |---|---|
 | Stop a clinic at once | Console, the clinic, change its status to **Suspended**, with the reason. All staff are signed out at once and the patient portal closes. The owner can still sign in, sees a notice, and can take a copy of the data |
 | Start it again | Same place, status **Active**. Nothing was lost |
-| Delete it for good | Change the status to **Closed**. At least 30 days later, **Delete this clinic** in the console leads through it: make a backup, download it, show the downloaded file again, delete. Keep that file as long as the contract says; the server keeps its copy only 30 days |
-| Bring a deleted clinic back | Put the file in the backup folder, then `dc run --rm ops node tools/platform/restore-clinic.mjs --file /backups/<name>.zip`. The clinic comes back closed, and everybody chooses a new password with "Forgot password" |
+| Delete it for good | Console, the clinic, **Backups**, **Delete the clinic**. The server makes and checks a full backup first and keeps it in the folder `clinics` of the backup folder. Copy that file to another place, and remove it when the contract says so |
+| Bring a deleted clinic back | Console, **Operations**, **Deleted clinics**, **Restore**; or **Restore from a file**. On the server: `dc run --rm ops node tools/platform/restore-clinic.mjs --file /backups/<name>.zip`. The clinic comes back closed, and everybody chooses a new password with "Forgot password" |
+| Close the software for everybody | Console, **Maintenance**. The console goes on working. Open it again there |
 
 Files of one clinic cannot be taken from a full backup separately. Restore the set into a second database, make the clinic's own backup there, and bring that in.
 

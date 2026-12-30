@@ -206,6 +206,7 @@ BEGIN
     UPDATE core.mail_retries SET sealed = NULL WHERE sealed IS NOT NULL AND expires_at <= now(); -- given up
     DELETE FROM core.mail_retries WHERE sealed IS NULL AND created_at < now() - interval '30 days';
     DELETE FROM core.owner_mails WHERE finished_at < now() - interval '1 year';
+    DELETE FROM core.sql_changes WHERE created_at < now() - interval '90 days';
 END $$;
 
 -- Balances that are not the sum of their ledger (I-10). Always none; anything else is a serious fault.

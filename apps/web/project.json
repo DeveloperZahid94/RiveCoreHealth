@@ -20,6 +20,7 @@
         "browser": "apps/web/src/main.ts",
         "tsConfig": "apps/web/tsconfig.app.json",
         "inlineStyleLanguage": "scss",
+        "allowedCommonJsDependencies": ["qrcode"],
         "assets": [
           {
             "glob": "**/*",

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { FEATURES, LOG_KINDS, SEXES, SUPPORT_SCOPES, SUPPORT_STATUSES, TENANT_STATUSES } from './codes';
+import { FEATURES, GRANT_SCOPES, LOG_KINDS, SEXES, SUPPORT_SCOPES, SUPPORT_STATUSES, TENANT_STATUSES } from './codes';
 
 /** What owners and the Super Admin console do for a whole clinic (Phase 10). */
 
@@ -51,7 +51,7 @@ export const logPersonSchema = z.object({ id: z.uuid(), name: z.string() });
 
 // ---- Support access
 export const supportRequestSchema = z.object({
-  id: z.uuid(), admin: z.string(), reason: z.string(), scope: z.enum(SUPPORT_SCOPES), minutes: count, createdAt: z.string(), expiresAt: z.string(), status: z.enum(SUPPORT_STATUSES),
+  id: z.uuid(), admin: z.string(), reason: z.string(), scope: z.enum(GRANT_SCOPES), /** Opened by a Super Admin as this person, without asking. */ viewAs: z.string().nullable(), minutes: count, createdAt: z.string(), expiresAt: z.string(), status: z.enum(SUPPORT_STATUSES),
   wasGiven: z.boolean(), answeredBy: z.string().nullable(),
 });
 export type SupportRequest = z.infer<typeof supportRequestSchema>;
@@ -60,8 +60,8 @@ export const supportCodeSchema = z.object({ code: z.string().min(20).max(200) })
 export const supportAskSchema = z.object({ reason: z.string().trim().min(10).max(500), scope: z.enum(SUPPORT_SCOPES), minutes: z.number().int().min(15).max(240) });
 export type SupportAsk = z.infer<typeof supportAskSchema>;
 export const supportGrantSchema = z.object({
-  id: z.uuid(), clinicId: z.uuid(), clinic: z.string(), admin: z.string(), mine: z.boolean(), reason: z.string(), scope: z.enum(SUPPORT_SCOPES), minutes: count, status: z.enum(SUPPORT_STATUSES),
-  expiresAt: z.string(), createdAt: z.string(), byColleague: z.boolean(),
+  id: z.uuid(), clinicId: z.uuid(), clinic: z.string(), admin: z.string(), mine: z.boolean(), reason: z.string(), scope: z.enum(GRANT_SCOPES), minutes: count, status: z.enum(SUPPORT_STATUSES),
+  expiresAt: z.string(), createdAt: z.string(), byColleague: z.boolean(), viewAs: z.string().nullable(),
 });
 export type SupportGrant = z.infer<typeof supportGrantSchema>;
 
@@ -74,10 +74,6 @@ export const copySchema = z.object({
 export type Copy = z.infer<typeof copySchema>;
 /** Where the browser fetches the file; its permission is in a cookie, for one minute. */
 export interface Download { url: string }
-export const backupSchema = z.object({ id: z.uuid(), status: copyStatus, sizeBytes: count.nullable(), createdAt: z.string(), downloadedAt: z.string().nullable(), rows: count }).nullable();
-export type Backup = z.infer<typeof backupSchema>;
-export const clinicDeleteSchema = proofSchema.extend({ slug: z.string().max(60), sha256: z.string().regex(/^[0-9a-f]{64}$/), reason: z.string().trim().min(3).max(500) });
-export type ClinicDelete = z.infer<typeof clinicDeleteSchema>;
 
 // ---- News and packs
 export const newsSchema = z.object({ id: z.uuid(), title: z.string(), body: z.string(), important: z.boolean(), version: count });
@@ -133,6 +129,6 @@ export const operationsSchema = z.object({
   jobs: z.array(z.object({ name: z.string(), okAt: z.string().nullable(), failedAt: z.string().nullable(), error: z.string().nullable(), failures: count })),
   waiting: z.object({ events: count, emails: count, failedEmails: count, retries: count, copies: count }),
   storage: z.object({ database: count, files: count, fileCount: count, unused: count, copies: count }),
-  deletions: z.array(z.object({ id: z.uuid(), name: z.string(), slug: z.string(), demo: z.boolean(), reason: z.string(), admin: z.string().nullable(), deletedAt: z.string(), backup: z.boolean() })),
+  deletions: z.array(z.object({ id: z.uuid(), name: z.string(), slug: z.string(), demo: z.boolean(), reason: z.string(), admin: z.string().nullable(), deletedAt: z.string(), /** Its last backup, while it is kept. */ backup: z.uuid().nullable() })),
 });
 export type Operations = z.infer<typeof operationsSchema>;

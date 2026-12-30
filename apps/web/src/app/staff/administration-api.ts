@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { type AccessEntry, API_BASE, type ChangeEntry, type Copy, type Download, type ImportBatch, type ImportInput, type ImportResult, type ImportUndo, type LogKind, type LogQuery, type News, type PackNews, type Proof, type SupportRequest } from '@rivecore/contracts';
+import { type AccessEntry, API_BASE, type ChangeEntry, type Copy, type Download, type ImportBatch, type ImportInput, type ImportResult, type ImportUndo, type LogKind, type LogQuery, type News, type PackNews, type Proof, type ReviewDecision, type ReviewList, type ReviewStatus, type SupportRequest, type SupportTicket, type TicketInput, type TicketList } from '@rivecore/contracts';
+import { idempotencyHeaders } from '@rivecore/web-core';
 import { firstValueFrom } from 'rxjs';
 
 export type LogEntry = { changes: ChangeEntry; records: AccessEntry };
@@ -22,6 +23,15 @@ export class AdministrationApi {
 
   support = () => this.get<SupportRequest[]>('support');
   answerSupport = (id: string, answer: 'give' | 'refuse' | 'end') => this.post(`support/${id}/answer`, { answer });
+
+  /** Without the solved ones, unless asked for. */
+  tickets = (all: boolean, offset: number) => this.get<TicketList>(`tickets?all=${all}&offset=${offset}`);
+  ticket = (id: string) => this.get<SupportTicket>(`tickets/${id}`);
+  addTicket = (key: string, input: TicketInput) => firstValueFrom(this.http.post<{ id: string }>(this.url('tickets'), input, { headers: idempotencyHeaders(key) }));
+  replyTicket = (id: string, body: string, solved: boolean) => this.post(`tickets/${id}/messages`, { body, solved });
+
+  reviews = (status: ReviewStatus | null, offset: number) => this.get<ReviewList>(`reviews?offset=${offset}${status ? `&status=${status}` : ''}`);
+  decideReview = (id: string, input: ReviewDecision) => firstValueFrom(this.http.put<null>(this.url(`reviews/${id}`), input));
 
   copies = () => this.get<Copy[]>('copies');
   /** null: everything the clinic has. */

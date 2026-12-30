@@ -33,6 +33,7 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
     tap((event) => {
       if (event.type !== HttpEventType.Response) return;
       connection.restored();
+      connection.stopped.set('');
       update.seen(Number(event.headers.get(BUILD_HEADER) ?? 0));
     }),
     catchError((err: unknown) => {
@@ -46,6 +47,7 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
       const known = (body: unknown) => {
         if (!isErrorBody(body)) return new ApiError(err.status, 'unexpected', i18n.t('error.unexpected'));
         const { code, message, requestId, details } = body.error;
+        connection.stopped.set(code === 'maintenance' ? message : '');
         return new ApiError(err.status, code, message, requestId, details);
       };
       // A file was asked for, so the reason comes as one too.

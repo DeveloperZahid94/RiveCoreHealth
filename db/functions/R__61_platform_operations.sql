@@ -76,7 +76,7 @@ AS $$
 DECLARE v_me uuid := auth.require_admin();
 BEGIN
     RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'clinicId', x.tenant_id, 'clinic', x.clinic, 'admin', x.admin_name, 'mine', x.admin_id = v_me, 'reason', x.reason, 'scope', x.scope, 'minutes', x.minutes,
-                'status', x.state, 'expiresAt', x.expires_at, 'createdAt', x.created_at, 'byColleague', x.by_colleague) ORDER BY x.id DESC), '[]')
+                'status', x.state, 'expiresAt', x.expires_at, 'createdAt', x.created_at, 'byColleague', x.by_colleague, 'viewAs', (SELECT full_name FROM core.users u WHERE u.tenant_id = x.tenant_id AND u.id = x.view_as)) ORDER BY x.id DESC), '[]')
               FROM (SELECT g.*, t.name AS clinic, CASE WHEN g.status IN ('asked', 'given') AND g.expires_at <= now() THEN 'ended' ELSE g.status END AS state,
                            core.tenant_settings(t.id) #>> '{security,supportBy}' = 'platform' AS by_colleague
                       FROM core.support_grants g JOIN core.tenants t ON t.id = g.tenant_id WHERE p_tenant IS NULL OR g.tenant_id = p_tenant ORDER BY g.id DESC LIMIT 50) x);
@@ -279,47 +279,36 @@ BEGIN
             'files', (SELECT coalesce(sum(size_bytes), 0) FROM core.media_files), 'fileCount', (SELECT count(*) FROM core.media_files),
             'unused', (SELECT coalesce(sum(size_bytes), 0) FROM core.media_files WHERE used_as IS NULL),
             'copies', (SELECT coalesce(sum(size_bytes), 0) FROM core.exports WHERE status = 'ready')),
-        'deletions', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', d.clinic_id, 'name', d.name, 'slug', d.slug, 'demo', d.was_demo, 'reason', d.reason, 'admin', a.full_name, 'deletedAt', d.deleted_at, 'backup', d.files = 'backup') ORDER BY d.deleted_at DESC), '[]')
+        'deletions', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', d.clinic_id, 'name', d.name, 'slug', d.slug, 'demo', d.was_demo, 'reason', d.reason, 'admin', a.full_name, 'deletedAt', d.deleted_at, 'backup', CASE WHEN d.files IN ('all', 'backup') THEN d.backup_id END) ORDER BY d.deleted_at DESC), '[]')
                         FROM (SELECT * FROM core.clinic_deletions ORDER BY deleted_at DESC LIMIT 50) d LEFT JOIN core.platform_admins a ON a.id = d.admin_id));
 END $$;
 
--- ---- Deleting a clinic (SA-3): close it, wait, back it up, prove the backup, delete --------------------------------------------------
+-- ---- Backups, whenever a Super Admin wants one (SA-13) ---------------------------------------------------------------------------------
 
-CREATE OR REPLACE FUNCTION auth.assert_deletable(p_tenant uuid) RETURNS void
-LANGUAGE plpgsql VOLATILE
-SET search_path = pg_catalog, pg_temp
-AS $$
-DECLARE t core.tenants%ROWTYPE;
-BEGIN
-    PERFORM auth.require_admin('super_admin');
-    SELECT * INTO t FROM core.tenants WHERE id = p_tenant FOR UPDATE;
-    IF NOT FOUND THEN RAISE EXCEPTION 'Clinic not found' USING ERRCODE = 'RC404', HINT = 'not_found'; END IF;
-    IF t.status <> 'closed' THEN RAISE EXCEPTION 'Close the clinic first' USING ERRCODE = 'RC422', HINT = 'not_closed'; END IF;
-    IF t.status_changed_at > now() - interval '30 days' THEN
-        RAISE EXCEPTION 'A clinic can be deleted 30 days after it was closed' USING ERRCODE = 'RC422', HINT = 'closed_recently';
-    END IF;
-END $$;
+DROP FUNCTION IF EXISTS plat.backup_get(uuid), plat.backup_start(uuid), plat.backup_open(uuid), plat.tenant_delete(uuid, text, bytea, text), auth.assert_deletable(uuid);
 
-CREATE OR REPLACE FUNCTION plat.backup_get(p_tenant uuid) RETURNS jsonb
+CREATE OR REPLACE FUNCTION plat.backup_list(p_tenant uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
     PERFORM auth.require_admin('super_admin');
-    RETURN (SELECT jsonb_build_object('id', e.id, 'status', CASE WHEN e.status = 'ready' AND e.expires_at <= now() THEN 'gone' ELSE e.status END, 'sizeBytes', e.size_bytes, 'createdAt', e.created_at, 'downloadedAt', e.downloaded_at,
-                'rows', (SELECT coalesce(sum(value::bigint), 0) FROM jsonb_each_text(e.rows)))
-              FROM core.exports e WHERE e.tenant_id = p_tenant AND e.kind = 'backup' ORDER BY e.id DESC LIMIT 1);
+    RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'kind', e.kind, 'status', CASE WHEN e.status = 'ready' AND e.expires_at <= now() THEN 'gone' ELSE e.status END, 'sizeBytes', e.size_bytes, 'createdAt', e.created_at, 'expiresAt', e.expires_at,
+                'downloadedAt', e.downloaded_at, 'deleting', e.then_delete IS NOT NULL, 'error', e.error, 'rows', (SELECT coalesce(sum(value::bigint), 0) FROM jsonb_each_text(e.rows))) ORDER BY e.id DESC), '[]')
+              FROM (SELECT * FROM core.exports WHERE tenant_id = p_tenant AND kind IN ('backup', 'excel') ORDER BY id DESC LIMIT 25) e);
 END $$;
 
-CREATE OR REPLACE FUNCTION plat.backup_start(p_tenant uuid) RETURNS uuid
+-- p_kind: 'backup' can be restored, 'excel' is for people.
+CREATE OR REPLACE FUNCTION plat.backup_start(p_tenant uuid, p_kind text) RETURNS uuid
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE v uuid;
 BEGIN
-    PERFORM auth.assert_deletable(p_tenant);
-    INSERT INTO core.exports (tenant_id, kind, requested_by_admin) VALUES (p_tenant, 'backup', auth.require_admin()) RETURNING id INTO v;
-    PERFORM auth.platform_log('clinic.backup_started', 'tenant', p_tenant, jsonb_build_object('backup', v), p_tenant); -- before the copy is made, so it is in it
+    PERFORM auth.require_admin('super_admin');
+    IF p_kind NOT IN ('backup', 'excel') OR NOT EXISTS (SELECT 1 FROM core.tenants WHERE id = p_tenant) THEN RAISE EXCEPTION 'Clinic not found' USING ERRCODE = 'RC404', HINT = 'not_found'; END IF;
+    INSERT INTO core.exports (tenant_id, kind, requested_by_admin) VALUES (p_tenant, p_kind, auth.require_admin()) RETURNING id INTO v;
+    PERFORM auth.platform_log('clinic.backup_started', 'tenant', p_tenant, jsonb_build_object('backup', v, 'kind', p_kind), p_tenant); -- before the copy is made, so it is in it
     RETURN v;
 EXCEPTION WHEN unique_violation THEN
     RAISE EXCEPTION 'The backup is already being made' USING ERRCODE = 'RC409', HINT = 'already_running';
@@ -334,35 +323,100 @@ AS $$
     VALUES (nullif(current_setting('app.platform_admin_id', true), '')::uuid, p_tenant, p_action, 'tenant', p_tenant, p_changes, core.current_ip(), core.current_request_id())
 $$;
 
-CREATE OR REPLACE FUNCTION plat.backup_open(p_tenant uuid) RETURNS jsonb
+CREATE OR REPLACE FUNCTION plat.backup_open(p_tenant uuid, p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
-DECLARE e core.exports%ROWTYPE;
+DECLARE e core.exports%ROWTYPE; x core.clinic_deletions%ROWTYPE;
 BEGIN
     PERFORM auth.require_admin('super_admin');
-    UPDATE core.exports SET downloaded_at = now() WHERE id = (SELECT id FROM core.exports WHERE tenant_id = p_tenant AND kind = 'backup' ORDER BY id DESC LIMIT 1) AND status = 'ready' AND expires_at > now() RETURNING * INTO e;
+    -- Of a clinic that was deleted: its last backup, as long as it is kept.
+    SELECT * INTO x FROM core.clinic_deletions WHERE clinic_id = p_tenant AND backup_id = p_id AND files IN ('all', 'backup');
+    IF FOUND THEN
+        PERFORM auth.platform_note('clinic.backup_downloaded', p_tenant, jsonb_build_object('backup', p_id));
+        RETURN jsonb_build_object('id', p_id, 'tenantId', p_tenant, 'size', x.backup_size, 'name', x.slug || '-backup.zip');
+    END IF;
+    UPDATE core.exports SET downloaded_at = now() WHERE tenant_id = p_tenant AND id = p_id AND kind IN ('backup', 'excel') AND status = 'ready' AND expires_at > now() RETURNING * INTO e;
     IF NOT FOUND THEN RAISE EXCEPTION 'There is no backup to download' USING ERRCODE = 'RC404', HINT = 'not_found'; END IF;
-    PERFORM auth.platform_note('clinic.backup_downloaded', p_tenant, jsonb_build_object('backup', e.id));
-    RETURN jsonb_build_object('id', e.id, 'tenantId', e.tenant_id, 'size', e.size_bytes, 'name', (SELECT t.slug FROM core.tenants t WHERE t.id = p_tenant) || '-backup.zip');
+    PERFORM auth.platform_note('clinic.backup_downloaded', p_tenant, jsonb_build_object('backup', e.id, 'kind', e.kind));
+    RETURN jsonb_build_object('id', e.id, 'tenantId', e.tenant_id, 'size', e.size_bytes, 'name', (SELECT t.slug FROM core.tenants t WHERE t.id = p_tenant) || CASE e.kind WHEN 'excel' THEN '-' || to_char(e.created_at, 'YYYY-MM-DD') || '.xlsx' ELSE '-' || to_char(e.created_at, 'YYYY-MM-DD') || '-backup.zip' END);
 END $$;
 
--- p_sha256: of the file on the admin's own computer. The API has checked the password again.
-CREATE OR REPLACE FUNCTION plat.tenant_delete(p_tenant uuid, p_slug text, p_sha256 bytea, p_reason text) RETURNS void
+-- ---- Deleting a clinic (SA-3): it is closed, the worker makes a backup, keeps a copy in the backup folder, checks it, and only then deletes --------------
+
+CREATE OR REPLACE FUNCTION plat.tenant_delete(p_tenant uuid, p_slug text, p_reason text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
-DECLARE e core.exports%ROWTYPE;
+DECLARE t core.tenants%ROWTYPE; v uuid;
 BEGIN
-    PERFORM auth.assert_deletable(p_tenant);
-    IF NOT EXISTS (SELECT 1 FROM core.tenants WHERE id = p_tenant AND slug = p_slug) THEN RAISE EXCEPTION 'The name does not match' USING ERRCODE = 'RC422', HINT = 'slug_mismatch'; END IF;
+    PERFORM auth.require_admin('super_admin');
+    SELECT * INTO t FROM core.tenants WHERE id = p_tenant FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Clinic not found' USING ERRCODE = 'RC404', HINT = 'not_found'; END IF;
+    IF t.slug IS DISTINCT FROM p_slug THEN RAISE EXCEPTION 'The name does not match' USING ERRCODE = 'RC422', HINT = 'slug_mismatch'; END IF;
     IF length(btrim(coalesce(p_reason, ''))) < 3 THEN RAISE EXCEPTION 'Give a reason' USING ERRCODE = 'RC400', HINT = 'invalid_input'; END IF;
-    SELECT * INTO e FROM core.exports WHERE tenant_id = p_tenant AND kind = 'backup' ORDER BY id DESC LIMIT 1;
-    IF e.id IS NULL OR e.status <> 'ready' OR e.downloaded_at IS NULL THEN RAISE EXCEPTION 'Make a backup and download it first' USING ERRCODE = 'RC422', HINT = 'backup_missing'; END IF;
-    IF e.sha256 IS DISTINCT FROM p_sha256 THEN RAISE EXCEPTION 'This file is not the backup, or it is damaged. Download it again.' USING ERRCODE = 'RC422', HINT = 'backup_mismatch'; END IF;
-    IF e.rows IS DISTINCT FROM auth.clinic_rows(p_tenant) THEN RAISE EXCEPTION 'Something changed since the backup. Make a new one.' USING ERRCODE = 'RC422', HINT = 'backup_outdated'; END IF;
-    PERFORM auth.platform_note('clinic.deleted', p_tenant, jsonb_build_object('reason', btrim(p_reason), 'slug', p_slug, 'backup', e.id));
-    PERFORM auth.delete_clinic(p_tenant, btrim(p_reason), e.id);
+    IF EXISTS (SELECT 1 FROM core.exports WHERE tenant_id = p_tenant AND kind = 'backup' AND status IN ('queued', 'working')) THEN RAISE EXCEPTION 'A backup is being made. Try again when it is ready.' USING ERRCODE = 'RC409', HINT = 'already_running'; END IF;
+    IF t.status <> 'closed' THEN PERFORM auth.set_status(p_tenant, 'closed', btrim(p_reason), true); END IF;
+    INSERT INTO core.exports (tenant_id, kind, requested_by_admin, then_delete) VALUES (p_tenant, 'backup', auth.require_admin(), btrim(p_reason)) RETURNING id INTO v;
+    PERFORM auth.platform_log('clinic.delete_started', 'tenant', p_tenant, jsonb_build_object('reason', btrim(p_reason), 'backup', v), p_tenant);
+END $$;
+
+-- While the backup is not ready there is a way back. The clinic stays closed.
+CREATE OR REPLACE FUNCTION plat.tenant_delete_cancel(p_tenant uuid) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+    PERFORM auth.require_admin('super_admin');
+    UPDATE core.exports SET then_delete = NULL WHERE tenant_id = p_tenant AND then_delete IS NOT NULL;
+    IF NOT FOUND THEN RAISE EXCEPTION 'This clinic is not being deleted' USING ERRCODE = 'RC409', HINT = 'status_changed'; END IF;
+    PERFORM auth.platform_note('clinic.delete_cancelled', p_tenant, '{}');
+END $$;
+
+-- ---- Bringing a clinic back from its backup, over the closed one or after its deletion. One transaction of the API ---------------------------
+
+CREATE OR REPLACE FUNCTION plat.restore_check(p_tenant uuid, p_slug text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+    PERFORM auth.require_admin('super_admin');
+    RETURN jsonb_build_object('status', (SELECT status FROM core.tenants WHERE id = p_tenant), 'taken', EXISTS (SELECT 1 FROM core.tenants WHERE slug = p_slug AND id <> p_tenant));
+END $$;
+
+CREATE OR REPLACE FUNCTION plat.restore_begin(p_tenant uuid) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE v_status text;
+BEGIN
+    PERFORM auth.require_admin('super_admin');
+    SELECT status INTO v_status FROM core.tenants WHERE id = p_tenant FOR UPDATE;
+    IF NOT FOUND THEN RETURN; END IF;
+    IF v_status <> 'closed' THEN RAISE EXCEPTION 'Close the clinic first: a restore replaces everything in it' USING ERRCODE = 'RC422', HINT = 'not_closed'; END IF;
+    -- Passwords are not in a backup: who is still in it keeps their own. So do the backups themselves.
+    CREATE TEMP TABLE kept_accounts ON COMMIT DROP AS SELECT a.* FROM auth.accounts a LEFT JOIN core.users u ON u.id = a.user_id LEFT JOIN patient.portal_accounts p ON p.id = a.patient_account_id WHERE u.tenant_id = p_tenant OR p.tenant_id = p_tenant;
+    CREATE TEMP TABLE kept_exports ON COMMIT DROP AS SELECT * FROM core.exports WHERE tenant_id = p_tenant AND kind IN ('backup', 'excel');
+    PERFORM auth.delete_rows(p_tenant);
+END $$;
+
+CREATE OR REPLACE FUNCTION plat.restore_rows(p_table text, p_rows jsonb) RETURNS bigint
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$ BEGIN PERFORM auth.require_admin('super_admin'); RETURN auth.restore_rows(p_table, p_rows); END $$;
+
+CREATE OR REPLACE FUNCTION plat.restore_finish(p_tenant uuid) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+    PERFORM auth.require_admin('super_admin');
+    UPDATE core.tenants SET status = 'closed', status_by_hand = true, status_changed_at = now() WHERE id = p_tenant;
+    IF to_regclass('pg_temp.kept_accounts') IS NOT NULL THEN
+        INSERT INTO auth.accounts SELECT k.* FROM pg_temp.kept_accounts k WHERE EXISTS (SELECT 1 FROM core.users u WHERE u.id = k.user_id) OR EXISTS (SELECT 1 FROM patient.portal_accounts p WHERE p.id = k.patient_account_id);
+        INSERT INTO core.exports SELECT * FROM pg_temp.kept_exports;
+    END IF;
+    RETURN auth.restore_finish(p_tenant);
 END $$;
 
 -- A demo clinic holds invented people only: no backup, no waiting.

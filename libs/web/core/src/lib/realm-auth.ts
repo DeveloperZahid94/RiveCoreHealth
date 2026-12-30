@@ -1,7 +1,7 @@
 import { HttpClient, type HttpInterceptorFn } from '@angular/common/http';
 import { inject, Injectable, InjectionToken, Injector, signal, type Type } from '@angular/core';
 import { type CanActivateFn, Router } from '@angular/router';
-import { API_BASE, type AuthRealm, type LinkInfo, type Session, type SignInResult } from '@rivecore/contracts';
+import { API_BASE, type AuthRealm, type LinkInfo, type Session, type SessionOver, type SignInResult } from '@rivecore/contracts';
 import { catchError, firstValueFrom, from, switchMap, throwError } from 'rxjs';
 import { ApiError } from './api';
 import { noteActivity } from './idle.service';
@@ -19,6 +19,8 @@ export abstract class RealmAuth {
   abstract readonly base: string;
 
   readonly session = signal<Session | null>(null);
+  /** Why the last session ended, for the sign-in page. */
+  readonly over = signal<SessionOver['ended'] | null>(null);
   private readonly http = inject(HttpClient);
   private readonly load = inject(PAGE_LOAD);
   private first?: Promise<boolean>;
@@ -49,9 +51,11 @@ export abstract class RealmAuth {
   }
   private async exchange(): Promise<boolean> {
     // All tabs share one cookie, and each refresh token works once: take turns.
-    const session = await (navigator.locks
-      ? navigator.locks.request(`rc-refresh-${this.realm}`, () => this.post<Session | null>('refresh'))
-      : this.post<Session | null>('refresh'));
+    const answer = await (navigator.locks
+      ? navigator.locks.request(`rc-refresh-${this.realm}`, () => this.post<Session | SessionOver | null>('refresh'))
+      : this.post<Session | SessionOver | null>('refresh'));
+    const over = answer && 'ended' in answer ? answer : null, session = over ? null : (answer as Session | null);
+    if (over) this.over.set(over.ended);
     this.keep(session);
     return !!session;
   }
@@ -64,7 +68,7 @@ export abstract class RealmAuth {
   /** A full page load, so nothing about patients stays in memory (P-10). */
   leave(returnUrl?: string): void {
     this.keep(null);
-    this.load(`${this.base}/login${returnUrl ? `?ended=1&returnUrl=${encodeURIComponent(returnUrl)}` : ''}`);
+    this.load(`${this.base}/login${returnUrl ? `?ended=${this.over() ?? 1}&returnUrl=${encodeURIComponent(returnUrl)}` : ''}`);
   }
 
   protected keep(session: Session | null): void {
@@ -166,7 +170,7 @@ export const signedIn: CanActivateFn = async (_route, state) => {
   const router = inject(Router);
   // Throws when the server cannot be reached: that is no reason to ask for a password.
   if (await auth.ready()) return true;
-  return router.createUrlTree([`${auth.base}/login`], state.url === (auth.base || '/') ? {} : { queryParams: { returnUrl: state.url } });
+  return router.createUrlTree([`${auth.base}/login`], state.url === (auth.base || '/') ? { queryParams: auth.over() === 'replaced' ? { ended: 'replaced' } : {} } : { queryParams: { returnUrl: state.url, ...(auth.over() ? { ended: auth.over() } : {}) } });
 };
 /** The sign-in page is not for someone who is signed in. */
 export const signedOut: CanActivateFn = async () => {

@@ -8,12 +8,13 @@ import { PortalApi } from './portal-api';
 import { DayPipe, otherZone, visitLabel } from './portal-text';
 import { PortalStore } from './portal.store';
 import { Unlock } from './unlock';
+import { VisitReview } from './visit-review';
 import { VisitTools } from './visit-tools';
 
 /** One visit: when, with whom, and what the clinic gave the patient there (PP-12). */
 @Component({
   selector: 'rc-portal-visit-page',
-  imports: [CancelVisit, DayPipe, EmptyState, Icon, LoadState, PortalFiles, RouterLink, TranslatePipe, Unlock, VisitTools],
+  imports: [CancelVisit, DayPipe, EmptyState, Icon, LoadState, PortalFiles, RouterLink, TranslatePipe, Unlock, VisitReview, VisitTools],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="back" [routerLink]="store.base() + '/visits'"><rc-icon name="back" />{{ 'portal.nav.visits' | t }}</a>
@@ -30,6 +31,7 @@ import { VisitTools } from './visit-tools';
               @else {<p class="rc-muted">{{ (v.upcoming ? 'portal.visit.filesLater' : 'portal.visit.noFiles') | t }}</p>}
             }
           } @else if (me.hasValue()) {<p class="rc-muted">{{ 'portal.records.unverifiedText' | t }}</p>}
+          @if (v.canReview || v.review) {<rc-visit-review [visit]="v" (saved)="visits.reload()" />}
         </section>
         <section class="rc-card rc-stack" aria-labelledby="about"><h2 id="about">{{ 'portal.visit.about' | t }}</h2>
           <p><span class="rc-badge" [class]="label.badge"><rc-icon [name]="label.icon" />{{ label.label | t }}</span></p>

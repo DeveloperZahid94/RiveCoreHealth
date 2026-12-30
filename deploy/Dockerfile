@@ -18,9 +18,9 @@ WORKDIR /app
 COPY --from=build /src/dist/apps/api/package.json /src/dist/apps/api/package-lock.json ./
 RUN npm install -g npm@12.0.2 && npm ci --omit=dev && npm cache clean --force
 COPY --from=build /src/dist/apps/api/main.js ./
-RUN mkdir /files && chown node:node /files
-ENV FILES_DIR=/files
-VOLUME /files
+RUN mkdir /files /clinic-backups && chown node:node /files /clinic-backups
+ENV FILES_DIR=/files BACKUPS_DIR=/clinic-backups
+VOLUME ["/files", "/clinic-backups"]
 USER node
 EXPOSE 3100
 HEALTHCHECK --interval=15s --timeout=3s --start-period=20s CMD wget -qO- http://127.0.0.1:3100/ready || exit 1
@@ -51,5 +51,6 @@ COPY tools/db/migrate.mjs tools/db/
 COPY tools/platform tools/platform
 COPY tools/ops tools/ops
 COPY apps/api/src/infrastructure/database/migrator.ts apps/api/src/infrastructure/database/
+COPY apps/api/src/infrastructure/exports/clinic-restore.ts apps/api/src/infrastructure/exports/
 USER node
 CMD ["node", "tools/db/migrate.mjs", "--status"]

@@ -79,13 +79,16 @@ Overview | Visits | Dental chart | Prescriptions | Documents | Billing | Appoint
 ### Platform console (`/platform`)
 
 ```text
-Overview        clinics, trials ending, what happens next, failing jobs, support that waits
-Clinics         list · usage · onboard (also a demo) · clinic detail in tabs (overview with access and deletion · profile and website · plan and payments · support access · history)
+Overview        clinics, trials ending, what happens next, failing jobs, requests and support that wait
+Clinics         list · usage · onboard (also a demo) · clinic detail in tabs (overview with access · people · profile and website · plan and payments · messages · support access · backups with deletion · history)
+Requests        what clinics ask us · one request with notes, assignee, status
 Support access  who asked, who can look in now
 Plans           plans and limits
 Catalogue       kinds of clinic with their services · medicines
 Templates       websites the clinics can choose
 News            messages above every page of the clinics
+Maintenance     close the software, now or planned
+Database        health · query · changes made
 Platform team
 Activity
 Operations      jobs · what waits · storage · deleted clinics · database versions

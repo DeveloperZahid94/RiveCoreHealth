@@ -2,24 +2,22 @@ import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, res
 import { RouterLink } from '@angular/router';
 import type { TeamToday } from '@rivecore/contracts';
 import { localDay } from '@rivecore/domain';
-import { Alert, Avatar, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, Pager, Stat } from '@rivecore/ui';
+import { Alert, Avatar, EmptyState, Field, Icon, InputDirective, LoadState, Pager, Stat } from '@rivecore/ui';
 import { listPages, TranslatePipe } from '@rivecore/web-core';
 import { DayPipe } from '../appointment-text';
 import { BranchPicker } from '../branch-picker';
 import { BranchStore } from '../branch.store';
-import { ClinicStore } from '../clinic.store';
 import { onLiveChange } from '../live';
 import { TeamApi } from '../team-api';
+import { DayDialog } from './day-dialog';
 import { DayFacts } from './day-facts';
-import { ShiftCard } from './shift-card';
-import { ShiftForm } from './shift-form';
 
 type Person = TeamToday['people'][number];
 
 /** Who is here on one day (AT-6). Changes by itself when somebody checks in. */
 @Component({
   selector: 'rc-team-day',
-  imports: [Alert, Avatar, BranchPicker, DayFacts, DayPipe, Dialog, EmptyState, Field, Icon, InputDirective, LoadState, Pager, RouterLink, ShiftCard, ShiftForm, Stat, TranslatePipe],
+  imports: [Alert, Avatar, BranchPicker, DayDialog, DayFacts, DayPipe, EmptyState, Field, Icon, InputDirective, LoadState, Pager, RouterLink, Stat, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'rc-stack' },
   template: `
@@ -33,20 +31,11 @@ type Person = TeamToday['people'][number];
       @if (d.people.length) {
         <ul class="people">@for (p of pages.rows(); track p.id) {
           <li class="rc-card"><rc-avatar [name]="p.name" /><div class="who"><h2>{{ p.name }}</h2><rc-day-facts [day]="p" /></div>
-            <button type="button" class="rc-btn" [attr.aria-label]="'staff.openLabel' | t: { name: p.name }" (click)="show(p)">{{ 'staff.open' | t }}</button></li>
+            <button type="button" class="rc-btn" [attr.aria-label]="(p.shifts.length ? 'staff.team.proofLabel' : 'staff.openLabel') | t: { name: p.name }" (click)="show(p)">@if (p.shifts.length) {<rc-icon name="camera" />{{ 'staff.team.proof' | t }}} @else {{{ 'staff.open' | t }}}</button></li>
         }</ul><rc-pager [of]="pages" />
       } @else {<rc-empty-state icon="badge" [heading]="'staff.team.nobody' | t" [text]="'staff.team.nobodyText' | t"><a class="rc-btn rc-btn-primary" routerLink="/team/people">{{ 'staff.team.people' | t }}</a></rc-empty-state>}
     }
-    <rc-dialog #one [heading]="open()?.name ?? ''" [wide]="true" (closed)="id.set('')">
-      @if (open(); as p) {
-        <div class="rc-stack"><rc-day-facts [day]="p" />
-          @for (s of p.shifts; track s.id) {<rc-shift-card [shift]="s">@if (!clinic.readOnly()) {<div><button type="button" class="rc-btn" (click)="form().open(p, s.day, s)">{{ 'staff.team.correct' | t }}</button></div>}</rc-shift-card>} @empty {<p class="rc-muted">{{ 'staff.team.noShift' | t }}</p>}
-          @if (!clinic.readOnly()) {<div><button type="button" class="rc-btn" (click)="form().open(p, day(), null)"><rc-icon name="plus" />{{ 'staff.team.addShift' | t }}</button></div>}</div>
-      }
-      @if (open(); as p) {<a rcDialogActions class="rc-btn" [routerLink]="['/team/people', p.id]" (click)="one.close()">{{ 'staff.team.wholeMonth' | t }}</a>}
-      <button rcDialogActions type="button" class="rc-btn" (click)="one.close()">{{ 'staff.close' | t }}</button>
-    </rc-dialog>
-    <rc-shift-form (saved)="data.reload()" />
+    <rc-day-dialog [person]="open()" [day]="open()" [on]="day()" [all]="open()?.shifts ?? []" [monthLink]="true" (changed)="data.reload()" (closed)="id.set('')" />
   `,
   styles: `
     .rc-page-head { margin: 0; } .rc-page-head .rc-row { align-items: end; }
@@ -56,9 +45,7 @@ type Person = TeamToday['people'][number];
 export default class TeamDayPage {
   private readonly api = inject(TeamApi);
   private readonly branch = inject(BranchStore);
-  protected readonly clinic = inject(ClinicStore);
-  protected readonly form = viewChild.required(ShiftForm);
-  private readonly dialog = viewChild.required<Dialog>('one');
+  private readonly dialog = viewChild.required(DayDialog);
   protected readonly today = computed(() => localDay(new Date(), this.branch.branch()?.timezone ?? 'UTC'));
   protected readonly day = linkedSignal(() => this.today());
   protected readonly data = resource({ params: () => { const branch = this.branch.id(); return branch ? { branch, day: this.day() } : undefined; }, loader: ({ params: p }) => this.api.day(p.branch, p.day) });
@@ -70,6 +57,7 @@ export default class TeamDayPage {
     return [
       { label: 'staff.team.hereNow', icon: 'badge', tone: 'success', n: n((p) => p.open) }, { label: 'staff.team.checkedOut', icon: 'check', tone: 'brand', n: n((p) => !!p.in && !p.open) }, { label: 'staff.team.day.waiting', icon: 'clock', tone: 'warning', n: n((p) => p.status === 'waiting') },
       { label: 'staff.team.cameLate', icon: 'alert', tone: 'warning', n: n((p) => p.late > 0) }, { label: 'staff.team.day.leave', icon: 'signOut', tone: 'info', n: n((p) => !!p.leave) }, { label: 'staff.team.day.absent', icon: 'close', tone: 'danger', n: n((p) => p.status === 'absent') },
+      ...(all.some((p) => p.rejected) ? [{ label: 'staff.team.day.rejected', icon: 'close', tone: 'danger', n: n((p) => !!p.rejected) } as const] : []),
     ] as const;
   });
 

@@ -2,11 +2,21 @@ import { HttpClient, type HttpParams } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import type { CanActivateFn } from '@angular/router';
 import {
-  type Added, type Admin, type Announcement, type AnnouncementInput, API_BASE, type AuditList, type Channel, type Channels, type ChannelTest, type EmailChannelInput, type PatientMessage, type WhatsappChannelInput, type Backup, type CatalogueMedicineInput, type Category, type CategoryInput, type ClinicDelete, type ClinicDetail, type ClinicList, type ClinicOnboard, type ClinicSiteData, type Download, type Invited, type MedicinePage, type Operations, type Overview, type Plan,
-  type PlanInput, type PlatformMe, type PlatformRole, type Proof, type Reference, type SiteSettings, type SiteTemplate, type SiteTemplateInput, type SubscriptionPayment, type SubscriptionPaymentInput, type SupportAsk, type SupportGrant, type TemporaryPassword, type TenantStatus, type Usage,
+  type Added, type Admin, type AdminReply, type AdminTicket, type AdminTicketList, type TicketUpdate, type Announcement, type AnnouncementInput, API_BASE, type AuditList, type Channel, type Channels, type ChannelTest, type EmailChannelInput, type PatientMessage, type WhatsappChannelInput, type Backup, type BackupKind, type CatalogueMedicineInput, type Category, type CategoryInput, type ClinicDelete, type ClinicDetail, type ClinicList, type ClinicOnboard, type ClinicPerson, type ClinicSiteData, type DatabaseHealth, type Download, type Invited, type MedicinePage, type Operations, type Overview, type Plan,
+  type PlanInput, type PlatformMe, type PlatformRole, type Proof, type Reference, type RestoreFound, type ServiceStop, type ServiceStopInput, type SiteSettings, type SiteTemplate, type SiteTemplateInput, type SubscriptionPayment, type SubscriptionPaymentInput, type SupportAsk, type SupportGrant, type SqlRows, type SqlTables, type SqlTrial, type TemporaryPassword, type TenantStatus, type Usage, type ViewAs,
 } from '@rivecore/contracts';
-import { idempotencyHeaders } from '@rivecore/web-core';
+import { idempotencyHeaders, IdleService, PlatformAuth, SessionWatch } from '@rivecore/web-core';
 import { firstValueFrom } from 'rxjs';
+
+/** A size for people. */
+export const size = (bytes: number) => (bytes < 1_048_576 ? `${Math.ceil(bytes / 1024)} KB` : bytes < 1_073_741_824 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${(bytes / 1_073_741_824).toFixed(2)} GB`);
+/** Lets the browser keep a file. */
+export function save(url: string): void {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '';
+  a.click();
+}
 
 type Query = Parameters<HttpClient['get']>[1] extends { params?: infer P } | undefined ? Exclude<P, HttpParams> : never;
 
@@ -41,6 +51,11 @@ export class PlatformApi {
   inviteOwner = (id: string, userId: string) => this.post<Invited>(`clinics/${id}/owners/${userId}/invitation`);
 
   ownerPassword = (id: string, userId: string) => this.post<TemporaryPassword>(`clinics/${id}/owners/${userId}/temporary-password`);
+
+  tickets = (filter: Record<string, string | undefined>) => this.get<AdminTicketList>('tickets', filter);
+  ticket = (id: string) => this.get<AdminTicket>(`tickets/${id}`);
+  replyTicket = (id: string, input: AdminReply) => this.post(`tickets/${id}/messages`, input);
+  updateTicket = (id: string, input: TicketUpdate) => this.put(`tickets/${id}`, input);
 
   admins = () => this.get<Admin[]>('admins');
   inviteAdmin = (input: { email: string; fullName: string; role: PlatformRole }) => this.post<Invited>('admins', input);
@@ -81,16 +96,34 @@ export class PlatformApi {
   giveSite = (clinic: string, version: number, template: string | null) => this.put(`clinics/${clinic}/site`, { version, template });
   operations = () => this.get<Operations>('operations');
 
-  backup = (clinic: string) => this.get<Backup>(`clinics/${clinic}/backup`);
-  startBackup = (clinic: string) => this.post(`clinics/${clinic}/backup`);
-  openBackup = (clinic: string, proof: Proof) => this.post<Download>(`clinics/${clinic}/backup/download`, proof);
+  serviceStop = () => this.get<ServiceStop>('maintenance');
+  setServiceStop = (input: ServiceStopInput) => this.put('maintenance', input);
+
+  people = (clinic: string) => this.get<ClinicPerson[]>(`clinics/${clinic}/people`);
+  personPassword = (clinic: string, user: string, proof: Proof) => this.post<TemporaryPassword>(`clinics/${clinic}/people/${user}/temporary-password`, proof);
+  viewAs = (clinic: string, user: string, input: ViewAs) => this.post<{ code: string }>(`clinics/${clinic}/people/${user}/view`, input);
+
+  backups = (clinic: string) => this.get<Backup[]>(`clinics/${clinic}/backups`);
+  startBackup = (clinic: string, kind: BackupKind) => this.post(`clinics/${clinic}/backups`, { kind });
+  openBackup = (clinic: string, id: string, proof: Proof) => this.post<Download>(`clinics/${clinic}/backups/${id}/download`, proof);
+  lookAtBackup = (clinic: string, id: string) => this.post<RestoreFound>(`clinics/${clinic}/backups/${id}/restore`);
+  lookAtFile = (file: File) => firstValueFrom(this.http.post<RestoreFound>(this.url('restores'), file, { headers: { 'content-type': 'application/octet-stream' } }));
+  restore = (id: string, input: Proof & { slug: string }) => this.post<{ clinicId: string }>(`restores/${id}`, input);
   deleteClinic = (clinic: string, input: ClinicDelete) => this.post(`clinics/${clinic}/delete`, input);
+  cancelDelete = (clinic: string) => this.post(`clinics/${clinic}/delete/cancel`);
   deleteDemo = (clinic: string) => this.post(`clinics/${clinic}/delete-demo`);
+
+  databaseHealth = () => this.get<DatabaseHealth>('database/health');
+  sqlTables = () => this.get<SqlTables>('database/tables');
+  runSql = (input: { sql: string; clinicId: string | null }) => this.post<{ kind: 'read'; result: SqlRows } | { kind: 'write'; trial: SqlTrial }>('database/run', input);
+  changeSql = (input: Proof & { sql: string; clinicId: string | null; rows: number }) => this.post<SqlTrial>('database/change', input);
 
   audit = (clinic?: string, cursor?: string) => this.get<AuditList>('audit', { clinic, cursor });
 }
 
 export const meLoaded: CanActivateFn = async () => {
+  const auth = inject(PlatformAuth), idle = inject(IdleService), watch = inject(SessionWatch);
   await inject(PlatformApi).loadMe();
-  return true;
+  watch.start(auth);
+  return idle.start(auth, 30); // the console opens every clinic: the same limit as a clinic's own
 };

@@ -2,7 +2,7 @@ import { type Request, Router } from 'express';
 import { z } from 'zod';
 import {
   bookableTimesSchema, deviceSchema, moveTimesQuerySchema, portalAppointmentSchema, portalBillsSchema, portalBookSchema, portalCancelSchema, portalInvoiceSchema, portalMeInputSchema, portalMeSchema,
-  portalMoveSchema, portalPersonInputSchema, portalPlanAcceptSchema, portalPrescriptionDetailSchema, portalRecordsSchema,
+  portalMoveSchema, portalPersonInputSchema, portalPlanAcceptSchema, portalPrescriptionDetailSchema, portalRecordsSchema, reviewInputSchema,
 } from '@rivecore/contracts';
 import { idempotencyKey, idParam, requestMeta } from '../../common/http';
 import { ownIdentity, portalContext } from '../../common/middleware/authenticate';
@@ -46,8 +46,13 @@ export function portalRoutes(db: Database, files: FileStore, guard: SessionGuard
   // ---- Visits
   router.get('/visits', async (req, res) => void res.json(portalAppointmentSchema.array().parse(await run(req, (call) => call('portal.appointment_list')))));
   router.post('/visits', changing, async (req, res) => {
-    const key = idempotencyKey(req), { hold, patientId, note } = portalBookSchema.parse(req.body);
-    res.status(201).json(portalAppointmentSchema.parse(await run(req, (call) => call('portal.booking_confirm', key, hashToken(hold), patientId, note))));
+    const key = idempotencyKey(req), { hold, patientId, note, answers } = portalBookSchema.parse(req.body);
+    res.status(201).json(portalAppointmentSchema.parse(await run(req, (call) => call('portal.booking_confirm', key, hashToken(hold), patientId, note, answers))));
+  });
+  router.put('/visits/:id/review', changing, async (req, res) => {
+    const id = idParam(req), input = reviewInputSchema.parse(req.body);
+    await run(req, (call) => call('portal.review_save', id, input));
+    res.status(204).end();
   });
   router.post('/visits/:id/cancel', changing, async (req, res) => {
     const id = idParam(req), { reason } = portalCancelSchema.parse(req.body);

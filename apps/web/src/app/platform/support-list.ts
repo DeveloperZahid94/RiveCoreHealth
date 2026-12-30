@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, resource, viewChild } from '@angular/core';
 import { FormBuilder, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import type { SupportGrant, SupportScope } from '@rivecore/contracts';
+import type { GrantScope, SupportGrant, SupportScope } from '@rivecore/contracts';
 import { Alert, Dialog, Field, InputDirective, LoadState, Pager, TableCards } from '@rivecore/ui';
 import { FormState, listPages, TranslatePipe } from '@rivecore/web-core';
 import { PlatformApi } from './platform-api';
@@ -27,7 +27,7 @@ const STATUS: Record<SupportGrant['status'], { label: string; badge: string }> =
           <thead><tr>@if (!clinic()) {<th scope="col">{{ 'platform.audit.clinic' | t }}</th>}<th scope="col">{{ 'platform.audit.who' | t }}</th><th scope="col">{{ 'platform.audit.reason' | t }}</th><th scope="col">{{ 'platform.clinics.status' | t }}</th><th scope="col">{{ 'platform.action' | t }}</th></tr></thead>
           <tbody>@for (g of pages.rows(); track g.id) {
             <tr>@if (!clinic()) {<th scope="row"><a [routerLink]="['/platform/clinics', g.clinicId]">{{ g.clinic }}</a></th>}
-              <td>{{ g.admin }}<br /><span class="rc-muted">{{ g.createdAt | date: 'd MMM y, HH:mm' }}</span></td><td>{{ g.reason }}<br /><span class="rc-muted">{{ scopeLabel[g.scope] | t }}, {{ 'platform.support.minutes' | t: { n: g.minutes } }}</span></td>
+              <td>{{ g.admin }}<br /><span class="rc-muted">{{ g.createdAt | date: 'd MMM y, HH:mm' }}</span></td><td>{{ g.reason }}<br /><span class="rc-muted">{{ scopeLabel[g.scope] | t: { name: g.viewAs ?? '' } }}, {{ 'platform.support.minutes' | t: { n: g.minutes } }}</span></td>
               <td><span class="rc-badge" [class]="status[g.status].badge">{{ status[g.status].label | t }}</span>@if (g.status === 'given') {<br /><span class="rc-muted">{{ 'platform.support.until' | t: { time: (g.expiresAt | date: 'HH:mm') ?? '' } }}</span>}</td>
               <td><div class="rc-row">
                 @if (g.mine && g.status === 'given') {<button type="button" class="rc-btn rc-btn-primary" [disabled]="state.busy()" (click)="open(g)">{{ 'platform.support.open' | t }}</button>}
@@ -54,7 +54,7 @@ export class SupportList {
   readonly clinic = input<string>();
   protected readonly api = inject(PlatformApi);
   protected readonly status = STATUS;
-  protected readonly scopeLabel: Record<SupportScope, string> = { setup: 'platform.support.setup', records: 'platform.support.records' };
+  protected readonly scopeLabel: Record<GrantScope, string> = { setup: 'platform.support.setup', records: 'platform.support.records', person: 'platform.support.person' };
   protected readonly grants = resource({ params: computed(() => ({ clinic: this.clinic() })), loader: ({ params }) => this.api.support(params.clinic) });
   protected readonly pages = listPages(() => (this.grants.hasValue() ? this.grants.value() : []));
   protected readonly dialog = viewChild.required(Dialog);

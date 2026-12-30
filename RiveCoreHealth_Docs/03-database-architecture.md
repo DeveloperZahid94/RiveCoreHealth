@@ -109,12 +109,15 @@ Failed sign-ins and locks are written to the audit log of the clinic or the plat
 | `notifications` | Email and WhatsApp messages about appointments: channel, kind, appointment, time it speaks of, status, attempts, hash of the confirm link. The text is written when it is sent, from what is true then; nothing personal is stored |
 | `mail_retries` | Other email that could not be sent, encrypted, with an expiry |
 | `message_channels` | Email and WhatsApp service of a clinic: provider, settings, sealed key and its last four characters, which messages, last success and failure (V022). `rivecore_exec` can read only whether a channel is on and for what |
-| `exports` | Copies of a clinic's or one patient's data, and backups before deletion: who asked, status, size, checksum, row counts, until when. The archive is in the file store |
-| `support_grants` | Requests to look into a clinic: who, why, how long, whether with patients, who answered |
+| `exports` | Copies of a clinic's or one patient's data, Excel files, and backups: who asked, kind, status, size, checksum, row counts, until when, and whether the clinic is deleted after it. The archive is in the file store |
+| `support_grants` | Requests to look into a clinic: who, why, how long, whether with patients, who answered; or as which person (V024) |
 | `subscription_payments`, `owner_mails` | What the clinic paid for the product, entered by hand; warnings to owners, sent once |
 | `announcements` | News for the clinics, with start and end |
 | `site_templates` | Platform only. Templates of the clinics' websites: design, colours, words, kind of clinic. What a clinic chose and wrote is in its settings, section `site` |
 | `clinic_deletions` | Platform only. What was deleted, when, by whom, why, and which backup |
+| `service_stop` | Platform only. Maintenance: message, from when, until when, patients too |
+| `sql_changes` | Platform only, append-only. Statements that changed data from the database page, who, which clinic, number of rows |
+| `tickets`, `ticket_messages`, `ticket_notes` | Support requests with number, status and assignee; the conversation; notes that only the platform team sees (V025) |
 | `job_runs` | Platform only. Last success and failure of each background job |
 | `import_batches`, `import_rows` | A file that was brought in: kind, name, place, number of rows, how many were undone; and which record each row became, so that undo touches only those |
 

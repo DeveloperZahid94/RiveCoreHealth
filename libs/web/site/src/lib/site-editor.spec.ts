@@ -16,9 +16,10 @@ describe('SiteEditor', () => {
     await fixture.whenStable();
     const names = () => [...page.querySelectorAll('.part .name strong')].slice(1).map((x) => x.textContent);
     const press = async (label: string) => { (page.querySelector(`[aria-label="${label}"]`) as HTMLElement).click(); await fixture.whenStable(); };
-    expect(names()).toEqual(['Treatments', 'Team', 'Contact and opening hours']); // the simple design has no more
+    expect(names()).toEqual(['Treatments', 'Team', 'Reviews', 'Contact and opening hours']); // the simple design has no more
     await press('Move Contact and opening hours up');
-    expect(names()).toEqual(['Treatments', 'Contact and opening hours', 'Team']);
+    await press('Move Contact and opening hours up');
+    expect(names()).toEqual(['Treatments', 'Contact and opening hours', 'Team', 'Reviews']);
     (page.querySelectorAll('[role="switch"]')[0] as HTMLElement).click();
     await fixture.whenStable();
     (page.querySelector('.bar button') as HTMLElement).click();

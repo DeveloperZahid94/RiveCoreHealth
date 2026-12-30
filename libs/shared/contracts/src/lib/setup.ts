@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { branchSchema, optionalEmail, optionalText } from './clinic';
 import { CHART_TREATMENTS, MODULES, NUMBERINGS, NUMBER_KINDS, PAYMENT_KINDS, ROLES, ROOM_KINDS, THEMES } from './codes';
+import { bookingQuestionsSchema } from './questions';
 import { rxPaperSchema } from './rx';
 import { siteSettingsInput, siteSettingsSchema } from './sites';
 import { attendanceSettingsSchema } from './team';
@@ -23,6 +24,8 @@ export const versionSchema = z.object({ version: z.number().int() });
 // ---- Settings: one section per form. Print layout joins with the modules that use them.
 const profile = z.object({ legalName: z.string().nullable(), taxNumber: z.string().nullable(), phone: z.string().nullable(), email: z.string().nullable(), website: z.string().nullable() });
 const security = z.object({ idleMinutes: z.number().int().min(5).max(240), twoStepRoles: z.array(z.enum(ROLES)).max(ROLES.length),
+  /** Signing in somewhere else signs the earlier device out. */
+  oneDevice: z.boolean(),
   /** Who decides about support access: an owner, or a second person at RiveCoreHealth. */
   supportBy: z.enum(['owner', 'platform']) });
 const booking = z.object({
@@ -101,6 +104,7 @@ export const settingsInputs = {
   site: siteSettingsInput.extend({ version }),
   paper: rxPaperSchema.extend({ version }),
   attendance: attendanceSettingsSchema.extend({ version }).refine(inOrder, orderProblem),
+  questions: bookingQuestionsSchema.extend({ version }),
   setup: z.object({ version, done: z.boolean() }),
 };
 export type SettingsSection = keyof typeof settingsInputs;
@@ -118,7 +122,7 @@ export const paymentMethodUpdateSchema = paymentMethodInputSchema.extend({ versi
 export const settingsSchema = z.object({
   version: z.number().int(), name: z.string(), theme: z.enum(THEMES),
   currency: z.string(), /** Amounts were recorded: a change has to be confirmed. */ currencyInUse: z.boolean(),
-  profile, security, booking, clinical, billing, inventory, dental, portal, site: siteSettingsSchema, paper: rxPaperSchema, attendance: attendanceSettingsSchema,
+  profile, security, booking, clinical, billing, inventory, dental, portal, site: siteSettingsSchema, paper: rxPaperSchema, attendance: attendanceSettingsSchema, questions: bookingQuestionsSchema,
   numbers: z.array(z.object({ kind: z.enum(NUMBER_KINDS), prefix: z.string(), digits: z.number().int(), nextValue: z.number().int() })),
   taxes: z.array(z.object({ id: z.uuid(), name: z.string(), rate: z.string(), version: z.number().int() })),
   paymentMethods: z.array(z.object({ id: z.uuid(), name: z.string(), kind: z.enum(PAYMENT_KINDS), version: z.number().int() })),

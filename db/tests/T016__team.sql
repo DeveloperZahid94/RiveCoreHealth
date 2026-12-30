@@ -34,7 +34,7 @@ SET LOCAL ROLE rivecore_app;
 DO $$
 DECLARE
     base jsonb := '{"planCode":"multi_branch","currency":"USD","theme":"teal","trialDays":14,"branchName":"Main","timezone":"UTC","ownerName":"Olive Owner","categories":["dental"]}';
-    a uuid; b uuid; ao uuid; bo uuid; ab uuid; bb uuid; nina uuid; mona uuid; acc uuid; bn uuid; w jsonb; r jsonb; m0 date; m1 date; today date := (now() AT TIME ZONE 'UTC')::date; f text; s text; i int; n int; d date; dd date[];
+    a uuid; b uuid; ao uuid; bo uuid; ab uuid; bb uuid; nina uuid; mona uuid; acc uuid; bn uuid; w jsonb; r jsonb; w2 jsonb; m0 date; m1 date; today date := (now() AT TIME ZONE 'UTC')::date; f text; s text; i int; n int; d date; dd date[];
     paid uuid; unpaid uuid; bt uuid; bl uuid; bs uuid; brun uuid; bslip uuid; bx uuid; l uuid; sh uuid; run uuid; slip uuid; m uuid; doc uuid; v numeric;
 BEGIN
     d := make_date(extract(year FROM today)::int + 1, 3, 2);
@@ -68,7 +68,7 @@ BEGIN
     m := app.payroll_get(ab, m0) #>> '{methods,0,id}';
     FOREACH f IN ARRAY ARRAY[
         format('app.report_attendance(%L, %L, %L)', bb, m0, m1), format('app.report_attendance(NULL, %L, %L, %L)', m0, m1, bn),
-        format('app.attendance_day_get(%L, %L)', bb, m0), format('app.attendance_month_get(%L, %L)', bb, m0), format('app.attendance_person_get(%L, %L)', bn, m0), format('app.attendance_photo_get(%L, ''in'')', bs), format('app.shift_save(%L, 1, ''{"in":"09:00","out":"10:00","reason":"x"}'')', bs), format('app.shift_cancel(%L, 1, ''x'')', bs),
+        format('app.attendance_day_get(%L, %L)', bb, m0), format('app.attendance_month_get(%L, %L)', bb, m0), format('app.attendance_person_get(%L, %L)', bn, m0), format('app.attendance_photo_get(%L, ''in'')', bs), format('app.shift_save(%L, 1, ''{"in":"09:00","out":"10:00","reason":"x"}'')', bs), format('app.shift_cancel(%L, 1, ''x'')', bs), format('app.attendance_day_reject(%L, %L, ''x'')', bn, m0),
         format('app.shift_save(NULL, NULL, %L)', jsonb_build_object('userId', bn, 'day', m0, 'in', '09:00', 'out', '10:00', 'reason', 'x')), format('app.team_person_save(%L, 1, %L)', bn, w), format('app.team_person_save(%L, NULL, %L)', ao, w || jsonb_build_object('branchId', bb)), format('app.team_place_set(%L, NULL)', bb),
         format('app.holiday_set(%L, ''X'', ARRAY[%L]::uuid[])', today, bb), format('app.leave_list(%L, 2026)', bb), format('app.leave_add(%L, ''{}'')', bn), format('app.leave_decide(%L, 1, ''approve'', NULL)', bl), format('app.leave_type_save(%L, 1, ''{"name":"X","paid":true}'')', bt), format('app.leave_allowance_set(%L, %L, 2026, 1)', bn, bt), format('app.leave_allowance_set(%L, %L, 2026, 1)', ao, bt),
         format('app.payroll_get(%L, %L)', bb, m0), format('app.pay_save(%L, 1, ''{}'')', bn), format('app.pay_extra_add(gen_random_uuid(), %L)', jsonb_build_object('userId', bn, 'month', m0, 'kind', 'bonus', 'amount', '5')), format('app.pay_extra_cancel(%L)', bx), format('app.payroll_approve(%L, %L)', bb, m0),
@@ -82,7 +82,7 @@ BEGIN
     FOREACH s IN ARRAY ARRAY[b::text, ''] LOOP
         PERFORM set_config('app.tenant_id', s, true);
         FOREACH f IN ARRAY ARRAY[format('app.report_attendance(NULL, %L, %L)', m0, m1), 'app.attendance_now_get()', 'app.attendance_check(''in'', ''{}'')', format('app.my_attendance_get(%L)', today), 'app.leave_ask(''{}'')', format('app.leave_withdraw(%L)', bl), format('app.attendance_photo_get(%L, ''in'')', bs), format('app.attendance_day_get(%L, %L)', bb, m0), format('app.attendance_month_get(%L, %L)', bb, m0),
-            format('app.attendance_person_get(%L, %L)', bn, m0), format('app.shift_save(%L, 1, ''{}'')', bs), format('app.shift_cancel(%L, 1, ''x'')', bs), 'app.team_list()', format('app.team_person_save(%L, 1, %L)', bn, w), format('app.team_place_set(%L, NULL)', bb), 'app.holiday_list(2026)', format('app.holiday_set(%L, ''X'', ''{}'')', today),
+            format('app.attendance_person_get(%L, %L)', bn, m0), format('app.shift_save(%L, 1, ''{}'')', bs), format('app.shift_cancel(%L, 1, ''x'')', bs), format('app.attendance_day_reject(%L, %L, ''x'')', bn, m0), 'app.team_list()', format('app.team_person_save(%L, 1, %L)', bn, w), format('app.team_place_set(%L, NULL)', bb), 'app.holiday_list(2026)', format('app.holiday_set(%L, ''X'', ''{}'')', today),
             format('app.leave_list(%L, 2026)', bb), format('app.leave_add(%L, ''{}'')', bn), format('app.leave_decide(%L, 1, ''approve'', NULL)', bl), 'app.leave_type_save(NULL, NULL, ''{}'')', format('app.leave_allowance_set(%L, %L, 2026, 1)', bn, bt), format('app.payroll_get(%L, %L)', bb, m0), format('app.pay_save(%L, 1, ''{}'')', bn),
             'app.pay_extra_add(gen_random_uuid(), ''{}'')', format('app.pay_extra_cancel(%L)', bx), format('app.payroll_approve(%L, %L)', bb, m0), format('app.payroll_reopen(%L, 1, ''x'')', brun), format('app.payroll_pay(%L, 1, %L, %L)', brun, today, m), format('app.payslip_get(%L)', bslip), 'app.my_payslips_get()'] LOOP
             PERFORM sys.t_fails('SELECT ' || f, 'session_ended', 'permission_denied', 'unauthenticated', 'no_tenant', 'tenant_context_missing');
@@ -137,6 +137,16 @@ BEGIN
     PERFORM sys.t_fails(format('SELECT app.shift_save(NULL, NULL, %L)', jsonb_build_object('userId', nina, 'day', dd[9], 'in', '15:00', 'out', '19:00', 'reason', 'x')), 'overlap');
     r := app.attendance_person_get(nina, m0) -> 'totals';
     PERFORM sys.t_is(concat_ws(' ', r ->> 'due', r ->> 'worked', r ->> 'leavePaid', r ->> 'leaveUnpaid', r ->> 'absent', r ->> 'late', r ->> 'overtime'), concat_ws(' ', n - 1, n - 6 - 0.5, 2, 1, 2.5, 1, 60), 'the month');
+    -- A day that is not accepted does not count, the person sees why, and it can be taken back (AT-12).
+    PERFORM app.attendance_day_reject(nina, dd[9], ' Not in the clinic ');
+    w2 := (SELECT y FROM jsonb_array_elements(app.attendance_person_get(nina, m0) -> 'days') y WHERE y ->> 'day' = dd[9]::text); s := app.attendance_person_get(nina, m0) #>> '{totals,worked}';
+    PERFORM sys.t_ok(w2 ->> 'status' = 'rejected' AND w2 ->> 'rejected' = 'Not in the clinic' AND w2 ->> 'out' = '18:00' AND w2 ->> 'minutes' = '0' AND s::numeric = (r ->> 'worked')::numeric - 1 AND app.attendance_person_get(nina, m0) #>> '{totals,absent}' = '3.5' AND app.attendance_person_get(nina, m0) #>> '{totals,overtime}' = '0', 'rejected: ' || w2::text);
+    PERFORM sys.t_fails(format('SELECT app.attendance_day_reject(%L, %L, ''x'')', nina, dd[1]), 'not_found');
+    PERFORM sys.t_as(a, mona); PERFORM sys.t_fails(format('SELECT app.attendance_day_reject(%L, %L, ''x'')', mona, dd[9]), 'own_record');
+    PERFORM sys.t_as(a, nina); PERFORM sys.t_fails(format('SELECT app.attendance_day_reject(%L, %L, NULL)', nina, dd[9]), 'permission_denied');
+    PERFORM sys.t_ok(app.my_attendance_get(m0)::text LIKE '%Not in the clinic%', 'the person sees the reason');
+    PERFORM sys.t_as(a, ao); PERFORM app.attendance_day_reject(nina, dd[9], NULL); PERFORM sys.t_fails(format('SELECT app.attendance_day_reject(%L, %L, NULL)', nina, dd[9]), 'not_found');
+    PERFORM sys.t_ok(app.attendance_person_get(nina, m0) -> 'totals' = r, 'and it counts again');
     -- The report of the same days says the same; and of one person, day by day.
     r := app.report_attendance(NULL, m0, m1 - 1, nina);
     PERFORM sys.t_ok((SELECT app.attendance_person_get(nina, m0) -> 'totals' = x - 'id' - 'name' - 'branch' FROM jsonb_array_elements(r -> 'rows') x WHERE x ->> 'id' = nina::text), 'as the month: ' || (r -> 'rows')::text);

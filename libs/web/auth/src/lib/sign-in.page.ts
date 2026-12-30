@@ -37,7 +37,7 @@ declare const ngDevMode: unknown;
       </rc-auth-frame>
     } @else {
       <rc-auth-frame [heading]="'auth.signIn.title' | t">
-        @if (ended() && !state.summary()) {<rc-alert kind="info">{{ 'auth.signIn.ended' | t }}</rc-alert>}
+        @if (ended() && !state.summary()) {<rc-alert [kind]="ended() === 'replaced' ? 'warning' : 'info'">{{ (ended() === 'replaced' ? 'auth.signIn.replaced' : ended() === 'idle' ? 'auth.signIn.idle' : 'auth.signIn.ended') | t }}</rc-alert>}
         @if (state.summary()) {<rc-alert [requestId]="state.requestId()">{{ state.summary() }}</rc-alert>}
         <form class="rc-stack" [formGroup]="form" (ngSubmit)="send()" novalidate>
           <rc-field [label]="'auth.email' | t" [error]="state.error('email')" [required]="true">

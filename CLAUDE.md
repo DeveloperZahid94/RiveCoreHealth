@@ -28,6 +28,9 @@ Multi-tenant clinic management. `RiveCoreHealth_Docs/` is the reference: read `0
 - Paper and website pieces used by two areas: `libs/web/paper` (prescription designs) and `libs/web/site` (website editor).
 - What a person may do is `core.has_permission` (roles, less or plus the modules in `core.user_modules`), never a role name. A new permission goes into `core.module_permissions` too; `T004` checks that a role opens the module of each of its permissions.
 - Never `if (category === 'dental')`. Use feature codes and category packs.
+- One device per account (`auth.open_session`). Maintenance is `ServiceGate` in front of the staff and patient routes, never the console.
+- SQL typed in the console runs as `rivecore_sql` on the views in schema `data` (`R__63`). A table with a patient id is hidden by itself; one that only holds names or texts of patients goes into the list `patients` there. A clinic is deleted only by the worker, after `ClinicBackup` read its new backup.
+- Support requests: `core.tickets`; notes of our team are in `core.ticket_notes`, which no `app` function reads. Reviews are public only with status `published` (`core.reviews_shown`). Booking questions are the settings section `questions`; answers are stored in the words of that day.
 
 ## Commands
 

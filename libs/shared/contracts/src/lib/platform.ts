@@ -18,7 +18,7 @@ export const overviewSchema = z.object({
   demos: z.number().int(),
   trialsEnding: z.array(z.object({ id: z.uuid(), name: z.string(), trialEndsAt: z.string() })),
   nextSteps: z.array(z.object({ id: z.uuid(), name: z.string(), status: z.enum(TENANT_STATUSES), next: z.enum(TENANT_STATUSES), at: z.string() })),
-  failingJobs: z.number().int(),
+  failingJobs: z.number().int(), ticketsOpen: z.number().int(),
   supportWaiting: z.number().int(),
 });
 export type Overview = z.infer<typeof overviewSchema>;

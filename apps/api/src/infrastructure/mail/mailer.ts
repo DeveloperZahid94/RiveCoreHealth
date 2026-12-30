@@ -77,7 +77,7 @@ export interface OwnerNotice {
   to: string;
   name: string;
   clinic: string;
-  kind: 'next_step' | 'status' | 'support_request' | 'export_ready';
+  kind: 'next_step' | 'status' | 'support_request' | 'support_opened' | 'export_ready' | 'ticket_reply';
   status?: string;
   at?: string;
   now?: string;
@@ -85,13 +85,26 @@ export interface OwnerNotice {
   reason?: string;
   scope?: string;
   minutes?: number;
+  person?: string;
+  ticket?: string;
+  number?: number;
 }
+/** For our own team: a clinic wrote. Not what it wrote, which can be about a patient. */
+export interface TicketNotice { id: string; number: number; clinic: string; urgent: boolean; to: string[] }
+export const ticketMail = (n: TicketNotice, to: string, appUrl: string): Mail =>
+  message(to, `${n.urgent ? 'Urgent: r' : 'R'}equest T-${n.number} from ${n.clinic}`, ['Hello,', `${n.clinic} waits for an answer to request T-${n.number}.`], { button: 'Open the request', url: `${appUrl}/platform/tickets/${n.id}` }, 'You get this email because you are on the support team of RiveCoreHealth.');
+
 export function ownerMail(n: OwnerNotice, appUrl: string): Mail {
   const hello = `Hello ${n.name},`, manage = 'You get this email because you manage the clinic on RiveCoreHealth.', copy = { button: 'Take a copy of your data', url: `${appUrl}/settings/copies` };
   if (n.kind === 'support_request') {
     return message(n.to, 'RiveCoreHealth support asks to look into your clinic', [hello, `${n.admin} asks to look into ${n.clinic} for ${n.minutes} minutes, ${n.scope === 'records' ? 'including patient records' : 'without patient records'}. They can only look, not change anything.`, `Their reason: ${n.reason}`],
       { button: 'Answer the request', url: `${appUrl}/settings/support` }, 'Without your answer nobody gets in. The request ends after 24 hours. If you did not expect it, refuse it and tell us.');
   }
+  if (n.kind === 'support_opened') {
+    return message(n.to, 'RiveCoreHealth opened your clinic to look at it', [hello, `${n.admin} opened ${n.clinic} for ${n.minutes} minutes and sees what ${n.person} sees. They can only look, not change anything. It is written in your activity log.`, `Their reason: ${n.reason}`],
+      { button: 'See it, or end it now', url: `${appUrl}/settings/support` }, 'If you did not expect this, end it and answer this email.');
+  }
+  if (n.kind === 'ticket_reply') return message(n.to, `Answer to your request T-${n.number}`, [hello, 'Our support team answered your request. Open it to read the answer.'], { button: 'Open the request', url: `${appUrl}/tickets/${n.ticket}` }, 'You get this email because you wrote to RiveCoreHealth support.');
   if (n.kind === 'export_ready') return message(n.to, 'Your copy is ready', [hello, `The copy of the data of ${n.clinic} is ready. It stays for three days.`], { button: 'Download it', url: `${appUrl}/settings/copies` }, 'It contains health information: keep it in a safe place. If you did not ask for it, change your password and tell us.');
   if (n.kind === 'status') {
     const [subject, line] = {
@@ -100,7 +113,7 @@ export function ownerMail(n: OwnerNotice, appUrl: string): Mail {
       past_due: ['Your subscription was not renewed', `We did not receive the renewal for ${n.clinic}. Nothing changes for two weeks; after that you can look at everything but not add anything.`],
       read_only: ['Your account is read-only', `At ${n.clinic} you can look at everything, but not add or change anything. Pay the subscription to go on.`],
       suspended: ['Your account is suspended', `${n.clinic} is suspended. As an owner you can still sign in and take a copy of your data.`],
-      closed: ['Your account is closed', `The account of ${n.clinic} is closed. Its data is kept for at least 30 days. Answer this email if you need a copy.`],
+      closed: ['Your account is closed', `The account of ${n.clinic} is closed. Answer this email if you need a copy.`],
     }[n.status ?? ''] ?? ['Your account has changed', `Something changed about the account of ${n.clinic}.`];
     return message(n.to, subject, [hello, line], n.status === 'suspended' ? copy : null, manage);
   }

@@ -27,6 +27,10 @@ export interface Session {
   expiresIn: number;
   user: { id: string; fullName: string; email: string };
 }
+/** Answer to a refresh when there is no session any more: why. */
+export interface SessionOver { ended: 'replaced' | 'ended' | 'idle' }
+/** Planned maintenance; staff cannot work from `startsAt` on. */
+export interface ServiceNotice { message: string; startsAt: string; until: string | null }
 export interface TwoStepSetup {
   secret: string;
   /** Data URL of the QR code. */

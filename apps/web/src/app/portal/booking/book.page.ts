@@ -14,12 +14,13 @@ import { fewAtOnce, FewArrows } from './few';
 import { BookSteps, type StepView } from './steps';
 import { type Picked, TimePicker } from './time-picker';
 
-const STEPS = ['what', 'when', 'who', 'confirm'] as const;
-type Step = (typeof STEPS)[number];
-const LABEL: Record<Step, string> = { what: 'portal.step.service', when: 'portal.step.time', who: 'portal.step.patient', confirm: 'portal.step.check' };
-const TITLE: Record<Step, string> = { what: 'portal.step.what', when: 'portal.step.when', who: 'portal.step.who', confirm: 'portal.step.confirm' };
+type Fixed = 'what' | 'when' | 'who' | 'confirm';
+/** `q0`…: the clinic's own steps, between "who" and "confirm". */
+type Step = Fixed | `q${number}`;
+const LABEL: Record<Fixed, string> = { what: 'portal.step.service', when: 'portal.step.time', who: 'portal.step.patient', confirm: 'portal.step.check' };
+const TITLE: Record<string, string> = { what: 'portal.step.what', when: 'portal.step.when', who: 'portal.step.who', confirm: 'portal.step.confirm' };
 
-/** Booking in four connected steps (docs 5.3): a tap answers a step and opens the next one, and each fits in the window. The step is in the address, so the phone's back button goes one step back; the choices are not. */
+/** Booking in connected steps, four and those of the clinic (docs 5.3): a tap answers a step and opens the next one, and each fits in the window. The step is in the address, so the phone's back button goes one step back; the choices are not. */
 @Component({
   selector: 'rc-book-page',
   imports: [Alert, BookSteps, CodeForm, DayPipe, FewArrows, Field, Icon, InputDirective, LoadState, MoneyPipe, PersonForm, ReactiveFormsModule, RouterLink, TimePicker, TranslatePipe, VisitTools],
@@ -38,7 +39,8 @@ export default class BookPage {
   private readonly api = inject(PortalApi);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18n);
-  protected readonly steps = STEPS;
+  private readonly asks = computed(() => this.store.clinic()?.questions.steps ?? []);
+  protected readonly steps = computed<Step[]>(() => ['what', 'when', 'who', ...this.asks().map((_, i) => `q${i}` as const), 'confirm']);
   protected readonly title = TITLE;
   protected readonly relation = RELATION;
 
@@ -86,6 +88,14 @@ export default class BookPage {
   protected readonly patient = computed(() => this.open().find((p) => p.patientId === this.patientId()));
   protected readonly adding = signal(false);
 
+  // ---- The clinic's own questions
+  protected readonly answers = signal<Record<string, string>>({});
+  /** Somebody tried to go on with a question open. */
+  protected readonly missed = signal(false);
+  protected readonly question = computed(() => { const at = this.at(); return at.startsWith('q') ? this.asks()[Number(at.slice(1))] : undefined; });
+  private readonly firstOpen = computed(() => this.asks().findIndex((s) => s.questions.some((q) => q.required && !this.answers()[q.id]?.trim())));
+  protected readonly given = computed(() => this.asks().flatMap((s) => s.questions).flatMap((q) => (this.answers()[q.id]?.trim() ? [{ id: q.id, label: q.label, answer: this.answers()[q.id] }] : [])));
+
   // ---- Confirm
   protected readonly form = new FormGroup({ note: new FormControl('', { nonNullable: true }) });
   protected readonly state = new FormState(this.form);
@@ -95,17 +105,21 @@ export default class BookPage {
 
   /** The step of the address, but never one whose questions are still open. */
   protected readonly at = computed<Step>(() => {
-    const wanted = STEPS.find((s) => s === this.step()) ?? (this.service() ? 'when' : 'what'); // the service was chosen on the website
+    const all = this.steps(), wanted = all.find((s) => s === this.step()) ?? (this.service() ? 'when' : 'what'); // the service was chosen on the website
     if (wanted === 'what' || !this.branchId() || !this.chosenService()) return 'what';
     if (wanted === 'when' || !this.slot()) return 'when';
-    return wanted === 'who' || !this.patient() ? 'who' : 'confirm';
+    if (wanted === 'who' || !this.patient()) return 'who';
+    const open = this.firstOpen();
+    return open >= 0 && all.indexOf(wanted) > open + 3 ? `q${open}` : wanted;
   });
-  protected readonly number = computed(() => STEPS.indexOf(this.at()) + 1);
+  protected readonly number = computed(() => this.steps().indexOf(this.at()) + 1);
   protected readonly view = computed((): StepView[] => {
     const slot = this.slot(), service = this.chosenService()?.name;
-    const value: Record<Step, string | undefined> = { what: service, when: slot ? `${dayText(slot.day, 'date')}, ${slot.time}` : undefined, who: slot ? this.patient()?.fullName : undefined, confirm: undefined };
-    const open: Record<Step, boolean> = { what: true, when: !!service, who: !!slot, confirm: !!slot && !!this.patient() };
-    return STEPS.map((key) => ({ key, label: LABEL[key], value: value[key], open: open[key] }));
+    const value: Record<Fixed, string | undefined> = { what: service, when: slot ? `${dayText(slot.day, 'date')}, ${slot.time}` : undefined, who: slot ? this.patient()?.fullName : undefined, confirm: undefined };
+    const ready = !!slot && !!this.patient(), left = this.firstOpen();
+    const open: Record<Fixed, boolean> = { what: true, when: !!service, who: !!slot, confirm: ready && left < 0 };
+    const fixed = (key: Fixed): StepView => ({ key, label: LABEL[key], value: value[key], open: open[key] });
+    return [fixed('what'), fixed('when'), fixed('who'), ...this.asks().map((s, i) => ({ key: `q${i}`, label: s.title, own: true, open: ready && (left < 0 || i <= left) })), fixed('confirm')];
   });
 
   constructor() {
@@ -149,7 +163,7 @@ export default class BookPage {
     this.notice.set('');
     try {
       await this.take(day, time, this.practitioner()?.id ?? null);
-      this.go(this.patient() ? 'confirm' : 'who');
+      this.go(this.patient() ? this.after('who') : 'who');
     } catch (e) {
       this.notice.set((e as Error).message);
       this.asked.update((n) => n + 1);
@@ -180,19 +194,36 @@ export default class BookPage {
   protected choosePerson(id: string): void {
     this.personChoice.set(id);
     this.adding.set(false);
-    this.go('confirm');
+    this.go(this.after('who'));
   }
   protected async added(id: string): Promise<void> {
     this.me.set(await this.api.me());
     this.choosePerson(id);
+  }
+  protected answer(id: string, value: string): void {
+    this.answers.update((a) => ({ ...a, [id]: value }));
+  }
+  protected after = (step: Step): Step => this.steps()[this.steps().indexOf(step) + 1];
+  protected before = (): Step => this.steps()[this.number() - 2];
+  protected next(): void {
+    const open = !!this.question()?.questions.some((q) => q.required && !this.answers()[q.id]?.trim());
+    this.missed.set(open);
+    if (!open) this.go(this.after(this.at()));
   }
   protected async confirm(): Promise<void> {
     const slot = this.slot();
     if (!slot) return;
     const visit = await this.state.submit(async () => {
       try {
-        return await this.api.book(this.key, { hold: slot.hold, patientId: this.patientId(), note: this.form.getRawValue().note.trim() || null });
+        return await this.api.book(this.key, { hold: slot.hold, patientId: this.patientId(), note: this.form.getRawValue().note.trim() || null, answers: Object.fromEntries(this.given().map((g) => [g.id, g.answer])) });
       } catch (e) {
+        if (e instanceof ApiError && e.code === 'questions_changed') { // the clinic changed them a moment ago
+          await this.store.load();
+          this.answers.set({});
+          this.notice.set(e.message);
+          this.go(this.after('who'), true);
+          return null;
+        }
         // Everything but the time stays as it was (docs 5.3).
         if (!(e instanceof ApiError) || !['hold_expired', 'slot_taken'].includes(e.code)) throw e;
         this.lost(e.message);

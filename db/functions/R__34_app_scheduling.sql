@@ -316,7 +316,7 @@ BEGIN
     IF NOT FOUND THEN PERFORM core.raise_stale(false, 'appointment'); END IF;
     PERFORM core.assert_scheduling(a.branch_id, false);
     RETURN core.appointment_line(a) || jsonb_build_object(
-        'cancelReason', a.cancel_reason, 'startsAt', a.starts_at,
+        'cancelReason', a.cancel_reason, 'startsAt', a.starts_at, 'answers', CASE WHEN (SELECT p.restricted FROM patient.patients p WHERE p.tenant_id = a.tenant_id AND p.id = a.patient_id) THEN '[]' ELSE a.answers END,
         'laterInSeries', (SELECT count(*) FROM sched.appointments s WHERE s.tenant_id = a.tenant_id AND s.series_id = a.series_id AND s.starts_at > a.starts_at AND s.status IN ('booked', 'confirmed')),
         'trail', (SELECT jsonb_agg(jsonb_build_object('kind', e.kind, 'at', e.created_at, 'via', e.via, 'by', u.full_name, 'details', e.details) ORDER BY e.id)
                     FROM sched.appointment_events e LEFT JOIN core.users u ON u.tenant_id = e.tenant_id AND u.id = e.created_by WHERE e.tenant_id = a.tenant_id AND e.appointment_id = a.id));

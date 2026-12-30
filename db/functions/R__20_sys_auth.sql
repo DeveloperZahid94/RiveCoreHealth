@@ -130,6 +130,10 @@ BEGIN
       FROM auth.accounts a LEFT JOIN core.users u ON u.id = a.user_id WHERE a.id = p_account
     RETURNING id INTO v_id;
     INSERT INTO auth.refresh_tokens (token_hash, session_id) VALUES (p_refresh_hash, v_id);
+    -- One person, one device: the newest sign-in counts. Patients may use their phone and their computer.
+    IF v_realm = 'platform' OR (v_realm = 'staff' AND (SELECT (core.tenant_settings(tenant_id) #>> '{security,oneDevice}')::boolean FROM auth.people WHERE account_id = p_account)) THEN
+        PERFORM auth.end_sessions(p_account, 'replaced', v_id);
+    END IF;
     UPDATE auth.accounts SET failed_count = 0, locked_until = NULL, last_sign_in_at = now() WHERE id = p_account;
     PERFORM auth.log(p_account, 'auth.signed_in');
     RETURN auth.session_json(v_id);
@@ -414,6 +418,15 @@ AS $$
     SELECT EXISTS (SELECT 1 FROM auth.sessions s JOIN auth.people p ON p.account_id = s.account_id
                     WHERE s.id = p_session AND s.ended_at IS NULL AND s.expires_at > now()
                       AND p.realm = p_realm AND p.active AND p.blocked IS NULL)
+$$;
+
+-- Why a session is over, for the sign-in page of the device that still holds its token. Only what that person may read.
+CREATE OR REPLACE FUNCTION sys.auth_session_why(p_realm text, p_refresh bytea) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+    SELECT CASE WHEN s.ended_reason = 'replaced' THEN 'replaced' ELSE 'ended' END FROM auth.refresh_tokens r JOIN auth.sessions s ON s.id = r.session_id JOIN auth.people p ON p.account_id = s.account_id
+     WHERE r.token_hash = p_refresh AND p.realm = p_realm
 $$;
 
 CREATE OR REPLACE FUNCTION sys.auth_sign_out(p_realm text, p_refresh_hash bytea) RETURNS void

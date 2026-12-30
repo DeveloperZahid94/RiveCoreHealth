@@ -24,6 +24,8 @@
   "auth.signIn.title": "Sign in",
   "auth.signIn.submit": "Sign in",
   "auth.signIn.forgot": "Forgot your password?",
+  "auth.signIn.replaced": "You were signed out here because your account was signed in on another device. If that was not you, sign in and change your password.",
+  "auth.signIn.idle": "You were signed out because nobody used this screen for a while. Sign in to go on where you were.",
   "auth.signIn.ended": "Your session has ended. Sign in to go on where you were.",
   "auth.code.title": "Two-step sign-in",
   "auth.code.label": "Code",

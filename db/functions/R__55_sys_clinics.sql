@@ -15,7 +15,7 @@ SET search_path = pg_catalog, pg_temp
 AS $$
     INSERT INTO core.owner_mails (tenant_id, user_id, kind, about, data)
     SELECT u.tenant_id, u.id, p_kind, p_about, p_data FROM core.users u JOIN core.user_roles r ON r.tenant_id = u.tenant_id AND r.user_id = u.id AND r.role_code = 'owner'
-     WHERE u.tenant_id = p_tenant AND u.status = 'active' AND u.archived_at IS NULL
+     WHERE u.tenant_id = p_tenant AND u.status = 'active' AND u.archived_at IS NULL AND u.support_until IS NULL
     ON CONFLICT DO NOTHING
 $$;
 
@@ -35,6 +35,8 @@ BEGIN
            AND CASE m.kind WHEN 'next_step' THEN EXISTS (SELECT 1 FROM core.next_step(t.id) n WHERE n.status = m.data ->> 'status' AND to_jsonb(n.at) = m.data -> 'at' AND n.at > now())
                            WHEN 'status' THEN t.status = m.data ->> 'status'
                            WHEN 'support_request' THEN EXISTS (SELECT 1 FROM core.support_grants g WHERE g.id = m.about::uuid AND g.status = 'asked' AND g.expires_at > now())
+                           WHEN 'support_opened' THEN true
+                           WHEN 'ticket_reply' THEN true
                            ELSE EXISTS (SELECT 1 FROM core.exports e WHERE e.id = m.about::uuid AND e.status = 'ready' AND e.expires_at > now() AND e.requested_by = u.id) END;
         IF FOUND THEN
             UPDATE core.owner_mails SET attempts = attempts + 1, next_try_at = now() + interval '5 minutes' WHERE id = m.id;
@@ -117,7 +119,7 @@ AS $$
      WHERE c.relkind = 'r' AND s.nspname IN ('core', 'clinic', 'patient', 'sched', 'emr', 'inv', 'bill', 'hr')
        AND (c.oid = 'core.tenants'::regclass OR EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped))
        AND c.oid NOT IN ('core.outbox'::regclass, 'core.exports'::regclass, 'core.owner_mails'::regclass, 'core.message_channels'::regclass)
-       AND (p_kind = 'backup' OR c.oid NOT IN ('core.notifications'::regclass, 'core.tenant_features'::regclass, 'core.subscription_payments'::regclass))
+       AND (p_kind = 'backup' OR c.oid NOT IN ('core.notifications'::regclass, 'core.tenant_features'::regclass, 'core.subscription_payments'::regclass, 'core.ticket_notes'::regclass))
      ORDER BY s.nspname, c.relname
 $$;
 
@@ -156,11 +158,11 @@ SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE e core.exports%ROWTYPE;
 BEGIN
-    UPDATE core.exports SET status = 'failed', working_until = NULL WHERE status = 'working' AND working_until <= now() AND attempts >= 3;
+    UPDATE core.exports SET status = 'failed', then_delete = NULL, working_until = NULL WHERE status = 'working' AND working_until <= now() AND attempts >= 3;
     SELECT * INTO e FROM core.exports WHERE status = 'queued' OR (status = 'working' AND working_until <= now()) ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;
     IF NOT FOUND THEN RETURN NULL; END IF;
     UPDATE core.exports SET status = 'working', attempts = attempts + 1, working_until = now() + interval '1 hour' WHERE id = e.id;
-    RETURN jsonb_build_object('id', e.id, 'tenantId', e.tenant_id, 'kind', e.kind, 'clinic', (SELECT name FROM core.tenants WHERE id = e.tenant_id),
+    RETURN jsonb_build_object('id', e.id, 'tenantId', e.tenant_id, 'kind', e.kind, 'clinic', (SELECT name FROM core.tenants WHERE id = e.tenant_id), 'slug', (SELECT slug FROM core.tenants WHERE id = e.tenant_id), 'thenDelete', e.then_delete IS NOT NULL,
         'tables', (SELECT jsonb_agg(jsonb_build_object('name', t.rel::text, 'columns', (SELECT jsonb_agg(jsonb_build_object('name', c.name, 'type', c.type, 'target', c.target)) FROM core.table_columns(t.rel, e.kind) c)) ORDER BY t.rel::text)
                      FROM core.clinic_tables(e.kind) t WHERE e.kind <> 'patient' OR core.patient_rows(t.rel) IS NOT NULL));
 END $$;
@@ -192,7 +194,7 @@ AS $$
       FROM core.exports e JOIN core.media_files f ON f.tenant_id = e.tenant_id AND f.used_as IS NOT NULL
       LEFT JOIN patient.documents d ON d.tenant_id = f.tenant_id AND d.file_id = f.id
       LEFT JOIN patient.patients p ON p.tenant_id = f.tenant_id AND (p.id = d.patient_id OR p.photo_file_id = f.id)
-     WHERE e.id = p_id AND e.status = 'working' AND (e.kind <> 'patient' OR p.id = e.patient_id)
+     WHERE e.id = p_id AND e.status = 'working' AND e.kind <> 'excel' AND (e.kind <> 'patient' OR p.id = e.patient_id)
 $$;
 
 -- For a patient's own copy: the names behind the ids of people, branches and services in it.
@@ -216,10 +218,10 @@ AS $$
 DECLARE e core.exports%ROWTYPE;
 BEGIN
     IF p_sha256 IS NULL THEN
-        UPDATE core.exports SET status = CASE WHEN attempts >= 3 THEN 'failed' ELSE 'queued' END, working_until = NULL WHERE id = p_id AND status = 'working';
+        UPDATE core.exports SET status = CASE WHEN attempts >= 3 THEN 'failed' ELSE 'queued' END, then_delete = CASE WHEN attempts < 3 THEN then_delete END, working_until = NULL WHERE id = p_id AND status = 'working';
         RETURN;
     END IF;
-    UPDATE core.exports SET status = 'ready', working_until = NULL, rows = p_rows, size_bytes = p_size, sha256 = p_sha256, ready_at = now(), expires_at = now() + CASE kind WHEN 'backup' THEN interval '30 days' ELSE interval '3 days' END
+    UPDATE core.exports SET status = 'ready', working_until = NULL, rows = p_rows, size_bytes = p_size, sha256 = p_sha256, ready_at = now(), expires_at = now() + CASE WHEN kind IN ('backup', 'excel') THEN interval '30 days' ELSE interval '3 days' END
      WHERE id = p_id AND status = 'working' RETURNING * INTO e;
     IF FOUND AND e.requested_by IS NOT NULL THEN
         INSERT INTO core.owner_mails (tenant_id, user_id, kind, about) VALUES (e.tenant_id, e.requested_by, 'export_ready', e.id::text) ON CONFLICT DO NOTHING;
@@ -257,20 +259,54 @@ CREATE OR REPLACE FUNCTION auth.delete_clinic(p_tenant uuid, p_reason text, p_ba
 LANGUAGE plpgsql VOLATILE
 SET search_path = pg_catalog, pg_temp
 AS $$
+BEGIN
+    INSERT INTO core.clinic_deletions (clinic_id, name, slug, was_demo, reason, admin_id, backup_id, backup_sha256, backup_size, rows)
+    SELECT x.id, x.name, x.slug, x.is_demo, p_reason, coalesce(nullif(current_setting('app.platform_admin_id', true), '')::uuid, e.requested_by_admin), p_backup, e.sha256, e.size_bytes, auth.clinic_rows(x.id) FROM core.tenants x LEFT JOIN core.exports e ON e.id = p_backup WHERE x.id = p_tenant;
+    PERFORM auth.delete_rows(p_tenant);
+END $$;
+
+CREATE OR REPLACE FUNCTION auth.delete_rows(p_tenant uuid) RETURNS void
+LANGUAGE plpgsql VOLATILE
+SET search_path = pg_catalog, pg_temp
+AS $$
 DECLARE t regclass;
 BEGIN
-    INSERT INTO core.clinic_deletions (clinic_id, name, slug, was_demo, reason, admin_id, backup_id, backup_sha256, rows)
-    SELECT x.id, x.name, x.slug, x.is_demo, p_reason, nullif(current_setting('app.platform_admin_id', true), '')::uuid, p_backup, (SELECT sha256 FROM core.exports WHERE id = p_backup), auth.clinic_rows(x.id) FROM core.tenants x WHERE x.id = p_tenant;
     PERFORM set_config('app.moving_clinic', 'on', true);
     SET CONSTRAINTS ALL DEFERRED;
     DELETE FROM auth.accounts a WHERE a.user_id IN (SELECT id FROM core.users WHERE tenant_id = p_tenant) OR a.patient_account_id IN (SELECT id FROM patient.portal_accounts WHERE tenant_id = p_tenant);
-    FOR t IN SELECT c.oid::regclass FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped WHERE c.relkind = 'r' LOOP
+    FOR t IN SELECT c.oid::regclass FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped WHERE c.relkind = 'r' AND c.relnamespace <> pg_my_temp_schema() LOOP
         EXECUTE format('DELETE FROM %s WHERE tenant_id = $1', t) USING p_tenant;
     END LOOP;
+    DELETE FROM core.sql_changes WHERE about_tenant = p_tenant;
     DELETE FROM core.tenants WHERE id = p_tenant;
     SET CONSTRAINTS ALL IMMEDIATE; -- anything left behind stops it here
     PERFORM set_config('app.moving_clinic', '', true);
 END $$;
+
+-- The worker, once the backup is in the backup folder and was read back. Nothing may have changed since.
+CREATE OR REPLACE FUNCTION sys.tenant_delete_finish(p_export uuid, p_sha256 bytea) RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE e core.exports%ROWTYPE; t core.tenants%ROWTYPE;
+BEGIN
+    SELECT x.* INTO t FROM core.tenants x JOIN core.exports y ON y.tenant_id = x.id WHERE y.id = p_export FOR UPDATE OF x;
+    SELECT * INTO e FROM core.exports WHERE id = p_export FOR UPDATE;
+    IF e.id IS NULL OR e.then_delete IS NULL THEN RETURN false; END IF; -- called off
+    IF e.status <> 'ready' OR t.status <> 'closed' OR e.sha256 IS DISTINCT FROM p_sha256 OR e.rows IS DISTINCT FROM auth.clinic_rows(e.tenant_id) THEN
+        UPDATE core.exports SET then_delete = NULL, error = CASE WHEN t.status <> 'closed' THEN 'not_closed' WHEN e.sha256 IS DISTINCT FROM p_sha256 THEN 'backup_damaged' ELSE 'changed_meanwhile' END WHERE id = e.id;
+        RETURN false;
+    END IF;
+    INSERT INTO core.platform_audit (admin_id, about_tenant, action, entity_type, entity_id, changes) VALUES (e.requested_by_admin, e.tenant_id, 'clinic.deleted', 'tenant', e.tenant_id, jsonb_build_object('reason', e.then_delete, 'slug', t.slug, 'backup', e.id));
+    PERFORM auth.delete_clinic(e.tenant_id, e.then_delete, e.id);
+    RETURN true;
+END $$;
+
+-- Backups that are ready but whose clinic is still there: the server stopped in between.
+CREATE OR REPLACE FUNCTION sys.tenant_delete_claim() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$ SELECT jsonb_build_object('id', e.id, 'tenantId', e.tenant_id, 'slug', t.slug) FROM core.exports e JOIN core.tenants t ON t.id = e.tenant_id WHERE e.then_delete IS NOT NULL AND e.status = 'ready' ORDER BY e.id LIMIT 1 $$;
 
 -- Demo clinics whose time is over. Each in its own call, so one that fails does not hold up the others.
 CREATE OR REPLACE FUNCTION sys.demo_clinic_expire() RETURNS boolean

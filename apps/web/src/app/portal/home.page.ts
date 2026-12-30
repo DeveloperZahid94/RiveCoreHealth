@@ -5,11 +5,12 @@ import { TranslatePipe } from '@rivecore/web-core';
 import { DayPipe, mapLink, MoneyPipe, weekOf } from './portal-text';
 import { PortalStore, sitePartsOf } from './portal.store';
 import { SiteBlockView } from './site/block';
+import { SiteReviews } from './site/reviews';
 
 /** A clinic's public page (PP-1): the design "simple", for every kind of clinic. */
 @Component({
   selector: 'rc-portal-home-page',
-  imports: [DayPipe, Icon, MoneyPipe, RouterLink, SiteBlockView, TranslatePipe],
+  imports: [DayPipe, Icon, MoneyPipe, RouterLink, SiteBlockView, SiteReviews, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (store.clinic(); as c) {
@@ -49,6 +50,7 @@ import { SiteBlockView } from './site/block';
                 </section>
               }
             }
+            @case ('reviews') {<rc-site-reviews class="rc-card" />}
             @case ('contact') {
               @for (b of places(); track b.id) {
                 <section class="rc-card rc-stack" [attr.aria-labelledby]="'b-' + b.id">

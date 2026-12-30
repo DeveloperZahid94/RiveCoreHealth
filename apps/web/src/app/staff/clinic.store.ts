@@ -3,7 +3,7 @@ import { computed, DOCUMENT, inject, Injectable, signal } from '@angular/core';
 import { type CanActivateFn, Router } from '@angular/router';
 import { API_BASE, type Clinic, type Feature, type Permission } from '@rivecore/contracts';
 import { KnownClinic } from '@rivecore/web-auth';
-import { ApiError, IdleService, StaffAuth } from '@rivecore/web-core';
+import { ApiError, IdleService, SessionWatch, StaffAuth } from '@rivecore/web-core';
 import { firstValueFrom } from 'rxjs';
 
 /** The signed-in person's clinic: name, look, modules, permissions. */
@@ -58,10 +58,14 @@ export class ClinicStore {
   private readonly root = inject(DOCUMENT).documentElement;
   private readonly idle = inject(IdleService);
   private readonly auth = inject(StaffAuth);
+  private readonly watch = inject(SessionWatch);
   private readonly known = inject(KnownClinic);
 
   /** False when the person was away for too long and is being signed out. */
-  watchIdle = () => this.idle.start(this.auth, this.clinic()?.idleMinutes ?? 30);
+  watchIdle = () => {
+    this.watch.start(this.auth);
+    return this.idle.start(this.auth, this.clinic()?.idleMinutes ?? 30);
+  };
   async refresh(): Promise<void> {
     await this.load().catch(() => undefined); // the page itself has what it needs
     this.watchIdle();

@@ -271,6 +271,8 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 
 **Attendance report and clean paper** (AT-11, RP-10), 30 December 2026: no migration, only functions changed. Reports print without their filters.
 
+**Tools for the Super Admin, requests, reviews and own booking questions** (SA-3, SA-9, SA-18 to SA-22, AT-12, NA-6, 5.3, 5.12), 30 December 2026: migrations V023 to V028, and the bootstrap file again (11.2). One sign-in per account. Before the first real clinic: the agreement must name the direct access of 6.6, and the legal review looks at reviews (5.12).
+
 ## 9.6 First ten working days
 
 1. Create the Nx workspace with the API and the one web app.

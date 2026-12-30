@@ -11,6 +11,8 @@ import { Icon } from './icon';
     <div role="status">
       @if (!connection.online()) {
         <p class="offline"><rc-icon name="alert" />{{ 'status.offline' | t }}</p>
+      } @else if (connection.stopped()) {
+        <p class="offline"><rc-icon name="pause" />{{ connection.stopped() }}</p>
       } @else if (update.available()) {
         <p class="update"><rc-icon name="info" />{{ 'status.update' | t }}
           <button type="button" class="rc-btn" (click)="update.reload()">{{ 'status.reload' | t }}</button></p>

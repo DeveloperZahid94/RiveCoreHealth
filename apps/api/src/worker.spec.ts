@@ -21,7 +21,7 @@ function setup(answers: Record<string, (...args: never[]) => unknown>, delivered
   const messages = new ClinicMessenger({ db, box, mailer, logger, production: true, fetcher });
   const live = new LiveUpdates();
   const files = { remove: async (t: string, id: string) => void removed.push(`${t}/${id}`), removeAll: async (t: string, keep: string | null) => void removed.push(`${t}/* but ${keep}`) } as FileStore;
-  const worker = new Worker({ db, mailer, messages, files, live, appUrl: 'https://app.test', logger });
+  const worker = new Worker({ db, mailer, messages, files, backupsDir: 'unused', live, appUrl: 'https://app.test', logger });
   return { asked, mails, removed, log, live, mailer, worker, box };
 }
 
@@ -34,6 +34,15 @@ it('writes the email that is due, with a link only its reader knows', async () =
   expect(claim[1].equals(hashToken(token))).toBe(true);
   expect(t.asked).toContainEqual(['sys.notification_done', 'n1', true]);
   expect(t.mails[0].text).toContain('Monday, 4 January 2027 at 09:00'.replace(' at', ','));
+});
+
+it('tells our team that a clinic wrote, but not what', async () => {
+  let left = 1;
+  const t = setup({ 'sys.ticket_mail_claim': () => (left-- ? { id: 'k1', number: 7, clinic: 'Alpha', urgent: true, to: ['a@team.test', 'b@team.test'] } : null) });
+  await t.worker.mail();
+  expect(t.mails.map((m) => m.to)).toEqual(['a@team.test', 'b@team.test']);
+  expect(t.mails[0]).toMatchObject({ subject: 'Urgent: request T-7 from Alpha', text: expect.stringContaining('https://app.test/platform/tickets/k1') });
+  expect(t.asked).toContainEqual(['sys.ticket_mail_done', 'k1']);
 });
 
 it('says who can see it and how to stop it, never what for', () => {

@@ -1,22 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, inject, resource, signal } from '@angular/core';
 import { FormGroup } from '@angular/forms';
-import { RX_COLORS_LIST, RX_DESIGNS, type RxColor, type RxDesign, type RxPaperSettings } from '@rivecore/contracts';
+import { RX_DESIGNS, type RxDesign, type RxPaperSettings } from '@rivecore/contracts';
 import { formatMoney } from '@rivecore/domain';
 import { Alert, LoadState } from '@rivecore/ui';
 import { FormState, I18n, protectUnsaved, TranslatePipe } from '@rivecore/web-core';
-import { paperWords, RX_COLORS, RxPicture, sampleRx } from '@rivecore/web-paper';
+import { paperWords, RxPicture, sampleRx } from '@rivecore/web-paper';
 import { ClinicApi } from '../clinic-api';
 import { ClinicStore } from '../clinic.store';
 import { PatientApi } from '../patient-api';
+import { ColorChoice } from './color-choice';
 import { injectNotices } from './shared';
 
 const DESIGN: Record<RxDesign, string> = { classic: 'staff.rxDesign.classic', wave: 'staff.rxDesign.wave', column: 'staff.rxDesign.column', ribbon: 'staff.rxDesign.ribbon', elegant: 'staff.rxDesign.elegant', fresh: 'staff.rxDesign.fresh' };
-const COLOR: Record<RxColor, string> = { teal: 'staff.rxDesign.teal', ocean: 'staff.rxDesign.ocean', violet: 'staff.rxDesign.violet', rose: 'staff.rxDesign.rose', forest: 'staff.rxDesign.forest', gold: 'staff.rxDesign.gold' };
 
 /** How prescriptions look on paper, for the clinic and its patients (docs 5.6). The pictures are drawn like the real ones. */
 @Component({
   selector: 'rc-rx-design-page',
-  imports: [Alert, LoadState, RxPicture, TranslatePipe],
+  imports: [Alert, ColorChoice, LoadState, RxPicture, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1 class="rc-page-title">{{ 'staff.rxDesign.title' | t }}</h1><p class="rc-muted">{{ 'staff.rxDesign.text' | t }}</p>
@@ -26,8 +26,7 @@ const COLOR: Record<RxColor, string> = { teal: 'staff.rxDesign.teal', ocean: 'st
       <div class="sides"><div class="rc-stack">
         <fieldset class="rc-card"><legend>{{ 'staff.rxDesign.design' | t }}</legend><div class="designs">
           @for (d of designs(); track d.id) {<label class="choice"><input type="radio" name="design" [value]="d.id" [checked]="d.id === v.design" (change)="set({ design: d.id })" /><rc-rx-picture [paper]="d.paper" [dots]="44" /><strong>{{ label[d.id] | t }}</strong></label>}</div></fieldset>
-        <fieldset class="rc-card"><legend>{{ 'staff.rxDesign.color' | t }}</legend><div class="colors">
-          @for (c of colors; track c) {<label class="color"><input type="radio" name="color" [value]="c" [checked]="c === v.color" (change)="set({ color: c })" /><span [style.background]="'linear-gradient(135deg, ' + tone[c].glow + ', ' + tone[c].main + ' 45%, ' + tone[c].deep + ')'"></span>{{ colorLabel[c] | t }}</label>}</div></fieldset>
+        <rc-color-choice [value]="v.color" (chosen)="set({ color: $event })" />
         @if (dental()) {
           <fieldset class="rc-card"><legend>{{ 'staff.rxDesign.also' | t }}</legend>
             <label class="rc-check"><input type="checkbox" [checked]="v.teeth" (change)="set({ teeth: !v.teeth })" />{{ 'staff.rxDesign.teeth' | t }}</label>
@@ -43,8 +42,7 @@ const COLOR: Record<RxColor, string> = { teal: 'staff.rxDesign.teal', ocean: 'st
     :host { display: block; } .sides { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; gap: var(--rc-space-6); margin-block-start: var(--rc-space-4); } .now { position: sticky; inset-block-start: calc(var(--rc-top, 0px) + var(--rc-space-4)); } .now p { margin-block-end: var(--rc-space-2); }
     fieldset { min-inline-size: 0; margin: 0; border: 1px solid var(--rc-border); } legend { float: inline-start; inline-size: 100%; margin-block-end: var(--rc-space-3); padding: 0; font-weight: 600; } legend + * { clear: both; }
     .designs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(45%, 9rem), 1fr)); gap: var(--rc-space-4); } .choice { position: relative; display: grid; gap: var(--rc-space-2); padding: var(--rc-space-2); border: 2px solid var(--rc-border); border-radius: var(--rc-radius-card); text-align: center; cursor: pointer; } .choice:hover { border-color: var(--rc-border-strong); } .choice:has(:checked) { border-color: var(--rc-brand); box-shadow: 0 0 0 2px var(--rc-brand); }
-    .choice input { position: absolute; z-index: 1; inset: var(--rc-space-3) var(--rc-space-3) auto auto; inline-size: 24px; block-size: 24px; margin: 0; accent-color: var(--rc-brand); } .choice:has(:focus-visible), .color:has(:focus-visible) { outline: 3px solid var(--rc-brand); outline-offset: 3px; }
-    .colors { display: flex; flex-wrap: wrap; gap: var(--rc-space-2) var(--rc-space-3); } .color { display: flex; align-items: center; gap: var(--rc-space-2); min-block-size: var(--rc-target); padding-inline: var(--rc-space-2) var(--rc-space-3); border: 2px solid var(--rc-border); border-radius: var(--rc-radius-pill); cursor: pointer; } .color:has(:checked) { border-color: var(--rc-brand); font-weight: 600; } .color input { position: absolute; opacity: 0; } .color span { inline-size: 26px; block-size: 26px; border-radius: 50%; }
+    .choice input { position: absolute; z-index: 1; inset: var(--rc-space-3) var(--rc-space-3) auto auto; inline-size: 24px; block-size: 24px; margin: 0; accent-color: var(--rc-brand); } .choice:has(:focus-visible) { outline: 3px solid var(--rc-brand); outline-offset: 3px; }
     @media (max-width: 1100px) { .sides { grid-template-columns: minmax(0, 1fr); } .now { position: static; max-inline-size: 34rem; } }
   `,
 })
@@ -55,9 +53,6 @@ export default class RxDesignPage {
   private readonly i18n = inject(I18n);
   private readonly notices = injectNotices();
   protected readonly label = DESIGN;
-  protected readonly colorLabel = COLOR;
-  protected readonly tone = RX_COLORS;
-  protected readonly colors = RX_COLORS_LIST;
   protected readonly dental = computed(() => this.store.has('dental'));
   protected readonly value = signal<RxPaperSettings | null>(null);
   private readonly dirty = signal(false);

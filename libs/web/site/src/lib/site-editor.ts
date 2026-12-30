@@ -21,7 +21,7 @@ export interface SiteSource {
 }
 type Part = SiteSection & { name: string; kind: string | null };
 
-const PART: Record<SiteSectionKey, string> = { treatments: 'site.part.treatments', technology: 'site.part.technology', change: 'site.part.change', promises: 'site.part.promises', team: 'site.part.team', contact: 'site.part.contact', closing: 'site.part.closing' };
+const PART: Record<SiteSectionKey, string> = { treatments: 'site.part.treatments', technology: 'site.part.technology', change: 'site.part.change', promises: 'site.part.promises', team: 'site.part.team', reviews: 'site.part.reviews', contact: 'site.part.contact', closing: 'site.part.closing' };
 const KIND: Record<SiteBlockKind, string> = { story: 'site.kind.story', gallery: 'site.kind.gallery', faq: 'site.kind.faq' };
 const PLACE: Record<SitePlace, string> = { hero: 'site.place.hero', technology: 'site.place.technology', before: 'site.place.before', after: 'site.place.after', promise1: 'site.place.promise1', promise2: 'site.place.promise2', promise3: 'site.place.promise3' };
 const TEXTS: Record<string, SiteText[]> = {
@@ -29,7 +29,7 @@ const TEXTS: Record<string, SiteText[]> = {
   promises: ['promise1Title', 'promise1Text', 'promise2Title', 'promise2Text', 'promise3Title', 'promise3Text'], team: ['teamTitle'], contact: ['contactTitle', 'contactText'], closing: ['closing', 'closingText'],
 };
 const PLACES: Record<string, SitePlace[]> = { top: ['hero'], technology: ['technology'], change: ['before', 'after'], promises: ['promise1', 'promise2', 'promise3'] };
-const FROM: Record<string, string> = { treatments: 'site.from.treatments', team: 'site.from.team', contact: 'site.from.contact' };
+const FROM: Record<string, string> = { treatments: 'site.from.treatments', team: 'site.from.team', reviews: 'site.from.reviews', contact: 'site.from.contact' };
 
 /** The whole website of a clinic (docs 5.11): design, parts, words and pictures. `<rc-site-editor [source]="source" />` */
 @Component({

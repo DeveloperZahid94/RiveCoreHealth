@@ -59,5 +59,9 @@
   "error.email": "Enter an email address like name@example.com.",
   "error.minLength": "Use at least {n} characters.",
   "error.range": "Enter a number from {min} to {max}.",
-  "error.format": "Please check the format."
+  "error.format": "Please check the format.",
+  "app.stopped.title": "Closed for maintenance",
+  "app.stars": "{n} of 5 stars",
+  "app.messages.note": "Only for our team",
+  "app.messages.support": "RiveCoreHealth"
 }

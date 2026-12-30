@@ -15,8 +15,8 @@
 
   <div class="rc-card panel">
     <div class="head">
-      @if (at() !== 'what') {<button type="button" class="rc-btn rc-btn-quiet rc-btn-icon" [attr.aria-label]="'portal.back' | t" (click)="go(steps[number() - 2])"><rc-icon name="back" /></button>}
-      <h1><span class="rc-spoken">{{ 'portal.step.of' | t: { n: number(), of: steps.length } }}&ngsp;</span>{{ (at() === 'what' && !branchId() ? 'portal.what.where' : title[at()]) | t }}</h1>
+      @if (at() !== 'what') {<button type="button" class="rc-btn rc-btn-quiet rc-btn-icon" [attr.aria-label]="'portal.back' | t" (click)="go(before())"><rc-icon name="back" /></button>}
+      <h1><span class="rc-spoken">{{ 'portal.step.of' | t: { n: number(), of: steps().length } }}&ngsp;</span>@if (question(); as q) {{{ q.title }}} @else {{{ (at() === 'what' && !branchId() ? 'portal.what.where' : title[at()]) | t }}}</h1>
       @if (slot()) {<p class="hold" [class.soon]="left() <= 60"><rc-icon name="clock" /><span class="words">{{ 'portal.hold.left' | t }}</span>&ngsp;{{ clock() }}</p>}
       @else if (at() === 'when') {<p class="for">{{ chosenService()?.name }}</p>}
     </div>
@@ -50,7 +50,7 @@
       @case ('when') {
         <div class="rc-stack step">
           @if (notice()) {<rc-alert kind="warning">{{ notice() }}</rc-alert>}
-          @if (people().length > 1) {
+          @if (people().length > 1 && store.clinic()?.questions?.practitioner) {
             <label class="with"><span>{{ 'portal.what.with' | t }}</span><select rcInput #w (change)="choosePractitioner(w.value)"><option value="" [selected]="!practitioner()">{{ 'portal.anyone' | t }}</option>@for (p of people(); track p.id) {<option [value]="p.id" [selected]="p.id === practitioner()?.id">{{ p.name }}</option>}</select></label>
           }
           <rc-time-picker [branchId]="branchId()" [serviceId]="serviceId()" [practitionerId]="practitioner()?.id ?? ''" [busy]="holding()" [version]="asked()" (picked)="pick($event)" />
@@ -85,12 +85,31 @@
             <div><dt>{{ 'portal.what.with' | t }}</dt><dd>{{ slot()?.practitioner }}</dd></div>
             <div><dt>{{ 'portal.confirm.for' | t }}</dt><dd>{{ patient()?.fullName }}</dd></div>
             <div><dt>{{ 'portal.confirm.where' | t }}</dt><dd>{{ branch()?.name }}@if (branch()?.address; as a) {<br /><span class="rc-muted lines">{{ a }}</span>}</dd></div>
+            @for (g of given(); track g.id) {<div class="given"><dt>{{ g.label }}</dt><dd>{{ g.answer }}</dd></div>}
             @if (chosenService()?.price; as p) {<div><dt>{{ 'portal.confirm.price' | t }}</dt><dd>{{ p | money }}</dd></div>}
           </dl>
-          @if (noting()) {<rc-field [label]="'portal.confirm.note' | t" [hint]="'portal.confirm.noteHint' | t" [error]="state.error('note')"><textarea rcInput rows="2" maxlength="300" formControlName="note"></textarea></rc-field>}
+          @if (notice()) {<rc-alert kind="warning">{{ notice() }}</rc-alert>}
+          @if (!store.clinic()?.questions?.note) {} @else if (noting()) {<rc-field [label]="'portal.confirm.note' | t" [hint]="'portal.confirm.noteHint' | t" [error]="state.error('note')"><textarea rcInput rows="2" maxlength="300" formControlName="note"></textarea></rc-field>}
           @else {<button type="button" class="rc-btn rc-btn-quiet note" (click)="noting.set(true)"><rc-icon name="plus" />{{ 'portal.confirm.addNote' | t }}</button>}
           <button class="rc-btn rc-btn-primary book" [disabled]="state.busy()" [attr.aria-busy]="state.busy()">{{ (store.clinic()?.approval ? 'portal.confirm.ask' : 'portal.confirm.book') | t }}</button>
           <p class="rc-muted small">{{ 'portal.policyCancel' | t: { n: store.clinic()?.cancelHours ?? 0 } }}@if (store.clinic()?.policy; as p) {<br /><span class="lines">{{ p }}</span>}</p>
+        </form>
+      }
+      @default {
+        <form class="rc-stack step" (submit)="$event.preventDefault(); next()" novalidate>
+          @if (notice()) {<rc-alert kind="warning">{{ notice() }}</rc-alert>}
+          @for (q of question()?.questions; track q.id) {
+            @let empty = missed() && q.required && !answers()[q.id]?.trim();
+            @if (q.kind === 'text' || q.kind === 'long') {
+              <rc-field [label]="q.label" [required]="q.required" [error]="empty ? ('error.required' | t) : ''">@if (q.kind === 'text') {<input rcInput #a maxlength="200" autocomplete="off" [value]="answers()[q.id] ?? ''" (input)="answer(q.id, a.value)" />} @else {<textarea rcInput #a rows="2" maxlength="1000" [value]="answers()[q.id] ?? ''" (input)="answer(q.id, a.value)"></textarea>}</rc-field>
+            } @else {
+              <div class="ask" role="group" [attr.aria-label]="q.label"><p>{{ q.label }}@if (q.required) {<span aria-hidden="true"> *</span>} @else {<span class="rc-muted"> ({{ 'portal.ask.optional' | t }})</span>}</p>
+                <div class="places">@if (q.kind === 'yes_no') {@for (v of [('portal.ask.yes' | t), ('portal.ask.no' | t)]; track v) {<button type="button" class="rc-btn" [attr.aria-pressed]="answers()[q.id] === v" (click)="answer(q.id, v)">{{ v }}</button>}}
+                  @else {@for (v of q.options; track v) {<button type="button" class="rc-btn" [attr.aria-pressed]="answers()[q.id] === v" (click)="answer(q.id, v)">{{ v }}</button>}}</div>
+                @if (empty) {<p class="missing" role="alert">{{ 'error.required' | t }}</p>}</div>
+            }
+          }
+          <button class="rc-btn rc-btn-primary book">{{ 'portal.ask.next' | t }}</button>
         </form>
       }
     }

@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
   API_BASE, type BookableTimes, type Hold, type HoldInput, type PortalAppointment, type PortalBills, type PortalBookInput, type PortalInvoice, type PortalMe, type PortalMeInput, type PortalMoveInput,
-  type PortalPersonInput, type PortalPrescriptionDetail, type PortalRecords,
+  type PortalPersonInput, type PortalPrescriptionDetail, type PortalRecords, type ReviewInput,
 } from '@rivecore/contracts';
 import { idempotencyHeaders } from '@rivecore/web-core';
 import { firstValueFrom } from 'rxjs';
@@ -36,6 +36,8 @@ export class PortalApi {
   book = (key: string, input: PortalBookInput) => this.post<PortalAppointment>('visits', input, idempotencyHeaders(key));
   cancel = (id: string, reason: string) => this.post<PortalAppointment>(`visits/${id}/cancel`, { reason });
   move = (id: string, input: PortalMoveInput) => this.post<PortalAppointment>(`visits/${id}/move`, input);
+
+  review = (id: string, input: ReviewInput) => firstValueFrom(this.http.put<null>(`${API_BASE}/portal/visits/${id}/review`, input));
 
   // ---- Records
   records = (patientId: string) => this.get<PortalRecords>(`people/${patientId}/records`);

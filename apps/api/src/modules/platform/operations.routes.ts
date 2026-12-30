@@ -1,28 +1,24 @@
 import { type Request, type RequestHandler, Router } from 'express';
 import {
-  announcementInputSchema, announcementSchema, announcementUpdateSchema, backupSchema, categoryCreateSchema, categorySchema, categoryUpdateSchema, clinicDeleteSchema, clinicSiteInput, clinicSiteSchema, sitePictureInput, medicineCreateSchema, medicinePageSchema,
-  medicineQuerySchema, medicineUpdateSchema, operationsSchema, proofSchema, subscriptionPaymentInputSchema, subscriptionPaymentSchema, siteGiveSchema, siteTemplateCreateSchema, siteTemplateSchema, siteTemplateUpdateSchema, supportAskSchema, supportGrantSchema, usageSchema,
+  announcementInputSchema, announcementSchema, announcementUpdateSchema, categoryCreateSchema, categorySchema, categoryUpdateSchema, clinicSiteInput, clinicSiteSchema, sitePictureInput, medicineCreateSchema, medicinePageSchema,
+  medicineQuerySchema, medicineUpdateSchema, operationsSchema, subscriptionPaymentInputSchema, subscriptionPaymentSchema, siteGiveSchema, siteTemplateCreateSchema, siteTemplateSchema, siteTemplateUpdateSchema, supportAskSchema, supportGrantSchema, usageSchema,
 } from '@rivecore/contracts';
 import { z } from 'zod';
 import { AppError } from '../../common/errors';
-import { idempotencyKey, idParam, requestMeta } from '../../common/http';
+import { idempotencyKey, idParam } from '../../common/http';
 import { ownIdentity, platformContext } from '../../common/middleware/authenticate';
 import { limiter } from '../../common/rate-limit';
-import type { Downloads, ReadyFile } from '../../common/security/downloads';
 import { hashToken, newToken } from '../../common/security/secrets';
 import type { SessionGuard } from '../../common/security/session-guard';
 import type { Call, Database } from '../../infrastructure/database/db';
 import type { FileStore } from '../../infrastructure/files/file-store';
 import { sendFile, type StoredFile } from '../../infrastructure/files/send-file';
 import { pictureBody, takeSitePicture } from '../../infrastructure/files/site-picture';
-import type { SignIn } from '../auth/sign-in';
 
 /** Super Admin console, second part: money, support, announcements, catalogue, operations, deletion. */
-export function operationsRoutes(db: Database, files: FileStore, guard: SessionGuard, platform: SignIn, downloads: Downloads, production: boolean) {
+export function operationsRoutes(db: Database, files: FileStore, guard: SessionGuard) {
   const router = Router();
   const run = <T>(req: Request, work: (call: Call<'plat'>) => Promise<T>) => db.platform(platformContext(req), work);
-  const guesses = limiter({ windowMinutes: 15, limit: production ? 10 : 200, message: 'Too many attempts. Please wait a few minutes.', key: (req) => ownIdentity(req, 'platform').subject });
-  const prove = (req: Request, { password, code }: { password: string; code?: string }) => platform.confirm(ownIdentity(req, 'platform').subject, password, code, requestMeta(req));
   const codeParam = (req: Request, shape: RegExp) => {
     const code = String(req.params['code']);
     if (!shape.test(code)) throw AppError.notFound();
@@ -158,28 +154,7 @@ export function operationsRoutes(db: Database, files: FileStore, guard: SessionG
 
   router.get('/operations', async (req, res) => void res.json(operationsSchema.parse(await run(req, (call) => call('plat.operations_get')))));
 
-  // ---- Deleting a clinic
-  router.get('/clinics/:id/backup', async (req, res) => {
-    const id = idParam(req);
-    res.json(backupSchema.parse(await run(req, (call) => call('plat.backup_get', id))));
-  });
-  router.post('/clinics/:id/backup', async (req, res) => {
-    const id = idParam(req);
-    await run(req, (call) => call('plat.backup_start', id));
-    res.status(201).end();
-  });
-  router.post('/clinics/:id/backup/download', guesses, async (req, res) => {
-    const id = idParam(req);
-    await prove(req, proofSchema.parse(req.body));
-    downloads.allow(res, await run(req, (call) => call<ReadyFile>('plat.backup_open', id)));
-  });
-  router.post('/clinics/:id/delete', guesses, async (req, res) => {
-    const id = idParam(req), { slug, sha256, reason, ...proof } = clinicDeleteSchema.parse(req.body);
-    await prove(req, proof);
-    await db.platform(platformContext(req), (call) => call('plat.tenant_delete', id, slug, Buffer.from(sha256, 'hex'), reason), 600);
-    guard.recheck();
-    res.status(204).end();
-  });
+  // ---- A demo clinic holds invented people only: no backup, no waiting. Real clinics: tools.routes.ts
   router.post('/clinics/:id/delete-demo', async (req, res) => {
     const id = idParam(req);
     await run(req, (call) => call('plat.demo_delete', id));

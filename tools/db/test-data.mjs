@@ -6,7 +6,7 @@
  */
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { rm } from 'node:fs/promises';
+import { readdir, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import pg from 'pg';
 
@@ -191,12 +191,15 @@ export async function remindNow(connectionString, run) {
   }
 }
 
-export async function closedLongAgo(connectionString, run) {
+/** The newest visit of the clinic was two days ago. Answers which one it is. */
+export async function finishVisit(connectionString, run) {
   assertLocal(connectionString);
   const db = new pg.Client({ connectionString });
   await db.connect();
   try {
-    await db.query(`UPDATE core.tenants SET status_changed_at = now() - interval '31 days' WHERE slug = $1 AND status = 'closed'`, [`${TEST_SLUG}${run}`]);
+    const { rows } = await db.query(`UPDATE sched.appointments SET status = 'completed', starts_at = now() - interval '2 days', ends_at = now() - interval '47 hours', busy = tstzrange(now() - interval '2 days', now() - interval '47 hours')
+      WHERE id = (SELECT a.id FROM sched.appointments a JOIN core.tenants t ON t.id = a.tenant_id WHERE t.slug = $1 ORDER BY a.created_at DESC LIMIT 1) RETURNING id`, [`${TEST_SLUG}${run}`]);
+    return rows[0].id;
   } finally {
     await db.end();
   }
@@ -210,6 +213,7 @@ export async function removeTestData(connectionString) {
     const ids = async (sql, like) => (await db.query(sql, [like])).rows.map((r) => r.id);
     const tenants = await ids('SELECT id FROM core.tenants WHERE starts_with(slug, $1)', TEST_SLUG);
     const admins = await ids(`SELECT id FROM core.platform_admins WHERE email LIKE '%' || $1`, TEST_TEAM);
+    const slugs = (await db.query('SELECT slug FROM core.tenants WHERE starts_with(slug, $1) UNION SELECT slug FROM core.clinic_deletions WHERE starts_with(slug, $1)', [TEST_SLUG])).rows.map((r) => r.slug);
     // The same deletion as in the console, so every test run also tries it.
     for (const id of tenants) await db.query(`SELECT auth.delete_clinic($1, 'Test clinic', NULL)`, [id]);
     await db.query('DELETE FROM core.announcements WHERE starts_with(title, $1)', [TEST_SLUG]);
@@ -224,6 +228,9 @@ export async function removeTestData(connectionString) {
     // The files of these clinics. Their ids come from the database, so nothing else can be meant.
     const files = resolve(workspace(), process.env.FILES_DIR ?? 'var/files');
     await Promise.all(tenants.map((id) => rm(join(files, id), { recursive: true, force: true })));
+    // And the backups that were made before a test deleted its clinic.
+    const kept = resolve(workspace(), process.env.BACKUPS_DIR ?? 'var/backups/clinics');
+    for (const name of await readdir(kept).catch(() => [])) if (slugs.some((slug) => name.startsWith(`${slug}-`))) await rm(join(kept, name));
   } finally {
     await db.end(); // closing without COMMIT rolls back
   }
