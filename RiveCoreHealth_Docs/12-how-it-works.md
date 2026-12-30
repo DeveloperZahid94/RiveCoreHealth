@@ -73,7 +73,7 @@ A person can have several roles. In a small clinic the owner is often also the d
 **Example:** City General signs up.
 
 1. The Super Admin enters the clinic's name, kind (general), plan and first branch.
-2. The owner gets an email link and chooses a password.
+2. The owner gets an email link and chooses a password. Or the Super Admin picks **Give a temporary password**, sees it once and hands it over; the owner has to choose their own at the first sign-in. If it gets lost before that, the clinic's page makes a new one. Later, the owner uses "Forgot your password?".
 3. A checklist leads the owner through opening hours, doctors, working times, prices and staff.
 4. Old patient and stock lists can be imported from CSV files. The system shows mistakes first, and an import can be undone.
 5. The owner opens online booking when ready. It is off until then.

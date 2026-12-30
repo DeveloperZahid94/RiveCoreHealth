@@ -47,7 +47,7 @@ test('a Super Admin adds a clinic, its owner gets in, and suspension closes it a
   await admin.getByRole('combobox', { name: 'Look' }).selectOption('forest');
   await admin.getByLabel('Currency').selectOption('USD');
   await admin.getByLabel('Full name').fill('Olive Owner');
-  await admin.getByLabel('Email').fill(owner);
+  await admin.getByRole('textbox', { name: 'Email' }).fill(owner);
   await admin.getByRole('button', { name: 'Add clinic and invite owner' }).click();
   await expect(admin.getByRole('heading', { level: 1, name: clinic })).toBeVisible();
   await expect(admin.getByText(`Invitation sent to ${owner}`)).toBeVisible();

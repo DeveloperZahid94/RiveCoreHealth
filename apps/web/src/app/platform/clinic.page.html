@@ -37,7 +37,11 @@
               <div><strong>{{ p.fullName }}</strong><br />{{ p.email }}</div>
               <span class="rc-badge">{{ personLabel[p.status] | t }}</span>
               @if (p.lastSignInAt) {<span class="rc-muted">{{ 'platform.lastSignIn' | t: { date: (p.lastSignInAt | date: 'd MMM y, HH:mm') ?? '' } }}</span>}
-              @if (p.status === 'invited' && api.isSuperAdmin()) {<button type="button" class="rc-btn" (click)="invite(c, p.id, p.email)">{{ 'platform.inviteAgain' | t }}</button>}
+              @if (p.temporaryUntil; as until) {<span class="rc-muted">{{ 'auth.temporary.title' | t }}: {{ (expired(until) ? 'auth.temporary.expired' : 'auth.temporary.valid') | t: { day: (until | date: 'd MMM y') ?? '' } }}</span>}
+              @if (p.status === 'invited' && api.isSuperAdmin()) {
+                <button type="button" class="rc-btn" (click)="invite(c, p.id, p.email)">{{ 'platform.inviteAgain' | t }}</button>
+                <button type="button" class="rc-btn" (click)="givePassword(c, p)">{{ 'auth.temporary.start' | t }}</button>
+              }
             </div>
           }
         </section>
@@ -146,3 +150,4 @@
     <button rcDialogActions type="submit" form="status-form" class="rc-btn" [class.rc-btn-danger]="target() === 'suspended' || target() === 'closed'" [disabled]="statusState.busy()" [attr.aria-busy]="statusState.busy()">{{ 'platform.clinic.setTo' | t: { status: (statusLabel[target()] | t) } }}</button>
   </rc-dialog>
 }
+<rc-temporary-password (given)="refresh()" />

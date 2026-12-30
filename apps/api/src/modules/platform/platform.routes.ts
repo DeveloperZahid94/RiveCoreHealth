@@ -1,13 +1,14 @@
 import { type Request, Router } from 'express';
 import {
-  adminInviteSchema, adminSchema, adminUpdateSchema, auditListSchema, auditQuerySchema, clinicDetailSchema, clinicListQuerySchema,
+  type Added, adminInviteSchema, adminSchema, adminUpdateSchema, auditListSchema, auditQuerySchema, clinicDetailSchema, clinicListQuerySchema,
   clinicListSchema, clinicOnboardSchema, clinicProfileSchema, clinicStatusSchema, clinicSubscriptionSchema, type Invited, overviewSchema,
-  planCreateSchema, planSchema, planUpdateSchema, platformMeSchema, referenceSchema,
+  planCreateSchema, planSchema, planUpdateSchema, platformMeSchema, referenceSchema, type TemporaryPassword,
 } from '@rivecore/contracts';
 import { AppError } from '../../common/errors';
 import { idParam } from '../../common/http';
 import { platformContext } from '../../common/middleware/authenticate';
-import { hashToken, newToken } from '../../common/security/secrets';
+import { hashPassword } from '../../common/security/passwords';
+import { hashToken, newTemporaryPassword, newToken } from '../../common/security/secrets';
 import type { SessionGuard } from '../../common/security/session-guard';
 import type { Call, Database } from '../../infrastructure/database/db';
 import type { SignIn } from '../auth/sign-in';
@@ -50,11 +51,20 @@ export function platformRoutes(db: Database, guard: SessionGuard, staff: SignIn,
     res.json(clinicListSchema.parse(await run(req, (call) => call('plat.tenant_list', q, status, cursor, limit))));
   });
   router.post('/clinics', async (req, res) => {
-    const input = clinicOnboardSchema.parse(req.body);
+    const { firstSignIn, ...input } = clinicOnboardSchema.parse(req.body);
+    if (firstSignIn === 'password') {
+      const password = newTemporaryPassword(), hash = await hashPassword(password);
+      const added = await run(req, async (call) => {
+        const { id, ownerId } = await call<{ id: string; ownerId: string }>('plat.tenant_create', input, null);
+        return { id, until: await call<string>('plat.owner_temporary_password', id, ownerId, hash) };
+      });
+      res.status(201).json({ id: added.id, temporary: { password, until: added.until } } satisfies Added);
+      return;
+    }
     const token = newToken();
     const owner = await run(req, (call) => call<Invitee>('plat.tenant_create', input, hashToken(token)));
     // After the commit: an email problem must not undo the clinic.
-    res.status(201).json({ id: owner.id, emailSent: await staff.sendInvitation(owner, token) } satisfies Invited);
+    res.status(201).json({ id: owner.id, emailSent: await staff.sendInvitation(owner, token) } satisfies Added);
   });
   router.get('/clinics/:id', async (req, res) => {
     const id = idParam(req);
@@ -84,6 +94,13 @@ export function platformRoutes(db: Database, guard: SessionGuard, staff: SignIn,
     const token = newToken();
     const owner = await run(req, (call) => call<Invitee>('plat.owner_invite', id, userId, hashToken(token)));
     res.json({ id: userId, emailSent: await staff.sendInvitation(owner, token) } satisfies Invited);
+  });
+
+  router.post('/clinics/:id/owners/:userId/temporary-password', async (req, res) => {
+    const id = idParam(req), userId = idParam(req, 'userId');
+    const password = newTemporaryPassword(), hash = await hashPassword(password);
+    const until = await run(req, (call) => call<string>('plat.owner_temporary_password', id, userId, hash));
+    res.json({ password, until } satisfies TemporaryPassword);
   });
 
   router.get('/admins', async (req, res) => void res.json(adminSchema.array().parse(await run(req, (call) => call('plat.admin_list')))));

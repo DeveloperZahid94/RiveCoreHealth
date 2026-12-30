@@ -177,10 +177,11 @@ export type PersonModule = z.infer<typeof personModules>[number];
 const access = z.object({
   fullName: label(120), roles: z.array(z.enum(ROLES)).min(1, 'Choose at least one role'), branchIds: z.array(z.uuid()).max(500), /** Missing: as they were. */ modules: personModules.optional(),
 });
+/** How somebody gets in the first time: a link by email, or a password that whoever adds them hands over. */
+export const firstSignInSchema = z.enum(['invitation', 'password']).default('invitation');
 export const personInviteSchema = access.extend({
   email: z.email().max(254),
-  /** How the person gets in the first time: a link by email, or a password the clinic hands over. */
-  firstSignIn: z.enum(['invitation', 'password']).default('invitation'),
+  firstSignIn: firstSignInSchema,
 });
 export type FirstSignIn = z.infer<typeof personInviteSchema>['firstSignIn'];
 /** Shown once, and never kept anywhere but as a hash. */
@@ -188,7 +189,7 @@ export interface TemporaryPassword {
   password: string;
   until: string;
 }
-/** `emailSent` false: the person exists, but the message could not be sent; send it again. */
+/** `emailSent` false: the person or clinic exists, but the message could not be sent; send it again. */
 export type Added = { id: string } & ({ emailSent: boolean } | { temporary: TemporaryPassword });
 export const personUpdateSchema = access.extend({ version });
 export const personDeleteSchema = z.object({ version });

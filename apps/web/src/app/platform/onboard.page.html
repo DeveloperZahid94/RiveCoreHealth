@@ -58,11 +58,17 @@
         <rc-field [label]="'platform.field.fullName' | t" [error]="state.error('ownerName')" [required]="true"><input rcInput formControlName="ownerName" autocomplete="off" /></rc-field>
         <rc-field [label]="'platform.field.email' | t" [error]="state.error('ownerEmail')" [required]="true"><input rcInput type="email" formControlName="ownerEmail" autocomplete="off" /></rc-field>
       </div>
+      <fieldset class="rc-group first">
+        <legend>{{ 'auth.first.title' | t }}</legend>
+        <label class="rc-check"><input type="radio" formControlName="firstSignIn" value="invitation" /><span>{{ 'auth.first.invitation' | t }}<br /><span class="rc-muted">{{ 'auth.first.invitationText' | t }}</span></span></label>
+        <label class="rc-check"><input type="radio" formControlName="firstSignIn" value="password" /><span>{{ 'auth.first.password' | t }}<br /><span class="rc-muted">{{ 'auth.first.passwordText' | t }}</span></span></label>
+      </fieldset>
     </section>
 
     <div class="rc-row">
-      <button class="rc-btn rc-btn-primary" [disabled]="state.busy()" [attr.aria-busy]="state.busy()">{{ 'platform.onboard.submit' | t }}</button>
+      <button class="rc-btn rc-btn-primary" [disabled]="state.busy()" [attr.aria-busy]="state.busy()">{{ (value().firstSignIn === 'password' ? 'platform.clinics.onboard' : 'platform.onboard.submit') | t }}</button>
       <a class="rc-btn rc-btn-quiet" routerLink="/platform/clinics">{{ 'platform.cancel' | t }}</a>
     </div>
   </form>
 }
+<rc-temporary-password (given)="show()" />

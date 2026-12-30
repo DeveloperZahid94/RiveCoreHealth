@@ -167,6 +167,7 @@
   "staff.log.clinicSubscriptionChanged": "Plan or modules changed",
   "staff.log.clinicStatusChanged": "Status of the account changed",
   "staff.log.clinicPaymentRecorded": "Subscription payment recorded",
+  "staff.log.clinicOwnerPassword": "Temporary password given to the owner",
   "staff.log.clinicOwnerInvited": "Owner invited again",
   "staff.log.clinicRestored": "Clinic restored from a backup",
   "staff.log.clinicBackupStarted": "Backup made by RiveCoreHealth",

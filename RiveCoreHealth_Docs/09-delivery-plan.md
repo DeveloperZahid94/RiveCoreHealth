@@ -267,7 +267,7 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 
 **Modules of one person**, 30 December 2026: migration V021. When adding or changing somebody, the clinic ticks what the person can see and use.
 
-**Message services of a clinic** (SA-17, NA-1), 30 December 2026: migration V022. Email service and WhatsApp per clinic, a message when a visit is confirmed, and staff sign-in with a code by email. Before the first clinic uses one: a test with a real account of that service.
+**Message services of a clinic** (SA-17, NA-1), 30 December 2026: migration V022. Email service and WhatsApp per clinic, a message when a visit is confirmed, and staff sign-in with a code by email. The owner of a new clinic can start with a temporary password (SA-1). Before the first clinic uses one: a test with a real account of that service.
 
 ## 9.6 First ten working days
 

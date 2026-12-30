@@ -2,8 +2,8 @@ import { HttpClient, type HttpParams } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import type { CanActivateFn } from '@angular/router';
 import {
-  type Admin, type Announcement, type AnnouncementInput, API_BASE, type AuditList, type Channel, type Channels, type ChannelTest, type EmailChannelInput, type PatientMessage, type WhatsappChannelInput, type Backup, type CatalogueMedicineInput, type Category, type CategoryInput, type ClinicDelete, type ClinicDetail, type ClinicList, type ClinicOnboard, type ClinicSiteData, type Download, type Invited, type MedicinePage, type Operations, type Overview, type Plan,
-  type PlanInput, type PlatformMe, type PlatformRole, type Proof, type Reference, type SiteSettings, type SiteTemplate, type SiteTemplateInput, type SubscriptionPayment, type SubscriptionPaymentInput, type SupportAsk, type SupportGrant, type TenantStatus, type Usage,
+  type Added, type Admin, type Announcement, type AnnouncementInput, API_BASE, type AuditList, type Channel, type Channels, type ChannelTest, type EmailChannelInput, type PatientMessage, type WhatsappChannelInput, type Backup, type CatalogueMedicineInput, type Category, type CategoryInput, type ClinicDelete, type ClinicDetail, type ClinicList, type ClinicOnboard, type ClinicSiteData, type Download, type Invited, type MedicinePage, type Operations, type Overview, type Plan,
+  type PlanInput, type PlatformMe, type PlatformRole, type Proof, type Reference, type SiteSettings, type SiteTemplate, type SiteTemplateInput, type SubscriptionPayment, type SubscriptionPaymentInput, type SupportAsk, type SupportGrant, type TemporaryPassword, type TenantStatus, type Usage,
 } from '@rivecore/contracts';
 import { idempotencyHeaders } from '@rivecore/web-core';
 import { firstValueFrom } from 'rxjs';
@@ -34,11 +34,13 @@ export class PlatformApi {
 
   clinics = (q: string, status: string, cursor?: string) => this.get<ClinicList>('clinics', { q, status, cursor });
   clinic = (id: string) => this.get<ClinicDetail>(`clinics/${id}`);
-  onboard = (input: ClinicOnboard) => this.post<Invited>('clinics', input);
+  onboard = (input: ClinicOnboard) => this.post<Added>('clinics', input);
   saveProfile = (id: string, input: unknown) => this.put(`clinics/${id}`, input);
   saveSubscription = (id: string, input: unknown) => this.put(`clinics/${id}/subscription`, input);
   setStatus = (id: string, status: TenantStatus, reason: string) => this.post(`clinics/${id}/status`, { status, reason });
   inviteOwner = (id: string, userId: string) => this.post<Invited>(`clinics/${id}/owners/${userId}/invitation`);
+
+  ownerPassword = (id: string, userId: string) => this.post<TemporaryPassword>(`clinics/${id}/owners/${userId}/temporary-password`);
 
   admins = () => this.get<Admin[]>('admins');
   inviteAdmin = (input: { email: string; fullName: string; role: PlatformRole }) => this.post<Invited>('admins', input);

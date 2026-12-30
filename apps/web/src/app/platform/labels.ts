@@ -19,6 +19,7 @@ export const ACTION_LABEL: Record<string, string> = {
   'clinic.updated': 'platform.action.clinicUpdated',
   'clinic.subscription_changed': 'platform.action.subscriptionChanged',
   'clinic.status_changed': 'platform.action.statusChanged',
+  'clinic.owner_password': 'platform.action.ownerPassword',
   'clinic.owner_invited': 'platform.action.ownerInvited',
   'plan.created': 'platform.action.planCreated',
   'plan.updated': 'platform.action.planUpdated',

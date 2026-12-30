@@ -198,7 +198,7 @@ BEGIN
     END IF;
     IF p.temporary THEN -- never a session
         IF a.password_temporary_until <= now() THEN
-            RAISE EXCEPTION 'This temporary password has expired. Please ask your clinic for a new one.' USING ERRCODE = 'RC403', HINT = 'temporary_password_expired';
+            RAISE EXCEPTION 'This temporary password has expired. Please ask whoever gave it to you for a new one.' USING ERRCODE = 'RC403', HINT = 'temporary_password_expired';
         END IF;
         PERFORM auth.issue_token(p_account, 'new_password', p_token_hash, interval '30 minutes');
         RETURN jsonb_build_object('step', 'new_password', 'email', p.email, 'fullName', p.full_name);

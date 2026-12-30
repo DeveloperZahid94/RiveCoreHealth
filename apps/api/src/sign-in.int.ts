@@ -96,6 +96,31 @@ it('onboards a clinic; the owner accepts, signs in and stays signed in', async (
   expect((await post('/auth/staff/refresh', undefined, { cookie: cookieOf(refreshed) })).status).toBe(204);
 });
 
+it('adds a clinic whose owner starts with a temporary password', async () => {
+  const mails = t.mails.length, owner = `hand-${run}@example.test`;
+  const created = await post('/platform/clinics', {
+    name: `Test Hand ${run}`, slug: `${TEST_SLUG}hand-${run}`, categories: ['dental'], planCode: 'clinic', trialDays: 14, currency: 'USD', theme: 'teal',
+    branchName: 'Main', timezone: 'UTC', ownerName: 'Hanna Hand', ownerEmail: owner, firstSignIn: 'password',
+  }, { token: admin });
+  expect(created.status).toBe(201);
+  const { id, temporary } = await created.json(), at = `/platform/clinics/${id}`;
+  const detail = async () => (await t.request('GET', `/api/v1${at}`, admin)).json();
+  const [{ id: person, status, temporaryUntil }] = (await detail()).owners;
+  expect([status, Math.round((Date.parse(temporaryUntil) - Date.parse(temporary.until)) / 1000)]).toEqual(['invited', 0]);
+  // Lost: a new one, which ends the first.
+  const again = await (await post(`${at}/owners/${person}/temporary-password`, {}, { token: admin })).json();
+  expect((await post('/auth/staff/sign-in', { email: owner, password: temporary.password })).status).toBe(401);
+  const first = await (await post('/auth/staff/sign-in', { email: owner, password: again.password })).json();
+  expect(first).toMatchObject({ step: 'new_password', email: owner });
+  const set = await post('/auth/staff/set-password', { token: first.challenge, password: PASSWORD });
+  expect((await set.json()).step).toBe('signed_in');
+  // Has an own password now: the platform cannot replace it.
+  expect((await post(`${at}/owners/${person}/temporary-password`, {}, { token: admin })).status).toBe(404);
+  expect((await detail()).owners[0]).toMatchObject({ status: 'active', temporaryUntil: null });
+  expect(t.mails).toHaveLength(mails);
+  expect(t.log.join()).not.toContain(again.password);
+});
+
 it('answers the same for a wrong password, an unknown person and an unknown reset address', async () => {
   const answers = await Promise.all([email, `nobody@${run}.test`].map(async (e) => {
     const res = await post('/auth/staff/sign-in', { email: e, password: 'not the password' });

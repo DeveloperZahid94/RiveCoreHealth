@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject, resource } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, resource, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { type Theme, THEMES } from '@rivecore/contracts';
+import { type FirstSignIn, type Theme, THEMES } from '@rivecore/contracts';
 import { Alert, Field, InputDirective, LoadState } from '@rivecore/ui';
+import { TemporaryPasswordDialog } from '@rivecore/web-auth';
 import { FormState, I18n, ToastService, TranslatePipe } from '@rivecore/web-core';
 import { THEME_LABEL } from './labels';
 import { PlatformApi } from './platform-api';
@@ -13,10 +14,10 @@ const slugOf = (name: string) =>
 
 @Component({
   selector: 'rc-onboard-page',
-  imports: [Alert, Field, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TranslatePipe],
+  imports: [Alert, Field, InputDirective, LoadState, ReactiveFormsModule, RouterLink, TemporaryPasswordDialog, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './onboard.page.html',
-
+  styles: `.first label + label { margin-block-start: var(--rc-space-3); }`,
 })
 export default class OnboardPage {
   protected readonly themes = THEMES;
@@ -46,9 +47,12 @@ export default class OnboardPage {
     demo: [false],
     ownerName: ['', Validators.required],
     ownerEmail: ['', [Validators.required, Validators.email]],
+    firstSignIn: ['invitation' as FirstSignIn],
   });
   protected readonly state = new FormState(this.form);
-  private readonly value = toSignal(this.form.valueChanges, { initialValue: this.form.value });
+  private readonly temporary = viewChild.required(TemporaryPasswordDialog);
+  private added = '';
+  protected readonly value = toSignal(this.form.valueChanges, { initialValue: this.form.value });
 
   /** Kinds of clinic whose module is not in the chosen plan, for example Dental on Starter. */
   protected readonly missing = computed(() => {
@@ -70,8 +74,18 @@ export default class OnboardPage {
   protected async send(): Promise<void> {
     const created = await this.state.submit(() => this.api.onboard(this.form.getRawValue()));
     if (!created) return;
+    this.added = created.id;
+    if ('temporary' in created) {
+      const { ownerName: fullName, ownerEmail: email } = this.form.getRawValue();
+      this.temporary().open({ fullName, email }, () => Promise.resolve(created.temporary), created.temporary);
+      return;
+    }
     if (created.emailSent) this.toasts.success(this.i18n.t('platform.onboard.done', { email: this.form.getRawValue().ownerEmail }));
     else this.toasts.error(this.i18n.t('platform.emailFailed'));
-    void this.router.navigate(['/platform/clinics', created.id]);
+    this.show();
+  }
+  /** On with the clinic; for a password, after it was read. */
+  protected show(): void {
+    void this.router.navigate(['/platform/clinics', this.added]);
   }
 }

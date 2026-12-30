@@ -174,7 +174,7 @@ BEGIN
         'featureOverrides', (SELECT coalesce(jsonb_object_agg(feature_code, enabled), '{}') FROM core.tenant_features WHERE tenant_id = t.id),
         'usage', auth.usage_of(t.id),
         'owners', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'fullName', u.full_name, 'email', u.email, 'status', u.status,
-                                                                'lastSignInAt', a.last_sign_in_at) ORDER BY u.created_at), '[]')
+                                                                'lastSignInAt', a.last_sign_in_at, 'temporaryUntil', a.password_temporary_until) ORDER BY u.created_at), '[]')
                      FROM core.users u JOIN core.user_roles r ON r.tenant_id = u.tenant_id AND r.user_id = u.id AND r.role_code = 'owner'
                      LEFT JOIN auth.accounts a ON a.user_id = u.id
                     WHERE u.tenant_id = t.id AND u.archived_at IS NULL))
@@ -228,10 +228,10 @@ BEGIN
     INSERT INTO core.users (tenant_id, email, full_name) VALUES (v_tenant, v_email, btrim(p_data ->> 'ownerName')) RETURNING id INTO v_user;
     INSERT INTO core.user_roles (tenant_id, user_id, role_code) VALUES (v_tenant, v_user, 'owner');
     INSERT INTO auth.accounts (user_id) VALUES (v_user) RETURNING id INTO v_account;
-    PERFORM auth.issue_token(v_account, 'invitation', p_invitation, interval '7 days');
+    IF p_invitation IS NOT NULL THEN PERFORM auth.issue_token(v_account, 'invitation', p_invitation, interval '7 days'); END IF; -- without: a temporary password follows
     IF v_demo THEN PERFORM auth.fill_demo(v_tenant, v_user); END IF; -- invented people and a past to report on (SA-15)
     PERFORM auth.platform_log('clinic.created', 'tenant', v_tenant, p_data - 'ownerName' - 'ownerEmail', v_tenant);
-    RETURN jsonb_build_object('id', v_tenant, 'email', v_email, 'fullName', btrim(p_data ->> 'ownerName'), 'organisation', btrim(p_data ->> 'name'));
+    RETURN jsonb_build_object('id', v_tenant, 'ownerId', v_user, 'email', v_email, 'fullName', btrim(p_data ->> 'ownerName'), 'organisation', btrim(p_data ->> 'name'));
 EXCEPTION WHEN unique_violation THEN
     GET STACKED DIAGNOSTICS v_constraint = CONSTRAINT_NAME;
     IF v_constraint = 'users_email_uq' THEN
@@ -312,6 +312,24 @@ BEGIN
     PERFORM auth.issue_token(p.account_id, 'invitation', p_invitation, interval '7 days');
     PERFORM auth.platform_log('clinic.owner_invited', 'user', p_user, '{}', p_tenant);
     RETURN jsonb_build_object('email', p.email, 'fullName', p.full_name, 'organisation', p.organisation);
+END $$;
+
+-- A password handed over instead of the email (CS-5). Only while the owner has none of their own: after that it
+-- would open a clinic without its consent (SA-9). It ends the open links and works for 7 days.
+CREATE OR REPLACE FUNCTION plat.owner_temporary_password(p_tenant uuid, p_user uuid, p_password_hash text) RETURNS timestamptz
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE v_account uuid; v_until timestamptz := now() + interval '7 days';
+BEGIN
+    PERFORM auth.require_admin('super_admin');
+    SELECT p.account_id INTO v_account FROM auth.people p WHERE p.realm = 'staff' AND p.tenant_id = p_tenant AND p.subject_id = p_user AND p.status = 'invited'
+       AND EXISTS (SELECT 1 FROM core.user_roles r WHERE r.tenant_id = p_tenant AND r.user_id = p_user AND r.role_code = 'owner');
+    IF NOT FOUND THEN RAISE EXCEPTION 'This owner has their own password already. "Forgot password" on the sign-in page gives them a new one.' USING ERRCODE = 'RC404', HINT = 'not_found'; END IF;
+    UPDATE auth.accounts SET password_hash = p_password_hash, password_temporary_until = v_until, password_changed_at = now(), failed_count = 0, locked_until = NULL WHERE id = v_account;
+    UPDATE auth.one_time_tokens SET used_at = now() WHERE account_id = v_account AND used_at IS NULL;
+    PERFORM auth.platform_log('clinic.owner_password', 'user', p_user, '{}', p_tenant);
+    RETURN v_until;
 END $$;
 
 -- ---- Platform admins (SA-11) ----------------------------------------------------------------

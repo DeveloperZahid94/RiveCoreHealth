@@ -168,7 +168,7 @@ test('the console looks after the platform, and a clinic is deleted only with a 
   await admin.getByRole('combobox', { name: 'Plan' }).selectOption('clinic');
   await admin.getByLabel('Currency').selectOption('USD');
   await admin.getByLabel('Full name').fill('Demi Demo');
-  await admin.getByLabel('Email').fill(`demo-${run}@example.test`);
+  await admin.getByRole('textbox', { name: 'Email' }).fill(`demo-${run}@example.test`);
   await admin.getByRole('button', { name: 'Add clinic and invite owner' }).click();
   await expect(admin.getByText('A demo clinic with invented patients.')).toBeVisible({ timeout: 30_000 });
   await sound(admin);

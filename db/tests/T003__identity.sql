@@ -55,6 +55,15 @@ BEGIN
 
     -- ---- Invitation: not usable for sign-in, in the other realm, twice, or after a newer one.
     PERFORM sys.t_ok(sys.auth_password_get('staff', 'olive@t003.test') IS NULL, 'invited person cannot sign in');
+    -- Or a temporary password, which ends the link and opens nothing but the choice of an own one.
+    PERFORM sys.t_ok(plat.owner_temporary_password(t, owner_id, '$argon2id$given') = now() + interval '7 days', 'works for 7 days');
+    PERFORM sys.t_ok(plat.tenant_get(t) #>> '{owners,0,temporaryUntil}' IS NOT NULL AND plat.tenant_get(t) #>> '{owners,0,status}' = 'invited', 'the console says so');
+    PERFORM sys.t_fails(format('SELECT sys.auth_link_get(''staff'', %L)', sys.t_h('i1')), 'link_expired');
+    PERFORM sys.t_ok(sys.auth_begin((sys.auth_password_get('staff', 'olive@t003.test') ->> 'accountId')::uuid, sys.t_h('t1'), NULL) ->> 'step' = 'new_password', 'an own password first');
+    PERFORM sys.t_fails(format('SELECT plat.owner_temporary_password(%L, %L, ''$argon2id$x'')', gen_random_uuid(), owner_id), 'not_found');
+    PERFORM set_config('app.platform_admin_id', '00000000-0000-7000-8000-0000000000c3', true);
+    PERFORM sys.t_fails(format('SELECT plat.owner_temporary_password(%L, %L, ''$argon2id$x'')', t, owner_id), 'permission_denied');
+    PERFORM set_config('app.platform_admin_id', root, true);
     PERFORM plat.owner_invite(t, owner_id, sys.t_h('i2'));
     PERFORM sys.t_fails(format('SELECT sys.auth_link_get(''staff'', %L)', sys.t_h('i1')), 'link_expired');
     PERFORM sys.t_fails(format('SELECT sys.auth_link_get(''platform'', %L)', sys.t_h('i2')), 'link_expired');
@@ -62,6 +71,7 @@ BEGIN
     acc := sys.auth_password_set('staff', sys.t_h('i2'), '$argon2id$one');
     PERFORM sys.t_fails(format('SELECT sys.auth_password_set(''staff'', %L, ''$argon2id$two'')', sys.t_h('i2')), 'link_expired');
     PERFORM sys.t_fails(format('SELECT plat.owner_invite(%L, %L, %L)', t, owner_id, sys.t_h('i3')), 'not_found');
+    PERFORM sys.t_fails(format('SELECT plat.owner_temporary_password(%L, %L, ''$argon2id$x'')', t, owner_id), 'not_found'); -- has an own one: nobody takes the account over
 
     -- ---- Staff sign-in and rotation.
     r := sys.auth_begin(acc, sys.t_h('r1'), 'Test browser');

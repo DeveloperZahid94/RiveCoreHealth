@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { heading, newClinic, openPage, openFromMenu, openTab, PASSWORD, sound } from './helpers';
+import { heading, newAdmin, newClinic, openPage, openFromMenu, openTab, PASSWORD, sound } from './helpers';
 
 // Somebody without email at hand: the clinic hands over a password, and the person has to choose their own.
 test('a person is added with a temporary password and chooses their own', async ({ page, browser }) => {
@@ -107,4 +107,50 @@ test('a person is added with a temporary password and chooses their own', async 
   await page.getByRole('button', { name: 'Add service' }).click();
   await expect(page.getByLabel('Price (INR)')).toBeVisible();
   await sound(page);
+});
+
+// A new clinic whose owner gets the password by hand, not by email.
+test('the Super Admin adds a clinic and hands its owner a temporary password', async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const run = await newClinic(page), { admin } = await newAdmin(browser, page, run), email = `hanna-${run}@example.test`;
+  await admin.goto('/platform/clinics/new');
+  await admin.getByLabel('Clinic name').fill(`Hand ${run}`);
+  await admin.getByLabel('Web address').fill(`test-hand-${run}`);
+  await admin.getByLabel('Dental').check();
+  await admin.getByRole('combobox', { name: 'Plan' }).selectOption('clinic');
+  await admin.getByLabel('Currency').selectOption('USD');
+  await admin.getByLabel('Full name').fill('Hanna Hand');
+  await admin.getByRole('textbox', { name: 'Email' }).fill(email);
+  await admin.getByRole('radio', { name: 'Give a temporary password' }).check();
+  await sound(admin);
+  await admin.getByRole('button', { name: 'Add clinic', exact: true }).click();
+  const dialog = admin.getByRole('dialog', { name: 'Temporary password' });
+  await expect(dialog.getByText(email)).toBeVisible();
+  await sound(admin);
+  const lost = await dialog.locator('code').innerText();
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await heading(admin, `Hand ${run}`);
+  await expect(admin.getByText(/Works until/)).toBeVisible();
+  await sound(admin);
+  // ---- Lost: another one.
+  await admin.getByRole('button', { name: 'Give a temporary password' }).click();
+  await dialog.getByRole('button', { name: 'Make the password' }).click();
+  await expect(dialog.locator('code')).toBeVisible();
+  await expect(dialog.locator('code')).not.toHaveText(lost);
+  const password = await dialog.locator('code').innerText();
+  await dialog.getByRole('button', { name: 'Done' }).click();
+
+  const hanna = await (await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: page.viewportSize() })).newPage();
+  await hanna.goto('/login');
+  await hanna.getByLabel('Email').fill(email);
+  await hanna.getByRole('textbox', { name: 'Password' }).fill(password);
+  await hanna.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await heading(hanna, 'Choose your own password');
+  await hanna.getByLabel('New password').fill(PASSWORD);
+  await hanna.getByRole('button', { name: 'Save and sign in' }).click();
+  await expect(hanna.getByRole('heading', { name: `Set up Hand ${run}` })).toBeVisible();
+  // ---- The account is the owner's now: the console offers no password any more.
+  await admin.reload();
+  await expect(admin.getByText(email)).toBeVisible();
+  await expect(admin.getByRole('button', { name: 'Give a temporary password' })).toHaveCount(0);
 });

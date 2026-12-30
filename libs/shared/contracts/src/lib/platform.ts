@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { usageFields } from './administration';
 import { FEATURES, PLATFORM_ROLES, TENANT_STATUSES, THEMES } from './codes';
+import { firstSignInSchema } from './setup';
 
 const name = z.string().trim().min(2).max(120);
 const limit = z.number().int().min(1).max(10_000_000);
@@ -68,6 +69,7 @@ export const clinicOnboardSchema = z.object({
   timezone: z.string().min(1).max(64),
   ownerName: z.string().trim().min(1).max(120),
   ownerEmail: z.email().max(254),
+  firstSignIn: firstSignInSchema,
   /** Filled with invented people and removed after 30 days. */
   demo: z.boolean().default(false),
 });
@@ -100,6 +102,7 @@ export const clinicDetailSchema = z.object({
   usage: z.object(usageFields),
   owners: z.array(z.object({
     id: z.uuid(), fullName: z.string(), email: z.string(), status: z.enum(['invited', 'active', 'disabled']), lastSignInAt: z.string().nullable(),
+    /** Has not chosen an own password yet. */ temporaryUntil: z.string().nullable(),
   })),
 });
 export type ClinicDetail = z.infer<typeof clinicDetailSchema>;

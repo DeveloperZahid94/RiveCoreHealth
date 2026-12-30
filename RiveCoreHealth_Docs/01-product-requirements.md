@@ -122,7 +122,7 @@ Requirement IDs are used in the delivery plan and in test names.
 
 | ID | Requirement |
 |---|---|
-| SA-1 | Onboard a tenant: clinic details, categories, plan, first branch with time zone and currency, owner invitation |
+| SA-1 | Onboard a tenant: clinic details, categories, plan, first branch with time zone and currency. The owner gets an email invitation or a temporary password. The console can make a new one only until the owner has a password of their own |
 | SA-2 | Suspend, reactivate and close a tenant. Suspension blocks staff and portal sign-in at once and shows a clear notice |
 | SA-3 | Delete a tenant only after a verified backup download (two-step, checksum-confirmed) |
 | SA-4 | Manage plans: included modules and limits (branches, staff users, storage) |

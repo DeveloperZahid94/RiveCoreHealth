@@ -5,6 +5,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, type ValidatorFn, Validato
 import { Router, RouterLink } from '@angular/router';
 import type { FirstSignIn, ModuleCode, Person, PersonModule, Role } from '@rivecore/contracts';
 import { Alert, Field, Icon, InputDirective, LoadState, TableCards } from '@rivecore/ui';
+import { TemporaryPasswordDialog } from '@rivecore/web-auth';
 import { ApiError, FormState, I18n, protectUnsaved, TranslatePipe } from '@rivecore/web-core';
 import { type Access, ClinicApi } from '../clinic-api';
 import { ClinicStore } from '../clinic.store';
@@ -14,7 +15,6 @@ import { PrivateImage } from '../private-image';
 import { PersonEnd, type PersonStep } from './person-end';
 import { MODULE_LABEL, MODULE_TEXT, PERSON_LABEL } from './person-label';
 import { AMOUNT, injectNotices, orNull, refill, toggle } from './shared';
-import { TemporaryPasswordDialog } from './temporary-password';
 
 /** A service this person offers, with their own fee; '' = the service's price. */
 interface Offer {
@@ -149,7 +149,7 @@ export default class PersonPage {
       if (!added) return;
       if ('temporary' in added) {
         this.added = added.id;
-        this.temporary().open({ id: added.id, fullName: data.fullName, email }, added.temporary);
+        this.temporary().open({ fullName: data.fullName, email }, () => this.api.temporaryPassword(added.id), added.temporary);
         return;
       }
       this.notices.invited(added.emailSent, email);
@@ -160,7 +160,7 @@ export default class PersonPage {
   protected expired = (until: string) => Date.parse(until) <= Date.now();
   private added = '';
   protected givePassword(p: Person): void {
-    this.temporary().open(p);
+    this.temporary().open(p, () => this.api.temporaryPassword(p.id));
   }
   /** The password was read; on with the person. */
   protected given(): void {

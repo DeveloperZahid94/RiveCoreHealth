@@ -33,7 +33,7 @@ import { MODULE_LABEL, PERSON_LABEL } from './person-label';
               <tr>
                 <th scope="row">{{ p.fullName }}<br /><span class="rc-muted email">{{ p.email }}</span></th>
                 <td>{{ roles(p) }}@for (m of p.modules; track m.code) {<br /><span class="rc-muted">{{ (m.on ? 'staff.module.with' : 'staff.module.without') | t: { module: (moduleLabel[m.code] | t) } }}</span>}</td><td>{{ (p.practitioner?.active ? 'staff.yes' : 'staff.no') | t }}</td>
-                <td><span class="rc-badge" [class.rc-badge-success]="p.status === 'active'" [class.rc-badge-info]="p.status === 'invited'">{{ label[p.status] | t }}</span>@if (p.temporaryUntil) {<br /><span class="rc-muted">{{ 'staff.temporary.title' | t }}</span>}</td>
+                <td><span class="rc-badge" [class.rc-badge-success]="p.status === 'active'" [class.rc-badge-info]="p.status === 'invited'">{{ label[p.status] | t }}</span>@if (p.temporaryUntil) {<br /><span class="rc-muted">{{ 'auth.temporary.title' | t }}</span>}</td>
                 <td>{{ p.lastSignInAt | date: 'd MMM y' }}</td>
                 <td><div class="acts"><a class="rc-btn" [routerLink]="['/settings/staff', p.id]" [attr.aria-label]="'staff.openLabel' | t: { name: p.fullName }">{{ 'staff.open' | t }}</a>
                   @if (p.id !== store.clinic()?.user?.id) {

@@ -171,6 +171,7 @@ export const ACTION_LABEL: Record<string, string> = {
   'clinic.subscription_changed': 'staff.log.clinicSubscriptionChanged',
   'clinic.status_changed': 'staff.log.clinicStatusChanged',
   'clinic.payment_recorded': 'staff.log.clinicPaymentRecorded',
+  'clinic.owner_password': 'staff.log.clinicOwnerPassword',
   'clinic.owner_invited': 'staff.log.clinicOwnerInvited',
   'clinic.restored': 'staff.log.clinicRestored',
   'clinic.backup_started': 'staff.log.clinicBackupStarted',
