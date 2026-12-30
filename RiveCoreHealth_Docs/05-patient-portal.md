@@ -19,6 +19,8 @@ The portal is the `/c/:slug` area of the one Angular app. It is a separate lazy 
 | PP-12 | Download a prescription as a PDF file, and any X-ray or document the clinic has released, at any time: from "My page", from the visit it belongs to, or from Records |
 | PP-13 | Answer the clinic's own questions while booking (section 5.3) |
 | PP-14 | Review a visit after it. The clinic decides what appears on its website (section 5.12) |
+| PP-15 | See photos and videos of the clinic's work on its website (section 5.11) |
+| PP-16 | Choose light or dark colours |
 | PP-10 | Online payment *(later)* |
 
 ## 5.2 Addresses and branding
@@ -156,7 +158,7 @@ The public page of a clinic is a website. The platform offers templates, a clini
 | Word | Meaning |
 |---|---|
 | Design | How a page is built. In code: `smile` (3D, for dental clinics) and `simple` (one clear page, for every kind) |
-| Look | Its colours: `pearl` (ink blue), `midnight` (dark with gold), `mint` (emerald), `rose` (plum). Booking and the patient's own pages wear the same ones |
+| Look | Its colours, each in light and in dark: `pearl` (ink blue), `midnight` (starts dark, with gold; light it is Pearl), `mint` (emerald), `rose` (plum). Booking and the patient's own pages wear the same ones |
 | Template | A design, a look and words under a name, for one kind of clinic or for all. In the database, edited in the console |
 
 **Who decides what**
@@ -167,12 +169,29 @@ The public page of a clinic is a website. The platform offers templates, a clini
 
 A change shows within a minute, because the public page is cached that long.
 
-**The design `smile`**: tooth under glass that opens; treatments with search; scan of a tooth that becomes a smile; before and after with a handle; three promises; team; places and hours; a golden smile that asks to book.
+**The design `smile`**: tooth under glass that opens; treatments with search; scan of a tooth that becomes a smile; before and after with a handle; three promises; about us; team; places and hours; a golden smile that asks to book.
+
+**On a phone** the headline, the button and the tooth fit the first screen. Promises and the team are compact rows. A bar at the bottom (call, directions, book) comes when the first button is out of sight.
+
+**Light or dark.** A sun or moon in the bar on top switches the website, booking and the patient's own pages. The choice stays on the device (section 7.6).
+
+**About us** (part `about`): the clinic's own heading, text and picture, and facts counted from its data: treatments, people, days open, places. "Meet the team" leads to the team.
+
+**Our work** (part `work`, on both designs): photos and videos of the clinic, added under Settings, Website, Our work, by who may change settings, or by the Super Admin for the clinic. They choose the order and write what each one shows. The part appears once there is something in it. Visitors see all, only photos or only videos, and open one large.
+
+| Rule for videos | |
+|---|---|
+| Kind and size | MP4 or MOV up to 60 MB; 40 photos and videos on the page, 20 videos for each clinic |
+| What plays everywhere | H.264, AV1 or VP9. HEVC, which iPhones record as "High Efficiency", is refused with words that say what to do: Settings, Camera, Formats, Most Compatible |
+| Cleaned | The API checks the content, not the name, and overwrites place, device, times and hidden tracks (`cleanVideo`). The picture itself is not encoded again |
+| Still picture | The browser that adds the video makes it (`stillOf`). Without one the page shows a dark tile with a play sign |
+| Shown | In parts (`Range`), only while it is on the page; it starts when a visitor taps it |
 
 The logo leads to the website, everywhere: in the staff area, where it opens in a new tab, on the sign-in pages and in the portal.
 
 **Rules**
 
+- A photo or video of a patient needs their written consent for publishing. The editor says so where files are added.
 - Pictures are re-encoded, so that no location stays in them, and each needs words for people who cannot see it.
 - Facts come only from the clinic's own data. No invented reviews, numbers or awards: reviews are those of section 5.12. "Before and after" is a drawing and says so.
 - Everything can be read and used without 3D. Each scene starts as a picture; the 3D code loads when the scene comes into view, and a device that is slow or has no graphics chip keeps the picture.
@@ -185,7 +204,7 @@ The logo leads to the website, everywhere: in the staff area, where it opens in 
 | To add | Do this |
 |---|---|
 | A template | In the console. No release |
-| A look | `SITE_LOOKS` in the contracts, `looks.scss`, a name in `site-words.ts`, then `node tools/models/make-previews.mjs` |
+| A look | `SITE_LOOKS` in the contracts, `looks.scss` in light and in dark, a name in `site-words.ts`, then `node tools/models/make-previews.mjs` |
 | A design | `SITE_DESIGNS`, the check in `core.site_templates` (new migration), a page beside `smile.page.ts`, a case in `start.page.ts`, a name and a preview |
 
 ## 5.12 Reviews

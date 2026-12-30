@@ -40,6 +40,8 @@ A walk-in patient skips steps 1 and 2. A clinic without a pharmacy stops at the 
 | Part | What it does | Example |
 |---|---|---|
 | **Website** | A public page for the clinic, from a template of the platform | A dental clinic chooses "Midnight Dental", writes its own headline, and visitors book from the page with the 3D tooth |
+| **Our work** | Photos and videos of the clinic on its website, with a sentence for each | The owner adds a video of the new treatment room under Settings, Website, **Our work**, writes "Our new room" and saves |
+| **Light or dark** | A sun or moon switches the colours. Each device remembers its own | A dentist works in the dark colours in the evening; the computer at reception stays light |
 | **QR poster** | A page for the wall, made under Settings. Its code opens the clinic's website | A patient in the waiting room scans it, and books the next visit on their phone |
 | **Patients** | One record for each person: contacts, allergies, documents, history | Reception types a phone number that already exists, and the system warns of a possible duplicate |
 | **Appointments** | Calendar, queue, reminders, recalls | Two people try to book Dr. Khan at 10:00. The second is told the time is taken |

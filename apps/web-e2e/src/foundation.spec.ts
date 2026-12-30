@@ -83,10 +83,10 @@ test('every component passes contrast and accessibility in all themes and modes'
     for (const theme of ['teal', 'indigo', 'forest']) {
       await page.getByRole('button', { name: theme }).click();
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
+      await expect(page.locator('html')).toHaveCSS('color-scheme', mode);
       await accessible(page);
     }
-    await page.getByRole('button', { name: 'Dark mode' }).click();
+    await page.getByRole('button', { name: mode === 'light' ? 'Dark colours' : 'Light colours' }).first().click();
   }
 });
 

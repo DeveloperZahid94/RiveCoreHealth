@@ -37,6 +37,6 @@ export default class WebsitePage {
       await this.api.saveSettings('site', this.version, site);
       await this.api.refreshSite(this.store.clinic()?.slug ?? '');
     },
-    pictures: this.api.sitePictures, upload: this.api.addSitePicture, describe: this.api.describeSitePicture, remove: this.api.removeSitePicture, picture: this.api.sitePicture,
+    pictures: this.api.sitePictures, upload: this.api.addSitePicture, uploadVideo: this.api.addSiteVideo, poster: this.api.addSitePoster, describe: this.api.describeSitePicture, remove: this.api.removeSitePicture, picture: this.api.sitePicture,
   };
 }

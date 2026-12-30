@@ -149,6 +149,7 @@ The contract for each function (parameters, return shape, permission, errors) is
 | GET | `/staff/setup` | First-run checklist, counted from the data |
 | GET / PUT | `/staff/settings`, `/staff/settings/:section` | Clinic settings |
 | GET | `/staff/site-templates` | Website templates this clinic may choose; the choice is saved as settings section `site` |
+| POST | `/staff/site-videos`, `/staff/site-pictures/:id/poster` | A video for the website, and its still picture. The console has the same under `/platform/clinics/:id` |
 | PUT | `/staff/branches/:id/hours` | Opening hours and holidays |
 | GET / POST | `/staff/services` | List, add; `PUT /staff/services/:id` changes one |
 | GET / POST | `/staff/people` | List; add with `firstSignIn`: `invitation` or `password`; `PUT /staff/people/:id` changes access |

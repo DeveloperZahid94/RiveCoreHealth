@@ -63,5 +63,7 @@
   "app.stopped.title": "Closed for maintenance",
   "app.stars": "{n} of 5 stars",
   "app.messages.note": "Only for our team",
-  "app.messages.support": "RiveCoreHealth"
+  "app.messages.support": "RiveCoreHealth",
+  "app.toDark": "Dark colours",
+  "app.toLight": "Light colours"
 }

@@ -38,6 +38,8 @@ export default class ClinicWebsitePage {
     },
     pictures: async () => (await this.api.website(this.id())).pictures,
     upload: (file) => this.api.addSitePicture(this.id(), file),
+    uploadVideo: (file) => this.api.addSiteVideo(this.id(), file),
+    poster: (video, picture) => this.api.addSitePoster(this.id(), video, picture),
     describe: (picture, alt) => this.api.describeSitePicture(this.id(), picture, alt),
     remove: (picture) => this.api.removeSitePicture(this.id(), picture),
     picture: (picture) => this.api.sitePicture(this.id(), picture),

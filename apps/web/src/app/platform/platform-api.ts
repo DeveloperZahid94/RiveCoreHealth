@@ -88,6 +88,8 @@ export class PlatformApi {
   website = (clinic: string) => this.get<ClinicSiteData>(`clinics/${clinic}/website`);
   saveWebsite = (clinic: string, version: number, site: SiteSettings) => this.put(`clinics/${clinic}/website`, { version, ...site });
   addSitePicture = (clinic: string, file: File) => firstValueFrom(this.http.post<{ id: string }>(`${API_BASE}/platform/clinics/${clinic}/site-pictures`, file, { headers: { 'content-type': 'application/octet-stream' } }));
+  addSiteVideo = (clinic: string, file: File) => firstValueFrom(this.http.post<{ id: string }>(`${API_BASE}/platform/clinics/${clinic}/site-videos`, file, { headers: { 'content-type': 'application/octet-stream' } }));
+  addSitePoster = (clinic: string, video: string, picture: Blob) => firstValueFrom(this.http.post(`${API_BASE}/platform/clinics/${clinic}/site-pictures/${video}/poster`, picture, { headers: { 'content-type': 'application/octet-stream' } }));
   sitePicture = (clinic: string, id: string) => firstValueFrom(this.http.get(`${API_BASE}/platform/clinics/${clinic}/site-pictures/${id}`, { responseType: 'blob' }));
   describeSitePicture = (clinic: string, id: string, alt: string) => this.put(`clinics/${clinic}/site-pictures/${id}`, { alt });
   removeSitePicture = (clinic: string, id: string) => firstValueFrom(this.http.delete(`${API_BASE}/platform/clinics/${clinic}/site-pictures/${id}`));

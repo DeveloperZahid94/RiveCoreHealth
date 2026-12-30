@@ -267,7 +267,7 @@ AS $$
         "security": {"idleMinutes": 30, "twoStepRoles": [], "supportBy": "owner", "oneDevice": true},
         "booking":  {"slotMinutes": 15, "reminderHours": [24], "emails": true, "whatsapp": true, "recallEmails": false, "daySheet": false, "noShow": false},
         "portal":   {"open": false, "approval": false, "prices": false, "noticeHours": 2, "daysAhead": 60, "cancelHours": 24, "dailyLimit": 2, "guardianAge": 18, "policy": null},
-        "site":     {"template": null, "look": null, "team": true, "texts": {}, "sections": [], "blocks": [], "pictures": {}},
+        "site":     {"template": null, "look": null, "team": true, "texts": {}, "sections": [], "blocks": [], "pictures": {}, "work": []},
         "paper":    {"design": "classic", "color": "teal", "teeth": true, "plan": true, "prices": true},
         "clinical": {"backdateHours": 48, "rxValidDays": 30, "prescriptionNote": null},
         "billing":  {"discountLimit": 10, "taxesIncluded": false, "invoiceNote": null},

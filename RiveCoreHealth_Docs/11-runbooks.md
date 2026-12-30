@@ -26,6 +26,7 @@ You need one Linux server with Docker, an encrypted disk, 4 GB of memory or more
    - bring TLS, and send port 80 to 443;
    - speak **HTTP/2** to browsers: each open tab keeps one connection for live updates, and HTTP/1.1 allows only six in all;
    - pass the caller's address in `X-Forwarded-For`, and not accept one from outside;
+   - take uploads of **62 MB** on the two addresses for website videos, as in `deploy/nginx.conf.template`, and send the headers of `deploy/security-headers.conf` (`media-src` lets the videos play);
    - not buffer `/api/v1/staff/branches/*/live`, and allow an answer to take **620 seconds**: deleting a very large clinic takes minutes.
 6. First Super Admin: `dc run --rm ops node tools/platform/create-admin.mjs --email you@example.com --name "Your Name"`. It prints a link that works once.
 7. Set up the backup (11.4) and run the first drill **before the first real patient**.

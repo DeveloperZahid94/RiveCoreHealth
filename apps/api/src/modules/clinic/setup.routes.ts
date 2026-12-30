@@ -11,7 +11,7 @@ import { limiter } from '../../common/rate-limit';
 import type { Call, Database } from '../../infrastructure/database/db';
 import type { FileStore } from '../../infrastructure/files/file-store';
 import { sendFile, type StoredFile } from '../../infrastructure/files/send-file';
-import { pictureBody, takeSitePicture } from '../../infrastructure/files/site-picture';
+import { pictureBody, takeSitePicture, takeSiteVideo, videoBody } from '../../infrastructure/files/site-picture';
 
 /** How the clinic works: settings, opening hours, rooms, services, taxes, payment methods. */
 export function setupRoutes(db: Database, files: FileStore) {
@@ -33,6 +33,12 @@ export function setupRoutes(db: Database, files: FileStore) {
   router.get('/site-pictures', async (req, res) => void res.json(sitePictureSchema.array().parse(await run(req, (call) => call('app.site_picture_list', false)))));
   router.post('/site-pictures', uploads, allowed, pictureBody, (req, res) => takeSitePicture(files, tenantContext(req).tenantId, req, res, (id, mime, size, sha256, save) =>
     run(req, async (call) => { await call('app.site_picture_add', id, mime, size, sha256); await save(); })));
+  router.post('/site-videos', uploads, allowed, videoBody, (req, res) => takeSiteVideo(files, tenantContext(req).tenantId, req, res, (id, mime, size, sha256, save) =>
+    run(req, async (call) => { await call('app.site_picture_add', id, mime, size, sha256); await save(); })));
+  router.post('/site-pictures/:id/poster', uploads, allowed, pictureBody, (req, res) => {
+    const video = idParam(req);
+    return takeSitePicture(files, tenantContext(req).tenantId, req, res, (id, mime, size, sha256, save) => run(req, async (call) => { await call('app.site_poster_add', video, id, mime, size, sha256); await save(); }));
+  });
   router.get('/site-pictures/:id', async (req, res) => {
     const id = idParam(req);
     await send(req, res, await run(req, (call) => call<StoredFile | null>('app.site_picture_get', id)));

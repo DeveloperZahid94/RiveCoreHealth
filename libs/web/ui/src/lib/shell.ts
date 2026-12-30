@@ -6,6 +6,7 @@ import { AREA_AUTH, TranslatePipe } from '@rivecore/web-core';
 import { Avatar } from './avatar';
 import { Icon, type IconName } from './icon';
 import { IdleDialog } from './idle-dialog';
+import { ModeButton } from './mode-button';
 
 export interface NavItem {
   /** Language-file key. */
@@ -36,7 +37,7 @@ function media(query: string): Signal<boolean> {
 /** Frame of the staff and platform areas: side navigation; on a tablet a narrow one, on a phone a drawer and a bar under the thumb. Inputs come from route data. */
 @Component({
   selector: 'rc-shell',
-  imports: [Avatar, Icon, IdleDialog, NgComponentOutlet, RouterLink, RouterLinkActive, RouterOutlet, TranslatePipe],
+  imports: [Avatar, Icon, IdleDialog, ModeButton, NgComponentOutlet, RouterLink, RouterLinkActive, RouterOutlet, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(keydown.escape)': 'closeMenu()', '[class.rail]': 'rail()' },
   template: `
@@ -49,6 +50,7 @@ function media(query: string): Signal<boolean> {
       </button>
       <span class="area">{{ areaNow() | t }}</span>
       @if (tools(); as t) {<div class="tools"><ng-container *ngComponentOutlet="t" /></div>}
+      <rc-mode-button class="mode" />
       @if (auth && auth.session(); as s) {
         <a class="rc-btn rc-btn-quiet person" [routerLink]="auth.base + '/account'" [attr.aria-label]="'app.account' | t: { name: s.user.fullName }">
           <rc-avatar [name]="s.user.fullName" /><span>{{ s.user.fullName }}</span></a>
@@ -65,6 +67,7 @@ function media(query: string): Signal<boolean> {
           <rc-icon [name]="item.icon" /><span>{{ item.label | t }}</span>
         </a>
       }
+      <rc-mode-button class="in" [named]="true" />
     </nav>
     <main #main id="main" tabindex="-1">@if (notices(); as n) {<ng-container *ngComponentOutlet="n" />}<router-outlet /></main>
     @if (!open() && thumb().length > 1) {
@@ -84,7 +87,7 @@ function media(query: string): Signal<boolean> {
     .area { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
     .tools { flex: none; margin-inline-start: auto; }
     .person { gap: var(--rc-space-2); min-inline-size: 0; margin-inline-start: auto; padding-inline: var(--rc-space-2); }
-    .tools + .person { margin-inline-start: 0; }
+    .mode { margin-inline-start: auto; color: var(--rc-text-muted); } .tools + .mode, .mode + .person { margin-inline-start: 0; } .in { display: none; }
     .person span { overflow: hidden; max-inline-size: 16ch; text-overflow: ellipsis; white-space: nowrap; }
     .out { flex: none; color: var(--rc-text-muted); }
     /* In the toolbar, its lines above the left edge of the page. */
@@ -120,6 +123,7 @@ function media(query: string): Signal<boolean> {
       .brand { inline-size: auto; margin: 0; padding-inline: var(--rc-space-2); background: none; } .brand:focus-visible { outline-color: var(--rc-brand); } .brand strong { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; clip-path: inset(50%); } .brand svg { inline-size: 1.875rem; block-size: 1.875rem; } rect { fill: var(--rc-side); }
       .area { flex: 1; margin-inline-start: var(--rc-space-1); }
       .person { flex: none; inline-size: var(--rc-target); padding: 0; } .person rc-avatar { inline-size: 2rem; block-size: 2rem; } .person span { position: absolute; inline-size: 1px; block-size: 1px; clip-path: inset(50%); }
+      .mode { display: none; } .in { display: flex; margin-block-start: var(--rc-space-3); padding-block-start: var(--rc-space-3); border-block-start: 1px solid var(--rc-side-raised); color: var(--rc-side-text); } .tools + .mode + .person { margin-inline-start: 0; }
       #rc-nav { display: none; } #rc-nav.open { display: flex; padding-block: var(--rc-space-4); }
       main { padding: var(--rc-space-4) var(--rc-space-3) calc(var(--rc-space-6) + var(--rc-thumb, 0px) + env(safe-area-inset-bottom)); }
       .rc-thumb-bar { display: flex; position: fixed; z-index: 15; inset-inline: 0; inset-block-end: 0; padding: 4px 2px calc(4px + env(safe-area-inset-bottom)); background: var(--rc-surface-raised); border-block-start: 1px solid var(--rc-border); box-shadow: 0 -4px 16px rgb(23 33 43 / 0.06); }

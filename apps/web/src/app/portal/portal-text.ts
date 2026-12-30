@@ -92,6 +92,8 @@ export const hoursOf = (b: PublicBranch) => weekOf(b).reduce<{ from: string; to:
   else lines.push({ from: d.label, to: null, hours: d.hours });
   return lines;
 }, []);
+/** For a face without a photo: "Dr Dana Dentist" is DD. */
+export const initials = (name: string) => { const words = name.replace(/^((dr|prof|mr|mrs|ms|miss)\.?\s+)+/i, '').split(/\s+/).filter(Boolean); return [words[0], words.length > 1 ? words.at(-1) : ''].map((w) => [...(w ?? '')][0] ?? '').join('').toUpperCase(); };
 /** Open now, by the clock of the branch: until when, or when it opens again (`day` is null for today). */
 export function openNow(b: PublicBranch, now = new Date()): { open: boolean; time: string | null; day: string | null } {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: b.timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now).map((p) => [p.type, p.value]));

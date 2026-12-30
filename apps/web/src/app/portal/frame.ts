@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, type ElementRef, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, type ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { Icon, type IconName } from '@rivecore/ui';
-import { PatientAuth, TranslatePipe } from '@rivecore/web-core';
+import { Icon, type IconName, ModeButton } from '@rivecore/ui';
+import { ColorMode, PatientAuth, TranslatePipe } from '@rivecore/web-core';
 import { filter, skip } from 'rxjs';
 import { PortalStore } from './portal.store';
 
@@ -14,15 +14,16 @@ const PAGES: { path: string; label: string; icon: IconName }[] = [
 /** Around every page of the portal: the clinic's name on top; for patients who are signed in a bar at the thumb. */
 @Component({
   selector: 'rc-portal-frame',
-  imports: [Icon, RouterLink, RouterLinkActive, RouterOutlet, TranslatePipe],
+  imports: [Icon, ModeButton, RouterLink, RouterLinkActive, RouterOutlet, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.rc-dock]': '!!auth.session()', '[class.site]': 'full()', '[attr.data-look]': "store.clinic()?.site?.design === 'simple' ? null : store.clinic()?.site?.look" },
+  host: { '[class.rc-dock]': '!!auth.session()', '[class.site]': 'full()', '[attr.data-dark]': "mode.dark() ? '' : null", '[attr.data-look]': "store.clinic()?.site?.design === 'simple' ? null : store.clinic()?.site?.look" },
   template: `
     <a class="skip" href="#main" (click)="skip($event)">{{ 'app.skip' | t }}</a>
     <div class="bar" [class.in]="auth.session()">
     @if (!full() && store.clinic(); as c) {
       <header>
         <a class="clinic" [routerLink]="store.base()">@if (c.hasLogo) {<img [src]="store.url('/logo')" alt="" />}<strong>{{ c.name }}</strong></a>
+        <rc-mode-button class="mode" />
         @if (!auth.session()) {<a class="rc-btn rc-btn-quiet" [routerLink]="store.base() + '/login'"><rc-icon name="user" />{{ 'portal.signIn' | t }}</a>}
       </header>
     }
@@ -42,7 +43,7 @@ const PAGES: { path: string; label: string; icon: IconName }[] = [
     header { display: flex; align-items: center; justify-content: space-between; gap: var(--rc-space-3); min-block-size: 56px; padding-inline: var(--rc-space-4); border-block-end: 1px solid var(--rc-border); background: var(--rc-surface-raised); }
     .clinic { display: flex; align-items: center; gap: var(--rc-space-3); min-inline-size: 0; min-block-size: var(--rc-target); color: var(--rc-text); font-size: var(--rc-text-md); text-decoration: none; }
     .clinic strong { overflow: hidden; text-overflow: ellipsis; } .clinic img { flex: none; max-inline-size: 5rem; block-size: 36px; object-fit: contain; }
-    header .rc-btn { flex: none; }
+    header .rc-btn { flex: none; } .mode { margin-inline-start: auto; }
     main { outline: none; } main.wide { max-inline-size: var(--wide); }
     nav { display: flex; justify-content: center; background: var(--rc-surface-raised); border-block-end: 1px solid var(--rc-border); }
     nav a { display: flex; align-items: center; justify-content: center; gap: var(--rc-space-2); min-block-size: var(--rc-target); padding: var(--rc-space-1) var(--rc-space-4); border-block-end: 3px solid transparent; color: var(--rc-text-muted); font-weight: 600; text-decoration: none; }
@@ -65,6 +66,7 @@ const PAGES: { path: string; label: string; icon: IconName }[] = [
 export default class PortalFrame {
   protected readonly store = inject(PortalStore);
   protected readonly auth = inject(PatientAuth);
+  protected readonly mode = inject(ColorMode);
   protected readonly pages = PAGES;
   private readonly router = inject(Router);
   private readonly path = signal(location.pathname);
@@ -77,6 +79,8 @@ export default class PortalFrame {
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
 
   constructor() {
+    effect(() => { const site = this.store.clinic()?.site; this.mode.designed.set(site?.design !== 'simple' && site?.look === 'midnight'); });
+    inject(DestroyRef).onDestroy(() => this.mode.designed.set(false));
     // A new page is announced to people who do not see it. Not the first one: the browser does that.
     const pages = this.router.events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed());
     pages.subscribe((e) => this.path.set(e.urlAfterRedirects.split(/[?#]/)[0]));

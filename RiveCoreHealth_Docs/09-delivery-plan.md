@@ -275,6 +275,8 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 
 **Who sees and does what** (EM-12, 1.8), 30 December 2026: migration V029. Reception prepares patients for the doctor; the pharmacist no longer sees the patients and bills of the clinic. A clinic that wants it otherwise ticks the module for that person.
 
+**Websites on a phone, own photos and videos, light and dark** (PP-15, PP-16, 5.11, 7.6), 31 December 2026: migration V030. Before going live: the web server's new limit for videos and the new `media-src` header ([11](11-runbooks.md)), and a look at real phones, iPhones first.
+
 ## 9.6 First ten working days
 
 1. Create the Nx workspace with the API and the one web app.

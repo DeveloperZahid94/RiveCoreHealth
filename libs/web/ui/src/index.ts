@@ -21,6 +21,7 @@ export * from './lib/tab-pages';
 export * from './lib/table-cards';
 export * from './lib/pager';
 export * from './lib/welcome';
+export * from './lib/mode-button';
 export * from './lib/reveal';
 export * from './lib/stars';
 export * from './lib/messages';

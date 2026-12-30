@@ -224,7 +224,8 @@ All styling reads tokens from `libs/web/ui/src/styles/_tokens.scss`. No hard-cod
 | `--rc-alert-clinical` | Allergies and clinical alerts only. Used nowhere else |
 
 - The default theme is a calm teal with neutral greys. It reads as clinical without the cold hospital blue.
-- Light is the default. Dark mode is supported through the same tokens.
+- Light is the default. Dark mode uses the same tokens. People switch with a sun or moon: in the bar on top (on a phone in the menu), on the sign-in pages and on the clinics' websites. `ColorMode` (`libs/web/core`) keeps the choice on the device, for all areas; `rc-mode-button` is the button. A website that is designed dark starts dark.
+- What is printed, and every paper (prescription, poster), is always light.
 - All text meets a contrast of 4.5:1; large text and interface parts meet 3:1.
 - Status is never colour alone: always an icon or a label as well.
 

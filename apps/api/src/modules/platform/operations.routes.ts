@@ -13,7 +13,7 @@ import type { SessionGuard } from '../../common/security/session-guard';
 import type { Call, Database } from '../../infrastructure/database/db';
 import type { FileStore } from '../../infrastructure/files/file-store';
 import { sendFile, type StoredFile } from '../../infrastructure/files/send-file';
-import { pictureBody, takeSitePicture } from '../../infrastructure/files/site-picture';
+import { pictureBody, takeSitePicture, takeSiteVideo, videoBody } from '../../infrastructure/files/site-picture';
 
 /** Super Admin console, second part: money, support, announcements, catalogue, operations, deletion. */
 export function operationsRoutes(db: Database, files: FileStore, guard: SessionGuard) {
@@ -136,6 +136,14 @@ export function operationsRoutes(db: Database, files: FileStore, guard: SessionG
   router.post('/clinics/:id/site-pictures', uploads, allowed, pictureBody, (req, res) => {
     const tenant = idParam(req);
     return takeSitePicture(files, tenant, req, res, (id, mime, size, sha256, save) => run(req, async (call) => { await call('plat.tenant_site_picture_add', tenant, id, mime, size, sha256); await save(); }));
+  });
+  router.post('/clinics/:id/site-videos', uploads, allowed, videoBody, (req, res) => {
+    const tenant = idParam(req);
+    return takeSiteVideo(files, tenant, req, res, (id, mime, size, sha256, save) => run(req, async (call) => { await call('plat.tenant_site_picture_add', tenant, id, mime, size, sha256); await save(); }));
+  });
+  router.post('/clinics/:id/site-pictures/:picture/poster', uploads, allowed, pictureBody, (req, res) => {
+    const tenant = idParam(req), video = picture(req);
+    return takeSitePicture(files, tenant, req, res, (id, mime, size, sha256, save) => run(req, async (call) => { await call('plat.tenant_site_poster_add', tenant, video, id, mime, size, sha256); await save(); }));
   });
   router.get('/clinics/:id/site-pictures/:picture', async (req, res) => {
     const id = idParam(req), file = picture(req);

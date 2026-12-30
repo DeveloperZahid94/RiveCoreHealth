@@ -14,7 +14,7 @@ let shot = 0;
 
 /** The bars that stay in sight cover what is scrolled half under them. axe would call that a small target, although scrolling shows it whole. */
 const barsStay = (page: Page, stay: boolean) =>
-  page.evaluate((s) => document.querySelectorAll<HTMLElement>('rc-shell > header, .rc-thumb-bar').forEach((bar) => (bar.style.position = s ? '' : 'static')), stay);
+  page.evaluate((s) => document.querySelectorAll<HTMLElement>('rc-shell > header, .rc-thumb-bar, rc-portal-frame .dock').forEach((bar) => (bar.style.position = s ? '' : 'static')), stay);
 export const accessible = async (page: Page) => {
   await barsStay(page, false);
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();

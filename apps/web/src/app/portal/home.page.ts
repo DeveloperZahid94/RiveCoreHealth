@@ -4,13 +4,15 @@ import { Icon } from '@rivecore/ui';
 import { TranslatePipe } from '@rivecore/web-core';
 import { DayPipe, mapLink, MoneyPipe, weekOf } from './portal-text';
 import { PortalStore, sitePartsOf } from './portal.store';
+import { SiteAbout } from './site/about';
 import { SiteBlockView } from './site/block';
 import { SiteReviews } from './site/reviews';
+import { SiteWorkView } from './site/work';
 
 /** A clinic's public page (PP-1): the design "simple", for every kind of clinic. */
 @Component({
   selector: 'rc-portal-home-page',
-  imports: [DayPipe, Icon, MoneyPipe, RouterLink, SiteBlockView, SiteReviews, TranslatePipe],
+  imports: [DayPipe, Icon, MoneyPipe, RouterLink, SiteAbout, SiteBlockView, SiteReviews, SiteWorkView, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (store.clinic(); as c) {
@@ -50,6 +52,8 @@ import { SiteReviews } from './site/reviews';
                 </section>
               }
             }
+            @case ('work') {<rc-site-work class="rc-card" />}
+            @case ('about') {<rc-site-about class="rc-card" [plain]="true" />}
             @case ('reviews') {<rc-site-reviews class="rc-card" />}
             @case ('contact') {
               @for (b of places(); track b.id) {

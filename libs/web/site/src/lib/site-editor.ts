@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, resource, signal, viewChild } from '@angular/core';
 import { FormGroup } from '@angular/forms';
 import {
-  SIMPLE_SECTIONS, SITE_BLOCKS, SITE_LOOKS, SITE_TEXTS, type SiteBlock, type SiteBlockKind, type SiteChoice, type SiteLook, type SitePicture, type SitePlace, type SiteSection, siteSections, type SiteSectionKey, type SiteSettings, type SiteText,
+  SIMPLE_SECTIONS, SITE_BLOCKS, SITE_LOOKS, SITE_TEXTS, SITE_VIDEO_MB, SITE_WORK_MAX, type SiteBlock, type SiteBlockKind, type SiteChoice, type SiteLook, type SitePicture, type SitePlace, type SiteSection, siteSections, type SiteSectionKey, type SiteSettings, type SiteText,
 } from '@rivecore/contracts';
 import { Alert, Dialog, Field, Icon, InputDirective, LoadState, TabPage, TabPages } from '@rivecore/ui';
 import { ApiError, FormState, I18n, protectUnsaved, ToastService, TranslatePipe } from '@rivecore/web-core';
 import { LOOK_LABEL, sitePicture, TEXT_LABEL, useSiteTexts } from './site-words';
 import { SiteThumb } from './site-thumb';
+import { stillOf } from './still-of';
 
 /** Where the website comes from and goes to: the clinic's own settings, or one clinic in the console. */
 export interface SiteSource {
@@ -15,21 +16,24 @@ export interface SiteSource {
   save(site: SiteSettings): Promise<unknown>;
   pictures(): Promise<SitePicture[]>;
   upload(file: File): Promise<{ id: string }>;
+  uploadVideo(file: File): Promise<{ id: string }>;
+  /** What is seen of a video before it plays. */
+  poster(video: string, picture: Blob): Promise<unknown>;
   describe(id: string, alt: string): Promise<unknown>;
   remove(id: string): Promise<unknown>;
   picture(id: string): Promise<Blob>;
 }
 type Part = SiteSection & { name: string; kind: string | null };
 
-const PART: Record<SiteSectionKey, string> = { treatments: 'site.part.treatments', technology: 'site.part.technology', change: 'site.part.change', promises: 'site.part.promises', team: 'site.part.team', reviews: 'site.part.reviews', contact: 'site.part.contact', closing: 'site.part.closing' };
+const PART: Record<SiteSectionKey, string> = { treatments: 'site.part.treatments', technology: 'site.part.technology', work: 'site.part.work', change: 'site.part.change', promises: 'site.part.promises', about: 'site.part.about', team: 'site.part.team', reviews: 'site.part.reviews', contact: 'site.part.contact', closing: 'site.part.closing' };
 const KIND: Record<SiteBlockKind, string> = { story: 'site.kind.story', gallery: 'site.kind.gallery', faq: 'site.kind.faq' };
-const PLACE: Record<SitePlace, string> = { hero: 'site.place.hero', technology: 'site.place.technology', before: 'site.place.before', after: 'site.place.after', promise1: 'site.place.promise1', promise2: 'site.place.promise2', promise3: 'site.place.promise3' };
+const PLACE: Record<SitePlace, string> = { hero: 'site.place.hero', technology: 'site.place.technology', before: 'site.place.before', after: 'site.place.after', about: 'site.place.about', promise1: 'site.place.promise1', promise2: 'site.place.promise2', promise3: 'site.place.promise3' };
 const TEXTS: Record<string, SiteText[]> = {
   top: ['headline', 'intro'], treatments: ['treatmentsTitle'], technology: ['techTitle', 'techText'], change: ['smileTitle', 'smileText'],
-  promises: ['promise1Title', 'promise1Text', 'promise2Title', 'promise2Text', 'promise3Title', 'promise3Text'], team: ['teamTitle'], contact: ['contactTitle', 'contactText'], closing: ['closing', 'closingText'],
+  promises: ['promise1Title', 'promise1Text', 'promise2Title', 'promise2Text', 'promise3Title', 'promise3Text'], work: ['workTitle', 'workText'], about: ['aboutTitle', 'aboutText'], team: ['teamTitle'], contact: ['contactTitle', 'contactText'], closing: ['closing', 'closingText'],
 };
-const PLACES: Record<string, SitePlace[]> = { top: ['hero'], technology: ['technology'], change: ['before', 'after'], promises: ['promise1', 'promise2', 'promise3'] };
-const FROM: Record<string, string> = { treatments: 'site.from.treatments', team: 'site.from.team', reviews: 'site.from.reviews', contact: 'site.from.contact' };
+const PLACES: Record<string, SitePlace[]> = { top: ['hero'], technology: ['technology'], change: ['before', 'after'], promises: ['promise1', 'promise2', 'promise3'], about: ['about'] };
+const FROM: Record<string, string> = { treatments: 'site.from.treatments', work: 'site.from.work', about: 'site.from.about', team: 'site.from.team', reviews: 'site.from.reviews', contact: 'site.from.contact' };
 
 /** The whole website of a clinic (docs 5.11): design, parts, words and pictures. `<rc-site-editor [source]="source" />` */
 @Component({
@@ -141,16 +145,34 @@ export class SiteEditor {
     if (s) this.change({ sections: s.sections.filter((x) => x.id !== id), blocks: s.blocks.filter((b) => b.id !== id) });
   }
 
+  // ---- Our work: photos and videos, in the order of the page
+  protected readonly most = SITE_WORK_MAX;
+  protected readonly videoMb = SITE_VIDEO_MB;
+  protected readonly work = computed(() => (this.site()?.work ?? []).flatMap((id) => this.pictures().find((p) => p.id === id) ?? []));
+  protected shift(at: number, way: 1 | -1): void {
+    const work = [...(this.site()?.work ?? [])], [one] = work.splice(at, 1);
+    work.splice(at + way, 0, one);
+    this.change({ work });
+    this.said.set(this.i18n.t('site.moved', { name: this.nameOf(this.work()[at + way]), n: at + way + 1 }));
+  }
+  protected drop(id: string): void { this.change({ work: this.site()?.work.filter((w) => w !== id) }); }
+  protected chooseWork(): void { this.forWork.set(true); this.picker().open(); }
+  private readonly forWork = signal(false);
+
   // ---- Choosing a picture: for one place, or up to 12 for an own part
   private readonly picker = viewChild.required<Dialog>('picker');
   protected readonly place = signal<string | null>(null);
-  protected readonly many = computed(() => this.place() === null && this.block()?.kind === 'gallery');
-  protected readonly taken = computed(() => (this.place() === null ? (this.block()?.pictures ?? []) : [this.site()?.pictures[this.place() ?? ''] ?? '']));
+  protected readonly many = computed(() => this.forWork() || (this.place() === null && this.block()?.kind === 'gallery'));
+  /** Videos stand only among the work. */
+  protected readonly offered = computed(() => (this.forWork() ? this.pictures() : this.pictures().filter((p) => !p.video)));
+  protected readonly taken = computed(() => (this.forWork() ? (this.site()?.work ?? []) : this.place() === null ? (this.block()?.pictures ?? []) : [this.site()?.pictures[this.place() ?? ''] ?? '']));
   protected choose(place: string | null): void {
+    this.forWork.set(false);
     this.place.set(place);
     this.picker().open();
   }
   protected take(id: string): void {
+    if (this.forWork()) { const work = this.site()?.work ?? []; return this.change({ work: work.includes(id) ? work.filter((w) => w !== id) : [...work, id].slice(0, SITE_WORK_MAX) }); }
     const place = this.place(), now = this.block()?.pictures ?? [];
     if (place !== null) this.change({ pictures: { ...this.site()?.pictures, [place]: id } });
     else if (this.many()) return this.write({ pictures: now.includes(id) ? now.filter((p) => p !== id) : [...now, id].slice(0, 12) });
@@ -162,7 +184,7 @@ export class SiteEditor {
     delete pictures[place];
     this.change({ pictures });
   }
-  protected nameOf(p: SitePicture): string { return p.alt || this.i18n.t('site.pictures.name', { n: this.pictures().length - this.pictures().indexOf(p) }); }
+  protected nameOf(p: SitePicture): string { return p.alt || this.i18n.t(p.video ? 'site.work.video' : 'site.pictures.name', { n: this.pictures().length - this.pictures().indexOf(p) }); }
   protected altOf(id: string): string { return this.pictures().find((p) => p.id === id)?.alt ?? ''; }
 
   // ---- The collection
@@ -177,17 +199,27 @@ export class SiteEditor {
     return known;
   };
   private why = (e: unknown) => (e instanceof ApiError ? e.message : this.i18n.t('error.unexpected'));
-  protected async upload(field: HTMLInputElement): Promise<void> {
+  /** `show`: put it among the work at once. */
+  protected async upload(field: HTMLInputElement, show = false): Promise<void> {
     const files = [...(field.files ?? [])], trouble: string[] = [];
     field.value = '';
     if (!files.length) return;
     this.adding.set(true); this.trouble.set([]);
-    let n = 0;
+    const added: string[] = [];
     // One after another: a phone on a slow line, and the server draws each one again.
-    for (const file of files) await this.source().upload(file).then(() => n++, (e) => trouble.push(this.i18n.t('site.pictures.failed', { name: file.name, why: this.why(e) })));
+    for (const file of files) await this.bring(file).then((id) => added.push(id), (e) => trouble.push(this.i18n.t('site.pictures.failed', { name: file.name, why: this.why(e) })));
     await this.refresh().catch((e) => trouble.push(this.why(e)));
     this.adding.set(false); this.trouble.set(trouble);
-    if (n) this.toasts.success(this.i18n.t('site.pictures.added', { n }));
+    const work = [...(this.site()?.work ?? []), ...added];
+    if (show && added.length) this.change({ work: work.slice(0, SITE_WORK_MAX) });
+    if (added.length) this.toasts.success(this.i18n.t(show ? 'site.work.added' : 'site.pictures.added', { n: added.length }));
+  }
+  private async bring(file: File): Promise<string> {
+    if (!file.type.startsWith('video/')) return (await this.source().upload(file)).id;
+    if (file.size > SITE_VIDEO_MB * 1_048_576) throw new ApiError(400, 'file_size', this.i18n.t('site.work.tooLarge', { n: SITE_VIDEO_MB }));
+    const { id } = await this.source().uploadVideo(file), still = await stillOf(file);
+    if (still) await this.source().poster(id, still).catch(() => undefined); // the video is there; it only starts without a picture
+    return id;
   }
   private async refresh(): Promise<void> { this.pictures.set(await this.source().pictures()); }
   protected async describe(p: SitePicture, alt: string): Promise<void> {
@@ -205,7 +237,7 @@ export class SiteEditor {
     }
   }
   /** Shown by the page as it is now, saved or not: then it cannot be deleted. */
-  protected used(p: SitePicture): boolean { return p.used || JSON.stringify([this.site()?.pictures, this.site()?.blocks]).includes(p.id); }
+  protected used(p: SitePicture): boolean { return p.used || JSON.stringify([this.site()?.pictures, this.site()?.blocks, this.site()?.work]).includes(p.id); }
 
   // ---- Save
   protected async save(): Promise<void> {

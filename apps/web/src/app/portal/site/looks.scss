@@ -1,6 +1,6 @@
 // The colours of the clinics' websites (docs 5.11): the design tokens of docs 7.6 again, and a few more for the scenes.
 // They count inside the portal's frame, so booking and "my" pages look like the website. A new look: add it here and to SITE_LOOKS.
-// One look is one family: a light ground, one deep ink for text, buttons and dark sections, and one metal as a highlight, never as text on light.
+// One look is one family, in light and in dark (data-dark, set by the frame): a ground, one deep ink for text, buttons and dark sections, and one metal as a highlight, never as text on light.
 :host([data-look]) {
   --rc-radius: 12px; --rc-radius-card: 22px; --rc-shadow-1: 0 1px 2px rgb(15 31 48 / 0.04), 0 14px 40px rgb(15 31 48 / 0.07); --rc-shadow-2: 0 2px 6px rgb(15 31 48 / 0.08), 0 22px 56px rgb(15 31 48 / 0.16);
   --rc-text: #0f1f30; --rc-text-muted: #51606f; --rc-surface: #f6f8fb; --rc-surface-raised: #ffffff; --rc-surface-sunken: #eaeff5; --rc-border: #dfe6ee; --rc-border-strong: #7a8a9b;
@@ -23,7 +23,9 @@
   --site-top: #fffafa; --site-far: #f1d7dc; --site-tint: #f8d9df; --site-warm: #fdf2e6;
   --site-dark: #1a0a13; --site-dark-2: #451c31; --site-closing: #260f1c; --site-closing-2: #65294a;
 }
-:host([data-look='midnight']) {
+// Dark, for a look that is made so and for whoever chose it. Never on paper. In the light, Midnight is Pearl.
+@media screen {
+:host([data-look][data-dark]) {
   color-scheme: dark;
   --rc-text: #eef2f7; --rc-text-muted: #a5b1bf; --rc-surface: #090e17; --rc-surface-raised: #111927; --rc-surface-sunken: #060a11; --rc-border: #223044; --rc-border-strong: #6f8096; --rc-shadow-1: 0 14px 40px rgb(0 0 0 / 0.4);
   --rc-brand: #e3c08a; --rc-brand-strong: #f0d6a9; --rc-brand-soft: #29241a; --rc-text-on-brand: #1d1406;
@@ -31,4 +33,17 @@
   --site-gold: #e3c08a;
   --site-top: #090e17; --site-far: #17263b; --site-near: #34496a; --site-tint: #1b3352; --site-warm: #2e2618;
   --site-dark: #05080e; --site-dark-2: #12233a; --site-closing: #080e18; --site-closing-2: #1a3150;
+}
+:host([data-look='mint'][data-dark]) {
+  --rc-text: #eaf5f1; --rc-text-muted: #a3bcb4; --rc-surface: #07130f; --rc-surface-raised: #0e1e19; --rc-surface-sunken: #050d0b; --rc-border: #1f3a32; --rc-border-strong: #6b8c82;
+  --rc-brand: #7ad9bf; --rc-brand-strong: #a2e7d5; --rc-brand-soft: #12382f; --rc-text-on-brand: #04241c;
+  --site-top: #07130f; --site-far: #12352b; --site-near: #2c5f51; --site-tint: #154437; --site-warm: #2b2817;
+  --site-dark: #040c0a; --site-dark-2: #0d352c; --site-closing: #06140f; --site-closing-2: #14493d;
+}
+:host([data-look='rose'][data-dark]) {
+  --rc-text: #fbeef2; --rc-text-muted: #cbb0ba; --rc-surface: #160b11; --rc-surface-raised: #22131b; --rc-surface-sunken: #10070c; --rc-border: #432735; --rc-border-strong: #a3808f;
+  --rc-brand: #f0a9c0; --rc-brand-strong: #f7c6d5; --rc-brand-soft: #46202f; --rc-text-on-brand: #3a0d20;
+  --site-gold: #e0b08f; --site-top: #160b11; --site-far: #3a1a2a; --site-near: #6d3a50; --site-tint: #4a1f33; --site-warm: #33211a;
+  --site-dark: #0d0509; --site-dark-2: #3a1628; --site-closing: #1a0a12; --site-closing-2: #552139;
+}
 }

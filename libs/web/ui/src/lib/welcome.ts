@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { Icon, type IconName } from './icon';
+import { ModeButton } from './mode-button';
 
 /**
  * The page before signing in: a stage with the clinic's name and picture, and beside it the form.
@@ -13,10 +14,11 @@ import { Icon, type IconName } from './icon';
  */
 @Component({
   selector: 'rc-welcome',
-  imports: [Icon],
+  imports: [Icon, ModeButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="stage">
+      <rc-mode-button class="mode" />
       <div class="brand"><ng-content select="[welcomeBrand]" /></div>
       <div class="art">
         @if (drawing()) {
@@ -40,7 +42,7 @@ import { Icon, type IconName } from './icon';
       --ink: var(--welcome-ink, var(--rc-side-strong)); --accent: var(--welcome-accent, var(--rc-side-accent)); }
     .stage { position: sticky; inset-block-start: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--rc-space-4); block-size: 100dvh; padding: clamp(1.5rem, 3vw, 3rem); overflow: hidden; color: var(--ink);
       background: var(--welcome-ground, radial-gradient(60% 50% at 55% 45%, var(--rc-side-raised), transparent), linear-gradient(150deg, var(--rc-side), color-mix(in srgb, var(--rc-side) 82%, black))); }
-    .brand { min-inline-size: 0; }
+    .brand { min-inline-size: 0; padding-inline-end: 48px; } .mode { position: absolute; z-index: 2; inset: clamp(1rem, 3vw, 3rem) clamp(0.75rem, 3vw, 3rem) auto auto; }
     .art { position: relative; display: grid; place-items: center; min-block-size: 0; animation: arrive 700ms var(--rc-ease) both; }
     .art svg { position: absolute; inset: 0; inline-size: min(100%, 26rem); block-size: 100%; margin-inline: auto; overflow: visible; fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
     .disc { fill: var(--accent); fill-opacity: 0.08; stroke-opacity: 0.45; } .cross { fill: var(--accent); fill-opacity: 0.16; stroke-opacity: 0.5; } .beat { stroke: var(--ink); stroke-width: 3; }
@@ -57,7 +59,7 @@ import { Icon, type IconName } from './icon';
     @media (max-width: 900px) {
       :host { grid-template: auto 1fr / minmax(0, 1fr); }
       .stage { position: relative; grid-template: auto 1fr / minmax(0, 1fr) minmax(0, 0.9fr); gap: var(--rc-space-3); block-size: clamp(190px, 32svh, 320px); padding: var(--rc-space-4) var(--rc-space-4) calc(var(--rc-space-8) + var(--rc-space-2)); }
-      .brand { z-index: 1; grid-area: 1 / 1; } .art { grid-area: 1 / 2 / 3 / 3; } .words { grid-area: 2 / 1; align-self: end; } .title { font-size: clamp(1.15rem, 0.7rem + 2.4vw, 2rem); font-weight: 400; } ul { display: none; }
+      .mode { inset: var(--rc-space-3) var(--rc-space-3) auto auto; } .brand { z-index: 1; grid-area: 1 / 1; padding: 0; } .art { grid-area: 1 / 2 / 3 / 3; } .words { grid-area: 2 / 1; align-self: end; } .title { font-size: clamp(1.15rem, 0.7rem + 2.4vw, 2rem); font-weight: 400; } ul { display: none; }
       .side { z-index: 1; align-content: start; margin-block-start: calc(-1 * var(--rc-space-6)); padding: var(--rc-space-6) var(--rc-space-4) calc(var(--rc-space-8) + env(safe-area-inset-bottom)); border-radius: 24px 24px 0 0; background: var(--rc-surface-raised); }
     }
     @media (prefers-reduced-motion: reduce) { .art, .sheet { animation: none; } }

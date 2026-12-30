@@ -7,7 +7,7 @@ import pg from 'pg';
 import { pino } from 'pino';
 import sharp from 'sharp';
 import yauzl from 'yauzl';
-import type { Backup } from '@rivecore/contracts';
+import { type Backup, SITE_TEXTS } from '@rivecore/contracts';
 import { addTestClinic, addVisitToBill, openTestClinic, removeTestData, TEST_TEAM } from '../../../tools/db/test-data.mjs';
 import { restoreClinic } from '../../../tools/platform/restore-clinic.mjs';
 import { hashToken, newToken } from './common/security/secrets';
@@ -126,7 +126,7 @@ it('gives clinics a website, and lets them choose and write their own', async ()
   await expect(save({ look: 'pink' })).rejects.toThrow('400');
   await expect(save({ texts: { ...words, headline: 'x'.repeat(71) } })).rejects.toThrow('400');
   await save({ template: 'dental_midnight', texts: { ...words, closing: ' See you soon ' } });
-  expect((await ok(owner, 'GET', 'staff/settings')).site).toEqual({ template: 'dental_midnight', look: null, team: true, texts: { closing: 'See you soon' }, sections: [], blocks: [], pictures: {} });
+  expect((await ok(owner, 'GET', 'staff/settings')).site).toEqual({ template: 'dental_midnight', look: null, team: true, texts: { closing: 'See you soon' }, sections: [], blocks: [], pictures: {}, work: [] });
 
   const give = async (body: object) => call(root1, 'PUT', `platform/clinics/${tenant}/site`, { version: (await ok(root1, 'GET', `platform/clinics/${tenant}`)).version, ...body });
   expect((await give({ template: code })).status).toBe(204);
@@ -146,7 +146,7 @@ it('puts the pictures and parts of a clinic on its website, and only those', asy
   await ok(owner, 'PUT', `staff/site-pictures/${shown}`, { alt: 'Our front desk' });
 
   // The clinic changes words, the platform what stands where: both work on the same website.
-  const words = Object.fromEntries(['headline', 'intro', 'treatmentsTitle', 'techTitle', 'techText', 'smileTitle', 'smileText', 'promise1Title', 'promise1Text', 'promise2Title', 'promise2Text', 'promise3Title', 'promise3Text', 'teamTitle', 'contactTitle', 'contactText', 'closing', 'closingText'].map((k) => [k, null]));
+  const words = Object.fromEntries(['headline', 'intro', 'treatmentsTitle', 'techTitle', 'techText', 'smileTitle', 'smileText', 'promise1Title', 'promise1Text', 'promise2Title', 'promise2Text', 'promise3Title', 'promise3Text', 'workTitle', 'workText', 'aboutTitle', 'aboutText', 'teamTitle', 'contactTitle', 'contactText', 'closing', 'closingText'].map((k) => [k, null]));
   const site = { template: null, look: null, team: true, texts: words, sections: [{ id: 'team', on: false }, { id: 'own-desk1', on: true }], blocks: [{ id: 'own-desk1', kind: 'story', title: 'Our desk', text: 'Come in.', pictures: [shown], items: [] }], pictures: { hero: shown } };
   const write = async (change: object) => call(owner, 'PUT', 'staff/settings/site', { version: (await ok(owner, 'GET', 'staff/settings')).version, ...site, ...change });
   expect((await write({ pictures: { hero: patientId } })).status).toBeGreaterThanOrEqual(400); // no picture of this clinic
@@ -154,7 +154,7 @@ it('puts the pictures and parts of a clinic on its website, and only those', asy
   expect((await write({})).status).toBeLessThan(300);
   const seen = await ok(root1, 'GET', `platform/clinics/${tenant}/website`);
   expect(seen.site).toMatchObject({ sections: site.sections, blocks: site.blocks, pictures: { hero: shown } });
-  expect(seen.pictures.find((p: { id: string }) => p.id === shown)).toEqual({ id: shown, alt: 'Our front desk', used: true });
+  expect(seen.pictures.find((p: { id: string }) => p.id === shown)).toEqual({ id: shown, alt: 'Our front desk', video: false, poster: null, used: true });
   const edit = (version: number) => call(root1, 'PUT', `platform/clinics/${tenant}/website`, { version, ...site, pictures: { hero: shown, technology: given } });
   expect((await edit(seen.version)).status).toBe(204);
   expect((await edit(seen.version)).body.error.code).toBe('version_conflict');
@@ -170,6 +170,27 @@ it('puts the pictures and parts of a clinic on its website, and only those', asy
   expect(await refused(owner, 'DELETE', `staff/site-pictures/${shown}`)).toEqual([422, 'in_use']);
   await ok(owner, 'DELETE', `staff/site-pictures/${spare}`);
   expect((await ok(owner, 'GET', 'staff/site-pictures')).map((p: { id: string }) => p.id).sort()).toEqual([shown, given].sort());
+});
+
+it('shows the work of a clinic: a video in parts, with its still picture', async () => {
+  const film = await readFile(resolve(import.meta.dirname, '../../web-e2e/src/clip.mp4')), base = '/api/v1/staff/site';
+  const send = async (path: string, body: Buffer, as = owner) => { const r = await t.request('POST', path, as, body); return { status: r.status, body: await r.json() }; };
+  expect((await send(`${base}-videos`, Buffer.from('not a film, only some words'))).body.error.code).toBe('file_type');
+  expect((await send(`${base}-videos`, film, root1)).status).toBe(401);
+  const { status, body: { id } } = await send(`${base}-videos`, film);
+  expect(status).toBe(201);
+  const still = await sharp({ create: { width: 320, height: 180, channels: 3, background: 'teal' } }).png().toBuffer(), poster = (await send(`${base}-pictures/${id}/poster`, still)).body.id;
+  expect((await ok(owner, 'GET', 'staff/site-pictures')).find((p: { id: string }) => p.id === id)).toEqual({ id, alt: '', video: true, poster, used: false });
+  const { version, site } = await ok(owner, 'GET', 'staff/settings'), words = Object.fromEntries(Object.keys(SITE_TEXTS).map((k) => [k, site.texts[k] ?? null]));
+  const { slug } = await ok(root1, 'GET', `platform/clinics/${tenant}`), open = `/api/v1/public/clinics/${slug}`;
+  await ok(owner, 'PUT', 'staff/settings/site', { ...site, version, texts: words, work: [id] });
+  expect((await (await t.request('GET', open)).json()).site.work).toEqual([{ id, video: true, poster }]);
+  const part = await t.request('GET', `${open}/pictures/${id}`, undefined, undefined, { range: 'bytes=0-99' });
+  expect([part.status, part.headers.get('content-type'), part.headers.get('content-range'), (await part.arrayBuffer()).byteLength]).toEqual([206, 'video/mp4', `bytes 0-99/${film.length}`, 100]);
+  expect((await t.request('GET', `${open}/pictures/${id}`, undefined, undefined, { range: `bytes=${film.length}-` })).status).toBe(416);
+  expect((await (await t.request('GET', `${open}/pictures/${id}`)).arrayBuffer()).byteLength).toBe(film.length);
+  expect((await t.request('GET', `${open}/pictures/${poster}`)).headers.get('content-type')).toBe('image/webp');
+  expect((await send(`/api/v1/platform/clinics/${tenant}/site-videos`, film, root1)).status).toBe(201);
 });
 
 it('gives the owner a copy of everything, after the password, and only of this clinic', async () => {

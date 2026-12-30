@@ -33,6 +33,8 @@ export class ClinicApi {
   siteTemplates = () => this.get<SiteChoice>('site-templates');
   sitePictures = () => this.get<SitePicture[]>('site-pictures');
   addSitePicture = (file: File) => firstValueFrom(this.http.post<{ id: string }>(this.url('site-pictures'), file, { headers: { 'content-type': 'application/octet-stream' } }));
+  addSiteVideo = (file: File) => firstValueFrom(this.http.post<{ id: string }>(this.url('site-videos'), file, { headers: { 'content-type': 'application/octet-stream' } }));
+  addSitePoster = (video: string, picture: Blob) => firstValueFrom(this.http.post(this.url(`site-pictures/${video}/poster`), picture, { headers: { 'content-type': 'application/octet-stream' } }));
   sitePicture = (id: string) => firstValueFrom(this.http.get(this.url(`site-pictures/${id}`), { responseType: 'blob' }));
   describeSitePicture = (id: string, alt: string) => this.put(`site-pictures/${id}`, { alt });
   removeSitePicture = (id: string) => firstValueFrom(this.http.delete(this.url(`site-pictures/${id}`)));

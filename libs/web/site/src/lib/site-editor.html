@@ -43,12 +43,29 @@
       </section>
     </rc-tab-page>
 
+    <rc-tab-page key="work" [label]="'site.tab.work' | t" [count]="work().length">
+      <section class="rc-card rc-stack" aria-labelledby="site-work"><h2 id="site-work">{{ 'site.work.title' | t }}</h2><p class="rc-muted">{{ 'site.work.text' | t: { n: videoMb } }}</p><p class="rc-muted">{{ 'site.consent' | t }}</p>
+        <div class="rc-row"><label class="rc-btn rc-btn-primary file" [class.busy]="adding()"><rc-icon name="plus" />{{ (adding() ? 'site.work.busy' : 'site.work.upload') | t }}<input #media type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" [disabled]="adding()" (change)="upload(media, true)" /></label>
+          @if (pictures().length) {<button type="button" class="rc-btn" (click)="chooseWork()"><rc-icon name="image" />{{ 'site.work.choose' | t }}</button>}</div>
+        <ul class="grid">
+          @for (p of work(); track p.id) {
+            <li><rc-site-thumb [id]="p.video ? p.poster : p.id" [video]="p.video" [read]="read" />
+              <rc-field [label]="'site.work.caption' | t" [hint]="'site.work.captionHint' | t"><input #caption rcInput maxlength="160" autocomplete="off" [value]="p.alt" (change)="describe(p, caption.value)" /></rc-field>
+              <span class="rc-row"><button type="button" class="rc-btn rc-btn-quiet rc-btn-icon left" [disabled]="$first" [attr.aria-label]="'site.work.earlier' | t: { name: nameOf(p) }" (click)="shift($index, -1)"><rc-icon name="chevron" /></button>
+                <button type="button" class="rc-btn rc-btn-quiet rc-btn-icon right" [disabled]="$last" [attr.aria-label]="'site.work.later' | t: { name: nameOf(p) }" (click)="shift($index, 1)"><rc-icon name="chevron" /></button>
+                <button type="button" class="rc-btn rc-btn-quiet" [attr.aria-label]="'site.work.dropName' | t: { name: nameOf(p) }" (click)="drop(p.id)">{{ 'site.work.drop' | t }}</button></span></li>
+          } @empty {<li class="rc-muted">{{ 'site.work.none' | t }}</li>}
+        </ul>
+        @if (work().length >= most) {<p class="rc-muted">{{ 'site.work.full' | t: { n: most } }}</p>}
+      </section>
+    </rc-tab-page>
+
     <rc-tab-page key="pictures" [label]="'site.tab.pictures' | t" [count]="pictures().length">
       <section class="rc-card rc-stack" aria-labelledby="site-pictures"><h2 id="site-pictures">{{ 'site.pictures.pick' | t }}</h2><p class="rc-muted">{{ 'site.pictures.text' | t }}</p><p class="rc-muted">{{ 'site.consent' | t }}</p>
         <div><label class="rc-btn rc-btn-primary file" [class.busy]="adding()"><rc-icon name="plus" />{{ (adding() ? 'site.pictures.busy' : 'site.pictures.upload') | t }}<input #file type="file" multiple accept="image/jpeg,image/png,image/webp" [disabled]="adding()" (change)="upload(file)" /></label></div>
         <ul class="grid">
           @for (p of pictures().slice(0, shown()); track p.id) {
-            <li><rc-site-thumb [id]="p.id" [read]="read" [alt]="p.alt" />
+            <li><rc-site-thumb [id]="p.video ? p.poster : p.id" [video]="p.video" [read]="read" [alt]="p.alt" />
               <rc-field [label]="'site.pictures.alt' | t" [hint]="'site.pictures.altHint' | t"><input #alt rcInput maxlength="160" autocomplete="off" [value]="p.alt" (change)="describe(p, alt.value)" /></rc-field>
               @if (used(p)) {<span class="rc-badge">{{ 'site.pictures.used' | t }}</span>} @else {<button type="button" class="rc-btn rc-btn-quiet" [attr.aria-label]="'site.pictures.removeName' | t: { n: pictures().length - $index }" (click)="remove(p)">{{ 'site.pictures.remove' | t }}</button>}</li>
           } @empty {<li class="rc-muted">{{ 'site.pictures.none' | t }}</li>}
@@ -111,12 +128,12 @@
     @for (t of trouble(); track t) {<rc-alert>{{ t }}</rc-alert>}
     <div><label class="rc-btn file" [class.busy]="adding()"><rc-icon name="plus" />{{ (adding() ? 'site.pictures.busy' : 'site.pictures.upload') | t }}<input #more type="file" multiple accept="image/jpeg,image/png,image/webp" [disabled]="adding()" (change)="upload(more)" /></label></div>
     <ul class="grid small">
-      @for (p of pictures().slice(0, shown()); track p.id) {
+      @for (p of offered().slice(0, shown()); track p.id) {
         @let on = taken().includes(p.id);
-        <li><button type="button" class="pick" [class.on]="on" [attr.aria-pressed]="on" [attr.aria-label]="(on && many() ? 'site.pictures.drop' : 'site.pictures.take') | t: { name: nameOf(p) }" (click)="take(p.id)"><rc-site-thumb [id]="p.id" [read]="read" />@if (on) {<span class="tick"><rc-icon name="check" /></span>}</button></li>
+        <li><button type="button" class="pick" [class.on]="on" [attr.aria-pressed]="on" [attr.aria-label]="(on && many() ? 'site.pictures.drop' : 'site.pictures.take') | t: { name: nameOf(p) }" (click)="take(p.id)"><rc-site-thumb [id]="p.video ? p.poster : p.id" [video]="p.video" [read]="read" />@if (on) {<span class="tick"><rc-icon name="check" /></span>}</button></li>
       } @empty {<li class="rc-muted">{{ 'site.pictures.none' | t }}</li>}
     </ul>
-    @if (pictures().length > shown()) {<div><button type="button" class="rc-btn" (click)="shown.set(shown() + 24)">{{ 'site.pictures.more' | t }}</button></div>}
+    @if (offered().length > shown()) {<div><button type="button" class="rc-btn" (click)="shown.set(shown() + 24)">{{ 'site.pictures.more' | t }}</button></div>}
   </div>
   <button rcDialogActions type="button" class="rc-btn" [class.rc-btn-primary]="many()" (click)="picker.close()">{{ (many() ? 'site.done' : 'site.cancel') | t }}</button>
 </rc-dialog>

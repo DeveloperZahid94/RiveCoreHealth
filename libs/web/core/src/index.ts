@@ -9,3 +9,4 @@ export * from './lib/session-watch';
 export * from './lib/form-state';
 export * from './lib/draft';
 export * from './lib/pages';
+export * from './lib/color-mode';

@@ -7,7 +7,7 @@
       @for (t of themes; track t) {
         <button type="button" class="rc-btn" [attr.aria-pressed]="theme() === t" (click)="theme.set(t)">{{ t }}</button>
       }
-      <button type="button" class="rc-btn" [attr.aria-pressed]="dark()" (click)="dark.set(!dark())">Dark mode</button>
+      <rc-mode-button />
     </div>
   </section>
 

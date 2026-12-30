@@ -329,8 +329,8 @@ SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE v_t uuid := auth.portal_enter(p_slug, false);
 BEGIN
-    RETURN (SELECT jsonb_build_object('id', f.id, 'mime', f.mime, 'tenantId', f.tenant_id) FROM core.site_pictures s JOIN core.media_files f ON f.tenant_id = s.tenant_id AND f.id = s.file_id WHERE s.tenant_id = v_t AND s.file_id = p_file
-               AND strpos((core.tenant_settings(v_t) -> 'site')::text, p_file::text) > 0);
+    RETURN (SELECT jsonb_build_object('id', f.id, 'mime', f.mime, 'tenantId', f.tenant_id) FROM core.site_pictures s JOIN core.media_files f ON f.tenant_id = s.tenant_id AND f.id = p_file WHERE s.tenant_id = v_t AND p_file IN (s.file_id, s.poster_id)
+               AND strpos((core.tenant_settings(v_t) -> 'site')::text, s.file_id::text) > 0);
 END $$;
 
 CREATE OR REPLACE FUNCTION sys.public_availability_get(p_slug text, p_branch uuid, p_service uuid, p_practitioner uuid, p_from date, p_days int) RETURNS jsonb

@@ -113,7 +113,7 @@ Failed sign-ins and locks are written to the audit log of the clinic or the plat
 | `support_grants` | Requests to look into a clinic: who, why, how long, whether with patients, who answered; or as which person (V024) |
 | `subscription_payments`, `owner_mails` | What the clinic paid for the product, entered by hand; warnings to owners, sent once |
 | `announcements` | News for the clinics, with start and end |
-| `site_templates` | Platform only. Templates of the clinics' websites: design, colours, words, kind of clinic. What a clinic chose and wrote is in its settings, section `site` |
+| `site_templates` | Platform only. Templates of the clinics' websites: design, colours, words, kind of clinic. What a clinic chose and wrote is in its settings, section `site`. Its files are in `core.site_pictures`; a video has its still picture in `poster_id` and goes together with it |
 | `clinic_deletions` | Platform only. What was deleted, when, by whom, why, and which backup |
 | `service_stop` | Platform only. Maintenance: message, from when, until when, patients too |
 | `sql_changes` | Platform only, append-only. Statements that changed data from the database page, who, which clinic, number of rows |

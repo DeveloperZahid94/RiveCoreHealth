@@ -17,9 +17,9 @@ export const siteWords = (form: ReturnType<typeof siteWordsForm>) => Object.from
 export const TEXT_LABEL: Record<SiteText, string> = {
   headline: 'site.headline', intro: 'site.intro', treatmentsTitle: 'site.treatmentsTitle', techTitle: 'site.techTitle', techText: 'site.techText', smileTitle: 'site.smileTitle', smileText: 'site.smileText',
   promise1Title: 'site.promise1Title', promise1Text: 'site.promise1Text', promise2Title: 'site.promise2Title', promise2Text: 'site.promise2Text', promise3Title: 'site.promise3Title', promise3Text: 'site.promise3Text',
-  teamTitle: 'site.teamTitle', contactTitle: 'site.contactTitle', contactText: 'site.contactText', closing: 'site.closing', closingText: 'site.closingText',
+  workTitle: 'site.workTitle', workText: 'site.workText', aboutTitle: 'site.aboutTitle', aboutText: 'site.aboutText', teamTitle: 'site.teamTitle', contactTitle: 'site.contactTitle', contactText: 'site.contactText', closing: 'site.closing', closingText: 'site.closingText',
 };
-const SIMPLE: SiteText[] = ['headline', 'intro', 'treatmentsTitle', 'teamTitle', 'contactTitle'];
+const SIMPLE: SiteText[] = ['headline', 'intro', 'treatmentsTitle', 'workTitle', 'workText', 'aboutTitle', 'aboutText', 'teamTitle', 'contactTitle'];
 /** Adds the texts of this library. A page that uses its labels without its components calls it too; in a constructor. */
 export const useSiteTexts = () => inject(I18n).add(en);
 

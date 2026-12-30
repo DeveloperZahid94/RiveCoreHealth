@@ -29,7 +29,7 @@ DO $$
 DECLARE
     base jsonb := '{"planCode":"multi_branch","currency":"USD","theme":"teal","trialDays":14,"branchName":"Main","timezone":"UTC","ownerName":"Olive Owner"}';
     own jsonb := '{"name":"Only by hand","description":"","design":"smile","look":"mint","category":"dental","content":{"headline":"By hand"},"position":1,"isActive":false}';
-    pa uuid := gen_random_uuid(); pb uuid := gen_random_uuid(); pp uuid := gen_random_uuid(); svc uuid;
+    pa uuid := gen_random_uuid(); pb uuid := gen_random_uuid(); pp uuid := gen_random_uuid(); va uuid := gen_random_uuid(); vb uuid := gen_random_uuid(); po uuid := gen_random_uuid(); vb2 uuid := gen_random_uuid(); svc uuid;
     a uuid; b uuid; ao uuid; bo uuid; s jsonb; t jsonb; f text;
 BEGIN
     PERFORM sys.t_admin('a');
@@ -95,12 +95,12 @@ BEGIN
     -- ---- Pictures and own parts: another clinic's ids and a forged context first ---------------------------------------------------------
     PERFORM sys.t_as(b, bo); PERFORM app.site_picture_add(pb, 'image/webp', 1000, sha256('b'));
     PERFORM sys.t_as(a, bo);
-    FOREACH f IN ARRAY ARRAY['app.site_picture_list(false)', 'app.site_picture_list(true)', format('app.site_picture_add(%L, ''image/webp'', 1, ''x'')', gen_random_uuid()), format('app.site_picture_change(%L, ''x'')', pb), format('app.site_picture_get(%L)', pb)] LOOP
+    FOREACH f IN ARRAY ARRAY['app.site_picture_list(false)', 'app.site_picture_list(true)', format('app.site_picture_add(%L, ''image/webp'', 1, ''x'')', gen_random_uuid()), format('app.site_picture_change(%L, ''x'')', pb), format('app.site_picture_get(%L)', pb), format('app.site_poster_add(%L, %L, ''image/webp'', 1, sha256(''x''))', pb, gen_random_uuid())] LOOP
         PERFORM sys.t_fails('SELECT ' || f, 'session_ended', 'permission_denied');
     END LOOP;
     PERFORM sys.t_as(a, ao); PERFORM app.site_picture_add(pa, 'image/webp', 1000, sha256('a'));
     PERFORM sys.t_ok(app.site_picture_get(pb) IS NULL AND app.site_picture_get(pa) ->> 'mime' = 'image/webp', 'only its own pictures');
-    PERFORM sys.t_ok(app.site_picture_list(true) = jsonb_build_array(jsonb_build_object('id', pa, 'alt', '', 'used', false)), 'and only those in its list');
+    PERFORM sys.t_ok(app.site_picture_list(true) = jsonb_build_array(jsonb_build_object('id', pa, 'alt', '', 'video', false, 'poster', NULL, 'used', false)), 'and only those in its list');
     PERFORM sys.t_fails(format('SELECT app.site_picture_change(%L, ''x'')', pb), 'not_found');
     PERFORM sys.t_fails(format('SELECT app.site_picture_change(%L, NULL)', pb), 'not_found');
     PERFORM sys.t_fails(format('SELECT sys.t_choose(%L)', jsonb_build_object('pictures', jsonb_build_object('hero', pb))), 'not_found');
@@ -115,15 +115,35 @@ BEGIN
     PERFORM sys.t_ok(sys.public_site_picture_get('t014-alpha', pa) ->> 'tenantId' = a::text AND sys.public_site_picture_get('t014-beta', pa) IS NULL AND sys.public_site_picture_get('t014-alpha', pb) IS NULL, 'at the address of its clinic only');
     PERFORM sys.t_fails(format('SELECT app.site_picture_change(%L, NULL)', pa), 'in_use');
 
+    -- ---- Our work: photos and videos in the clinic's order -----------------------------------------------------------------------------
+    PERFORM sys.t_as(b, bo); PERFORM app.site_picture_add(vb, 'video/mp4', 5000, sha256('vb'));
+    PERFORM sys.t_as(a, ao); PERFORM app.site_picture_add(va, 'video/mp4', 5000, sha256('va'));
+    PERFORM sys.t_fails(format('SELECT app.site_poster_add(%L, %L, ''image/webp'', 1, sha256(''x''))', vb, gen_random_uuid()), 'not_found');
+    PERFORM sys.t_fails(format('SELECT app.site_poster_add(%L, %L, ''image/webp'', 1, sha256(''x''))', pa, gen_random_uuid()), 'not_found');
+    PERFORM sys.t_fails(format('SELECT app.site_poster_add(%L, %L, ''video/mp4'', 1, sha256(''x''))', va, gen_random_uuid()), 'file_type');
+    PERFORM app.site_poster_add(va, gen_random_uuid(), 'image/webp', 10, sha256('old')); PERFORM app.site_poster_add(va, po, 'image/webp', 10, sha256('po'));
+    PERFORM sys.t_ok(jsonb_array_length(app.site_picture_list(false)) = 2 AND app.site_picture_get(po) ->> 'mime' = 'image/webp', 'the still picture belongs to its video');
+    PERFORM sys.t_fails(format('SELECT sys.t_choose(%L)', jsonb_build_object('work', jsonb_build_array(vb))), 'not_found');
+    PERFORM sys.t_fails(format('SELECT sys.t_choose(%L)', jsonb_build_object('work', jsonb_build_array(po))), 'not_found');
+    PERFORM sys.t_fails(format('SELECT sys.t_choose(%L)', jsonb_build_object('pictures', jsonb_build_object('hero', va))), 'not_found');
+    PERFORM sys.t_ok(sys.public_site_picture_get('t014-alpha', va) IS NULL AND sys.public_site_picture_get('t014-alpha', po) IS NULL, 'nobody sees a video that no page shows');
+    PERFORM sys.t_choose(jsonb_build_object('pictures', jsonb_build_object('hero', pa), 'work', jsonb_build_array(va, pa)));
+    PERFORM sys.t_ok(sys.public_clinic_get('t014-alpha') #> '{site,work}' = jsonb_build_array(jsonb_build_object('id', va, 'video', true, 'poster', po), jsonb_build_object('id', pa, 'video', false, 'poster', NULL)), 'in the order of the clinic');
+    PERFORM sys.t_ok(sys.public_site_picture_get('t014-alpha', va) ->> 'mime' = 'video/mp4' AND sys.public_site_picture_get('t014-alpha', po) ->> 'mime' = 'image/webp' AND sys.public_site_picture_get('t014-beta', va) IS NULL, 'at the address of its clinic only');
+    PERFORM sys.t_as(a, ao); PERFORM sys.t_fails(format('SELECT app.site_picture_change(%L, NULL)', va), 'in_use');
+    PERFORM sys.t_choose(jsonb_build_object('pictures', jsonb_build_object('hero', pa))); PERFORM app.site_picture_change(va, NULL);
+    PERFORM sys.t_ok(app.site_picture_get(va) IS NULL AND app.site_picture_get(po) IS NULL, 'both are gone');
+
     -- ---- The platform team writes it for them --------------------------------------------------------------------------------------------
     PERFORM sys.t_admin('b'); s := plat.tenant_site_get(a);
     PERFORM sys.t_ok(s #>> '{site,pictures,hero}' = pa::text AND s #>> '{pictures,0,used}' = 'true' AND s::text LIKE '%t_own%', 'support may look');
-    FOREACH f IN ARRAY ARRAY[format('plat.tenant_site_save(%L, 1, ''{}'')', a), format('plat.tenant_site_picture_add(%L, %L, ''image/webp'', 1, ''x'')', a, pp), format('plat.tenant_site_picture_change(%L, %L, NULL)', a, pa), format('plat.tenant_site_picture_get(%L, NULL)', a)] LOOP
+    FOREACH f IN ARRAY ARRAY[format('plat.tenant_site_save(%L, 1, ''{}'')', a), format('plat.tenant_site_picture_add(%L, %L, ''image/webp'', 1, ''x'')', a, pp), format('plat.tenant_site_picture_change(%L, %L, NULL)', a, pa), format('plat.tenant_site_poster_add(%L, %L, %L, ''image/webp'', 1, sha256(''x''))', a, pa, pp), format('plat.tenant_site_picture_get(%L, NULL)', a)] LOOP
         PERFORM sys.t_fails('SELECT ' || f, 'permission_denied');
     END LOOP;
     PERFORM sys.t_admin('a');
     PERFORM plat.tenant_site_picture_add(a, pp, 'image/webp', 1000, sha256('p')); PERFORM plat.tenant_site_picture_change(a, pp, 'Front door');
     PERFORM sys.t_ok(plat.tenant_site_picture_get(a, pp) ->> 'mime' = 'image/webp' AND plat.tenant_site_picture_get(b, pp) IS NULL, 'belongs to that clinic');
+    PERFORM plat.tenant_site_picture_add(a, vb2, 'video/mp4', 1000, sha256('v')); PERFORM plat.tenant_site_poster_add(a, vb2, gen_random_uuid(), 'image/webp', 1, sha256('w')); PERFORM plat.tenant_site_picture_change(a, vb2, NULL);
     t := (s -> 'site') || jsonb_build_object('pictures', jsonb_build_object('hero', pp), 'blocks', '[]'::jsonb);
     PERFORM sys.t_fails(format('SELECT plat.tenant_site_save(%L, %s, %L)', a, (plat.tenant_site_get(a) ->> 'version')::int - 1, t), 'version_conflict');
     PERFORM sys.t_fails(format('SELECT plat.tenant_site_save(%L, %s, %L)', a, plat.tenant_site_get(a) ->> 'version', t || jsonb_build_object('pictures', jsonb_build_object('hero', pb))), 'not_found');

@@ -48,7 +48,7 @@ const POINTS: { icon: IconName; text: string }[] = [{ icon: 'calendar', text: 'p
     svg { inline-size: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     h1 { font-size: var(--rc-text-2xl); letter-spacing: -0.02em; }
     .more { display: grid; gap: var(--rc-space-3); margin-block-start: var(--rc-space-2); padding-block-start: var(--rc-space-6); border-block-start: 1px solid var(--rc-border); } .more p { font-weight: 600; } .more:empty { display: none; }
-    @media (max-width: 900px) { h1 { font-size: var(--rc-text-xl); } .scene button { inset: -0.5rem -0.5rem auto auto; } }
+    @media (max-width: 900px) { h1 { font-size: var(--rc-text-xl); } .scene button { inset: -0.25rem 2.5rem auto auto; } }
   `,
 })
 export default class LoginPage {

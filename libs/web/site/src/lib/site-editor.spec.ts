@@ -3,7 +3,7 @@ import { provideRouter } from '@angular/router';
 import type { ClinicSiteData, SiteSettings } from '@rivecore/contracts';
 import { SiteEditor, type SiteSource } from './site-editor';
 
-const site: SiteSettings = { template: null, look: null, team: true, texts: {}, sections: [], blocks: [], pictures: {} };
+const site: SiteSettings = { template: null, look: null, team: true, texts: {}, sections: [], blocks: [], pictures: {}, work: [] };
 const template = { code: 'plain', name: 'Plain', description: '', design: 'simple' as const, look: 'pearl' as const, content: {} };
 const load = async () => ({ site, choice: { current: 'plain', templates: [template], services: [] }, pictures: [] as ClinicSiteData['pictures'] });
 
@@ -16,10 +16,10 @@ describe('SiteEditor', () => {
     await fixture.whenStable();
     const names = () => [...page.querySelectorAll('.part .name strong')].slice(1).map((x) => x.textContent);
     const press = async (label: string) => { (page.querySelector(`[aria-label="${label}"]`) as HTMLElement).click(); await fixture.whenStable(); };
-    expect(names()).toEqual(['Treatments', 'Team', 'Reviews', 'Contact and opening hours']); // the simple design has no more
+    expect(names()).toEqual(['Treatments', 'Our work', 'About us', 'Team', 'Reviews', 'Contact and opening hours']); // the simple design has no more
     await press('Move Contact and opening hours up');
     await press('Move Contact and opening hours up');
-    expect(names()).toEqual(['Treatments', 'Contact and opening hours', 'Team', 'Reviews']);
+    expect(names()).toEqual(['Treatments', 'Our work', 'About us', 'Contact and opening hours', 'Team', 'Reviews']);
     (page.querySelectorAll('[role="switch"]')[0] as HTMLElement).click();
     await fixture.whenStable();
     (page.querySelector('.bar button') as HTMLElement).click();

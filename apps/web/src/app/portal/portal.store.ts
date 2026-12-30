@@ -51,8 +51,10 @@ export class PortalStore {
 export function sitePartsOf(c: PublicClinic | null) {
   if (!c) return [];
   const { site } = c, known = site.design === 'simple' ? SIMPLE_SECTIONS : SITE_SECTIONS, order = siteSections(site.sections, site.blocks).filter((s) => (known as readonly string[]).includes(s.id) || site.blocks.some((b) => b.id === s.id));
+  // The simple design has nothing of its own to say about a clinic.
+  const about = site.design !== 'simple' || !!site.texts.aboutText || !!site.pictures['about'];
   let stories = 0;
-  return order.filter((s) => s.on && (s.id !== 'treatments' || c.services.length) && (s.id !== 'team' || (site.team && c.practitioners.length)) && (s.id !== 'reviews' || c.reviews.items.length)).flatMap(({ id }) => {
+  return order.filter((s) => s.on && (s.id !== 'treatments' || c.services.length) && (s.id !== 'team' || (site.team && c.practitioners.length)) && (s.id !== 'work' || site.work.length) && (s.id !== 'about' || about) && (s.id !== 'reviews' || c.reviews.items.length)).flatMap(({ id }) => {
     const block = site.blocks.find((b) => b.id === id);
     if (block && !block.title && !block.text && !block.pictures.length && !block.items.length) return []; // not written yet
     return [{ id, block, turned: block?.kind === 'story' && stories++ % 2 === 1 }];

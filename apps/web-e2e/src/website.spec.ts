@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { heading, newAdmin, newClinic, openClinicFor, openPortal, openTab, saved, sound } from './helpers';
 
@@ -198,4 +199,99 @@ test('the clinic chooses the colour of its prescriptions, and the poster starts 
   await saved(page);
   await page.goto('/settings/poster');
   await expect(page.getByRole('radio', { name: 'Forest' })).toBeChecked();
+});
+
+test('the clinic shows photos and videos of its work, and visitors choose light or dark', async ({ page, browser }) => {
+  test.slow();
+  const run = await newClinic(page);
+  await openClinicFor(run);
+  const { slug } = await openPortal(run);
+  const picture = (name: string) => ({ name: `${name}.webp`, mimeType: 'image/webp', buffer: readFileSync(join(__dirname, `../../web/public/c/site/${name}.webp`)) });
+  await page.goto('/settings/website');
+  await openTab(page, 'Our work');
+  await expect(page.getByText('Nothing here yet.')).toBeVisible();
+  const add = page.getByLabel('Add photos or videos');
+  await add.setInputFiles({ name: 'notes.mp4', mimeType: 'video/mp4', buffer: Buffer.from('This is not a video at all.') });
+  await expect(page.getByRole('alert')).toBeVisible();
+  await add.setInputFiles([picture('smile'), picture('scan')]);
+  await expect(page.getByLabel('What it shows')).toHaveCount(2);
+  await add.setInputFiles({ name: 'clip.mp4', mimeType: 'video/mp4', buffer: readFileSync(join(__dirname, 'clip.mp4')) });
+  await expect(page.getByLabel('What it shows')).toHaveCount(3);
+  await page.getByLabel('What it shows').nth(0).fill('Whitening in one visit');
+  await page.getByLabel('What it shows').nth(1).fill('Our scanner');
+  await page.getByLabel('What it shows').nth(2).fill('A look around');
+  await page.keyboard.press('Tab');
+  await page.getByRole('button', { name: 'Show A look around earlier' }).click();
+  await sound(page);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await saved(page);
+
+  const visitor = await (await browser.newContext({ ...test.info().project.use, storageState: undefined })).newPage(), errors: string[] = [];
+  visitor.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await visitor.goto(`/c/${slug}`);
+  await heading(visitor, 'A better smile begins here.');
+  const work = visitor.locator('rc-site-work');
+  await work.scrollIntoViewIfNeeded();
+  await expect(work.locator('.tile')).toHaveCount(3);
+  await expect(work.locator('.tile').nth(1)).toHaveAccessibleName(/A look around/);
+  await sound(visitor);
+  await work.getByRole('button', { name: 'Videos' }).click();
+  await expect(work.locator('.tile')).toHaveCount(1);
+  await work.getByRole('button', { name: 'All', exact: true }).click();
+  await work.getByRole('button', { name: /Whitening in one visit/ }).click();
+  const viewer = visitor.getByRole('dialog', { name: 'Our work, enlarged' });
+  await expect(viewer.getByRole('img', { name: 'Whitening in one visit' })).toBeVisible();
+  await sound(visitor);
+  await visitor.keyboard.press('ArrowRight');
+  await expect(viewer.locator('video')).toHaveAttribute('src', /pictures/);
+  await viewer.getByRole('button', { name: 'Next' }).click();
+  await expect(viewer.getByRole('img', { name: 'Our scanner' })).toBeVisible();
+  await viewer.getByRole('button', { name: 'Close' }).click();
+  await expect(viewer).toBeHidden();
+  await expect(visitor.getByRole('heading', { name: 'Good care starts with listening' })).toBeAttached();
+
+  // Dark stays on this device: also after a new start, when booking and when signing in. Every look has its own dark colours.
+  const scheme = (mode: string) => expect(visitor.locator('rc-portal-frame')).toHaveCSS('color-scheme', mode);
+  await visitor.getByRole('button', { name: 'Dark colours' }).click();
+  await scheme('dark');
+  for (const look of ['mint', 'rose', 'midnight', 'pearl']) {
+    await visitor.locator('rc-portal-frame').evaluate((frame, l) => frame.setAttribute('data-look', l), look);
+    await sound(visitor);
+  }
+  for (const next of ['book', 'login']) {
+    await visitor.goto(`/c/${slug}/${next}`);
+    await scheme('dark');
+    await expect(visitor.getByRole('heading', { level: 1 })).toBeVisible();
+    await sound(visitor);
+  }
+  await visitor.getByRole('button', { name: 'Light colours' }).click();
+  await expect(visitor.locator('html')).toHaveCSS('color-scheme', 'light');
+  await sound(visitor);
+  expect(errors.filter((e) => !/media|video/i.test(e))).toEqual([]);
+
+  // Taken off the page again.
+  await page.getByRole('button', { name: 'Take off the page: Our scanner' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await saved(page);
+  const other = await (await browser.newContext({ ...test.info().project.use, storageState: undefined })).newPage();
+  await other.goto(`/c/${slug}`);
+  await expect(other.locator('rc-site-work .tile')).toHaveCount(2);
+});
+
+test('the clinic area is as good in the dark', async ({ page }, info) => {
+  test.slow();
+  await openClinicFor(await newClinic(page));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  if (info.project.name === 'mobile-chrome') await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Dark colours' }).click();
+  for (const path of ['/', '/appointments', '/patients', '/billing', '/pharmacy', '/inventory', '/reports', '/settings', '/settings/website', '/settings/prescriptions', '/settings/poster', '/account', '/help']) {
+    await test.step(path, async () => {
+      await page.goto(path);
+      await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+      await expect(page.getByRole('status', { name: 'Loading' })).toHaveCount(0);
+      await sound(page);
+    });
+  }
 });

@@ -47,7 +47,7 @@ See [02-solution-architecture.md](02-solution-architecture.md) section 2.8. Addi
 
 ## 6.4 Application security
 
-- helmet, strict CORS, strict Content-Security-Policy for the web app: scripts only from our own address, none inline, no `eval`. Camera and location are allowed for our own pages only. The browser tests run against it and fail on a violation.
+- helmet, strict CORS, strict Content-Security-Policy for the web app: scripts only from our own address, none inline, no `eval`. Camera and location are allowed for our own pages only. Videos of the websites are checked by content and cleaned of place, device and times before they are stored (5.11). The browser tests run against it and fail on a violation.
 - CSRF: Origin allow-list and a custom header on cookie endpoints.
 - Global and per-credential rate limits; tighter limits on sign-in, code request and public availability.
 - Zod validation strips unknown keys, which prevents mass assignment.
