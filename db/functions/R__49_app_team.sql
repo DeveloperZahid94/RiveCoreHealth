@@ -369,6 +369,33 @@ BEGIN
                      FROM hr.people x JOIN core.users u ON u.tenant_id = v_t AND u.id = x.user_id AND u.archived_at IS NULL WHERE x.tenant_id = v_t AND x.branch_id = p_branch AND x.attendance AND x.started_on <= v_to AND (x.ended_on IS NULL OR x.ended_on >= v_from)));
 END $$;
 
+-- Any days up to a year, for the reports: the sums of each person, and the days of one of them. Days to come do not count yet.
+CREATE OR REPLACE FUNCTION app.report_attendance(p_branch uuid, p_from date, p_to date, p_person uuid DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE v_t uuid := core.current_tenant(); v_b uuid[]; v_tz text;
+BEGIN
+    PERFORM core.assert_team(false, p_branch);
+    IF (p_from <= p_to AND p_to - p_from <= 366) IS NOT TRUE THEN RAISE EXCEPTION 'Choose at most one year' USING ERRCODE = 'RC400', HINT = 'invalid_input'; END IF;
+    v_b := core.report_branches(p_branch);
+    IF p_person IS NOT NULL THEN v_tz := core.branch_tz((core.team_person(p_person, false)).branch_id); END IF;
+    RETURN (
+        WITH p AS MATERIALIZED (SELECT x.user_id, x.branch_id, u.full_name, b.name AS branch, core.branch_today(x.branch_id) AS today
+                                  FROM hr.people x JOIN core.users u ON u.tenant_id = v_t AND u.id = x.user_id AND u.archived_at IS NULL JOIN core.branches b ON b.tenant_id = v_t AND b.id = x.branch_id
+                                 WHERE x.tenant_id = v_t AND x.branch_id = ANY (v_b) AND x.attendance AND x.started_on <= p_to AND (x.ended_on IS NULL OR x.ended_on >= p_from)),
+        d AS MATERIALIZED (SELECT t.*, p.full_name, p.branch FROM core.team_days(ARRAY(SELECT user_id FROM p), p_from, p_to) t JOIN p USING (user_id) WHERE t.day <= p.today)
+        SELECT jsonb_build_object(
+            'rows', (SELECT coalesce(jsonb_agg(s.line ORDER BY lower(s.full_name), s.user_id), '[]') FROM (
+                        SELECT p.user_id, p.full_name, jsonb_build_object('id', p.user_id, 'name', p.full_name, 'branch', p.branch, 'due', coalesce(sum(d.due), 0), 'worked', coalesce(sum(d.worked), 0), 'leavePaid', coalesce(sum(d.leave_paid), 0),
+                               'leaveUnpaid', coalesce(sum(d.leave_unpaid), 0), 'absent', coalesce(sum(d.absent), 0), 'extra', coalesce(sum(d.extra), 0), 'late', count(*) FILTER (WHERE d.late > 0), 'missed', count(*) FILTER (WHERE d.missed),
+                               'minutes', coalesce(sum(d.minutes), 0), 'overtime', coalesce(sum(d.overtime), 0)) AS line
+                          FROM p LEFT JOIN d USING (user_id) GROUP BY p.user_id, p.full_name, p.branch) s),
+            'days', CASE WHEN p_person IS NOT NULL THEN (SELECT coalesce(jsonb_agg(jsonb_build_object('day', d.day, 'status', d.status, 'holiday', d.holiday, 'leave', d.leave_name, 'halfLeave', d.leave_half AND d.leave_name IS NOT NULL,
+                               'in', to_char(d.first_in AT TIME ZONE v_tz, 'HH24:MI'), 'out', to_char(d.last_out AT TIME ZONE v_tz, 'HH24:MI'), 'minutes', d.minutes, 'open', d.is_open, 'missed', d.missed, 'late', d.late) ORDER BY d.day), '[]')
+                          FROM d WHERE d.user_id = p_person AND d.status <> 'none') END));
+END $$;
+
 -- One person's month with every check-in, for the corrections.
 CREATE OR REPLACE FUNCTION app.attendance_person_get(p_user uuid, p_month date) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER

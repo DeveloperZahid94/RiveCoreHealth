@@ -25,6 +25,7 @@ export default class ReportsPage {
       { label: 'staff.report.trends', link: '/reports/trends', show: this.store.compares() },
       { label: 'staff.report.branches', link: '/reports/branches', show: this.store.compares() },
     ].filter((p) => p.show) },
+    { label: 'staff.report.groupTeam', pages: [{ label: 'staff.report.attendance', link: '/reports/attendance', show: this.store.leads() }].filter((p) => p.show) },
     { label: 'staff.report.groupStock', pages: [
       { label: 'staff.report.stock', link: '/reports/stock', show: this.store.countsStock() },
       { label: 'staff.report.expiry', link: '/reports/expiry', show: this.store.countsStock() },

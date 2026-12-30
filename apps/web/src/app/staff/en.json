@@ -159,6 +159,7 @@
   "staff.frame.from": "From",
   "staff.frame.to": "Until and including",
   "staff.frame.all": "All",
+  "staff.frame.allBranches": "All branches",
   "staff.visit.asked": "Request, not answered",
   "staff.today.online": "From the patient portal, waiting for you: {n}.",
   "staff.today.openOnline": "Open",

@@ -139,7 +139,8 @@ BEGIN
 END $$;
 
 -- The same numbers for a file. Each report checks its own permission; the export is remembered (RP-6).
-CREATE OR REPLACE FUNCTION app.report_export(p_kind text, p_branch uuid, p_from date, p_to date) RETURNS jsonb
+DROP FUNCTION IF EXISTS app.report_export(text, uuid, date, date); -- it had no person before
+CREATE OR REPLACE FUNCTION app.report_export(p_kind text, p_branch uuid, p_from date, p_to date, p_person uuid DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
@@ -153,9 +154,9 @@ BEGIN
                           WHEN 'purchases' THEN app.report_purchases(p_branch, p_from, p_to) WHEN 'pharmacy' THEN app.report_pharmacy(p_branch, p_from, p_to) WHEN 'controlled' THEN app.report_controlled(p_branch, p_from, p_to)
                           WHEN 'appointments' THEN app.report_appointments(p_branch, p_from, p_to) WHEN 'patients' THEN app.report_patients(p_branch, p_from, p_to)
                           WHEN 'branches' THEN app.report_branches(p_from, p_to) WHEN 'trends' THEN app.report_trends(p_branch, p_from, p_to)
-                          WHEN 'expenses' THEN app.report_expenses(p_branch, p_from, p_to) WHEN 'attendance' THEN app.attendance_month_get(p_branch, p_from) WHEN 'salaries' THEN app.payroll_get(p_branch, p_from) END;
+                          WHEN 'expenses' THEN app.report_expenses(p_branch, p_from, p_to) WHEN 'attendance' THEN app.attendance_month_get(p_branch, p_from) WHEN 'team_attendance' THEN app.report_attendance(p_branch, p_from, p_to, p_person) WHEN 'salaries' THEN app.payroll_get(p_branch, p_from) END;
     IF v_data IS NULL THEN RAISE EXCEPTION 'Unknown report' USING ERRCODE = 'RC400', HINT = 'invalid_input'; END IF;
-    PERFORM core.audit('report.exported', 'report', NULL, jsonb_build_object('report', p_kind, 'from', p_from, 'to', p_to), p_branch);
+    PERFORM core.audit('report.exported', 'report', NULL, jsonb_strip_nulls(jsonb_build_object('report', p_kind, 'from', p_from, 'to', p_to, 'person', p_person)), p_branch);
     RETURN v_data;
 END $$;
 

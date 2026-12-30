@@ -116,6 +116,10 @@ it('asks for leave, answers it, and pays a month', async () => {
   expect(await code(nurse, 'GET', month)).toEqual([403, 'permission_denied']);
   const { rows } = await ok(owner, 'POST', `branches/${branchId}/expenses/search`, { from: today, to: today, category: 'salaries' });
   expect(rows).toMatchObject([{ amount: '1990.00', source: 'payroll', note: 'Salaries March 2025' }]);
+  const march = 'from=2025-03-01&to=2025-03-31', sums = await ok(owner, 'GET', `reports/attendance?${march}`), daily = await ok(owner, 'GET', `reports/attendance?${march}&personId=${nurseId}`);
+  expect([sums.days, sums.rows.some((x: { id: string }) => x.id === nurseId), daily.rows.length]).toEqual([null, true, sums.rows.length]);
+  expect(await ok(owner, 'POST', 'reports/export', { report: 'team_attendance', from: '2025-03-01', to: '2025-03-31', personId: nurseId })).toEqual(daily);
+  expect(await code(nurse, 'GET', `reports/attendance?${march}`)).toEqual([403, 'permission_denied']);
   expect(await ok(owner, 'POST', 'reports/export', { report: 'salaries', from: '2025-03-01', to: '2025-03-31', branchId })).toMatchObject({ status: 'paid' });
   expect(t.log.join('')).not.toMatch(/quill|Nadia/i);
 });

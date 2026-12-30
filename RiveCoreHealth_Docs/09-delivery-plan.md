@@ -269,6 +269,8 @@ Every phase's exit criteria include the Definition of Done in [06](06-security-a
 
 **Message services of a clinic** (SA-17, NA-1), 30 December 2026: migration V022. Email service and WhatsApp per clinic, a message when a visit is confirmed, and staff sign-in with a code by email. The owner of a new clinic can start with a temporary password (SA-1). Before the first clinic uses one: a test with a real account of that service.
 
+**Attendance report and clean paper** (AT-11, RP-10), 30 December 2026: no migration, only functions changed. Reports print without their filters.
+
 ## 9.6 First ten working days
 
 1. Create the Nx workspace with the API and the one web app.

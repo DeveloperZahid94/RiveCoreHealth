@@ -414,6 +414,28 @@ main p {
     white-space: nowrap;
   }
 }
+// Paper cannot scroll: every column has to fit, and a row stays on one page.
+@media print {
+  .rc-table-wrap {
+    overflow: visible;
+    box-shadow: none;
+  }
+  .rc-table {
+    font-size: var(--rc-text-sm);
+    :is(th, td) {
+      block-size: auto;
+      padding: var(--rc-space-1) var(--rc-space-2);
+    }
+    thead :is(th, .rc-num) {
+      position: static;
+      white-space: normal;
+      vertical-align: bottom;
+    }
+    tr {
+      break-inside: avoid;
+    }
+  }
+}
 .rc-table-compact :is(th, td) {
   block-size: var(--rc-target-compact);
   padding-block: var(--rc-space-1);

@@ -31,7 +31,7 @@ export type NumberKind = (typeof NUMBER_KINDS)[number];
 export const INVOICE_STATUSES = ['draft', 'void', 'issued', 'partly_paid', 'paid', 'credited'] as const;
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
 /** Reports that can be saved as a file. */
-export const REPORT_KINDS = ['revenue', 'collections', 'outstanding', 'profit', 'prescriptions', 'stock', 'expiry', 'movement', 'purchases', 'pharmacy', 'controlled', 'appointments', 'patients', 'branches', 'trends', 'expenses', 'attendance', 'salaries'] as const;
+export const REPORT_KINDS = ['revenue', 'collections', 'outstanding', 'profit', 'prescriptions', 'stock', 'expiry', 'movement', 'purchases', 'pharmacy', 'controlled', 'appointments', 'patients', 'branches', 'trends', 'expenses', 'attendance', 'team_attendance', 'salaries'] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 
 export const SEXES = ['female', 'male', 'other', 'unknown'] as const;

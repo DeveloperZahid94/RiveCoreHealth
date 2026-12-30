@@ -292,6 +292,7 @@ A record for reporting, not accounting. A module of its own: the Super Admin giv
 | AT-8 | The month of everybody in one table, with CSV |
 | AT-9 | A manager chooses who takes part, whether once or several times a day, the working hours, days off, first and last day of work |
 | AT-10 | Rules of the clinic: days off, hours, when somebody is late, half a day, overtime, the place of each branch. A check-in away from the branch is marked, never refused. Pictures and places are deleted after a number of days the clinic sets (90 unless changed); the times stay |
+| AT-11 | A report for any period up to a year: days worked, extra days, leave, absences, times late, hours, overtime; for one person day by day. Prints and exports to CSV. Only who manages attendance, for their own branches; never pictures or places |
 
 ### Leave (LV)
 
@@ -336,6 +337,7 @@ See [05-patient-portal.md](05-patient-portal.md).
 | RP-7 | Prescriptions: most prescribed medicines, prescriptions per doctor, issued but not collected, substitutions, allergy warnings overridden. Counts only, no patient names; a doctor sees only their own |
 | RP-8 | Estimated profit per month and branch: revenue, less cost of goods sold, less expenses. Always labelled an estimate |
 | RP-9 | Advanced (module `reports`): compare branches side by side, trends across months |
+| RP-10 | Paper shows only the data: the clinic, the period, the branch and a chosen person in one line, then the numbers. No menus, fields or buttons, and every column fits on A4 |
 
 ### Notifications and audit (NA)
 

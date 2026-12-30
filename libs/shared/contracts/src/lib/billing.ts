@@ -134,5 +134,5 @@ export const profitReportSchema = z.object({
   byCategory: z.array(z.object({ name: z.string(), amount: money })),
 });
 export type ProfitReport = z.infer<typeof profitReportSchema>;
-export const reportExportSchema = periodSchema.extend({ report: z.enum(REPORT_KINDS) });
+export const reportExportSchema = periodSchema.extend({ report: z.enum(REPORT_KINDS), /** Attendance: this person, day by day. */ personId: z.uuid().optional() });
 export type ReportExport = z.infer<typeof reportExportSchema>;

@@ -42,11 +42,11 @@ function media(query: string): Signal<boolean> {
   template: `
     <a class="skip" href="#main" (click)="skip($event)">{{ 'app.skip' | t }}</a>
     <header>
+      <a class="brand" [href]="siteNow() || auth?.base || '/'" [target]="siteNow() ? '_blank' : '_self'" (click)="home($event)"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" /><path d="M6 17h5l3-8 5 14 3-6h4" /></svg><strong>{{ 'app.name' | t }}</strong><span class="rc-spoken">{{ (siteNow() ? 'app.toWebsite' : 'app.toHome') | t }}</span></a>
       <button #menu type="button" class="rc-btn rc-btn-quiet rc-btn-icon menu" aria-controls="rc-nav" [attr.aria-expanded]="shown()" [title]="label() | t"
               [attr.aria-label]="label() | t" (click)="toggle()">
         <rc-icon [name]="open() ? 'close' : 'menu'" />
       </button>
-      <a class="brand" [href]="siteNow() || auth?.base || '/'" [target]="siteNow() ? '_blank' : '_self'" (click)="home($event)"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" /><path d="M6 17h5l3-8 5 14 3-6h4" /></svg><strong>{{ 'app.name' | t }}</strong><span class="rc-spoken">{{ (siteNow() ? 'app.toWebsite' : 'app.toHome') | t }}</span></a>
       <span class="area">{{ areaNow() | t }}</span>
       @if (tools(); as t) {<div class="tools"><ng-container *ngComponentOutlet="t" /></div>}
       @if (auth && auth.session(); as s) {
@@ -79,16 +79,16 @@ function media(query: string): Signal<boolean> {
   styles: `
     :host { --rc-top: var(--rc-head); display: grid; grid-template: 'head head' var(--rc-head) 'nav main' 1fr / var(--rc-nav-width) minmax(0, 1fr); min-block-size: 100dvh; }
     header { grid-area: head; position: sticky; z-index: 20; inset-block-start: 0; display: flex; align-items: center; gap: var(--rc-space-3); padding-inline-end: var(--rc-space-4); background: var(--rc-surface-raised); border-block-end: 1px solid var(--rc-border); }
-    .brand { display: flex; flex: none; align-items: center; align-self: stretch; gap: var(--rc-space-3); box-sizing: border-box; inline-size: calc(var(--rc-nav-width) - 3.5rem); margin-block-end: -1px; margin-inline-start: calc(-1 * var(--rc-space-3)); padding-inline: var(--rc-space-1); background: var(--rc-side); color: var(--rc-side-strong); font-size: var(--rc-text-md); letter-spacing: -0.01em; text-decoration: none; } .brand:hover strong { text-decoration: underline; text-underline-offset: 4px; } .brand:focus-visible { outline-color: var(--rc-side-accent); outline-offset: -4px; }
+    .brand { display: flex; flex: none; align-items: center; align-self: stretch; gap: var(--rc-space-3); box-sizing: border-box; inline-size: var(--rc-nav-width); margin-block-end: -1px; padding-inline: var(--rc-space-6) var(--rc-space-2); background: var(--rc-side); color: var(--rc-side-strong); font-size: var(--rc-text-md); letter-spacing: -0.01em; text-decoration: none; } .brand:hover strong { text-decoration: underline; text-underline-offset: 4px; } .brand:focus-visible { outline-color: var(--rc-side-accent); outline-offset: -4px; }
     .brand svg { flex: none; inline-size: 2rem; block-size: 2rem; } rect { fill: var(--rc-side-raised); } path { fill: none; stroke: var(--rc-side-accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-    .area { overflow: hidden; margin-inline-start: var(--rc-space-3); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+    .area { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
     .tools { flex: none; margin-inline-start: auto; }
     .person { gap: var(--rc-space-2); min-inline-size: 0; margin-inline-start: auto; padding-inline: var(--rc-space-2); }
     .tools + .person { margin-inline-start: 0; }
     .person span { overflow: hidden; max-inline-size: 16ch; text-overflow: ellipsis; white-space: nowrap; }
     .out { flex: none; color: var(--rc-text-muted); }
-    .menu { flex: none; align-self: stretch; box-sizing: border-box; inline-size: 3.5rem; block-size: auto; margin-block-end: -1px; border: 0; border-radius: 0; background: var(--rc-side); color: var(--rc-side-strong); }
-    .menu:hover { background: var(--rc-side-raised); } .menu:focus-visible { outline-color: var(--rc-side-accent); outline-offset: -4px; }
+    /* In the toolbar, its lines above the left edge of the page. */
+    .menu { flex: none; margin-inline-start: var(--rc-space-2); }
     .scrim, .rc-thumb-bar { display: none; }
     #rc-nav { grid-area: nav; position: sticky; inset-block-start: var(--rc-head); display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; block-size: calc(100dvh - var(--rc-head)); overflow-y: auto; padding: var(--rc-space-3); background: var(--rc-side); }
     p { margin: var(--rc-space-4) 0 var(--rc-space-1); padding-inline: var(--rc-space-3); color: var(--rc-side-text); font-size: var(--rc-text-xs); font-weight: 600; }
@@ -102,21 +102,22 @@ function media(query: string): Signal<boolean> {
     .skip:focus { inset-block-start: var(--rc-space-2); }
     /* Closed: an icon above its name. */
     :host(.rail) { grid-template-columns: var(--rc-rail-width) minmax(0, 1fr); }
-    :host(.rail) .menu { inline-size: 3rem; } :host(.rail) .brand { justify-content: center; inline-size: calc(var(--rc-rail-width) - 3rem); padding: 0; }
+    :host(.rail) .brand { justify-content: center; inline-size: var(--rc-rail-width); padding: 0; }
     :host(.rail) .brand strong { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; clip-path: inset(50%); }
     :host(.rail) #rc-nav:not(.open) { padding-inline: 6px; }
     :host(.rail) #rc-nav:not(.open) a { flex-direction: column; justify-content: center; gap: 2px; min-block-size: 56px; padding: 6px 0; font-size: var(--rc-text-xs); letter-spacing: -0.02em; line-height: 1.2; text-align: center; }
     :host(.rail) #rc-nav:not(.open) p { overflow: hidden; block-size: 1px; margin: var(--rc-space-2) var(--rc-space-3); padding: 0; background: var(--rc-side-raised); color: transparent; }
     @media (max-width: 1024px) {
       main { padding: var(--rc-space-6) var(--rc-space-4); }
+      .menu { margin-inline-start: calc(-1 * var(--rc-space-2)); }
       .scrim { display: block; position: fixed; z-index: 18; inset: 0; background: var(--rc-scrim); }
       #rc-nav.open { position: fixed; z-index: 19; inset-block: var(--rc-head) 0; inset-inline-start: 0; inline-size: min(19rem, 84vw); block-size: auto; box-shadow: var(--rc-shadow-3); }
     }
     @media (max-width: 600px) {
       :host { --rc-head: 56px; display: block; }
       header { block-size: var(--rc-head); gap: var(--rc-space-1); padding-inline: var(--rc-space-1); }
-      .menu { align-self: center; inline-size: var(--rc-target); block-size: var(--rc-target); margin: 0; border-radius: var(--rc-radius); background: none; color: var(--rc-text); } .menu:hover { background: var(--rc-surface-sunken); } .menu:focus-visible { outline-color: var(--rc-brand); }
-      .brand { inline-size: auto; margin: 0; background: none; } .brand strong { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; clip-path: inset(50%); } .brand svg { inline-size: 1.875rem; block-size: 1.875rem; } rect { fill: var(--rc-side); }
+      .menu { margin: 0; }
+      .brand { inline-size: auto; margin: 0; padding-inline: var(--rc-space-2); background: none; } .brand:focus-visible { outline-color: var(--rc-brand); } .brand strong { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; clip-path: inset(50%); } .brand svg { inline-size: 1.875rem; block-size: 1.875rem; } rect { fill: var(--rc-side); }
       .area { flex: 1; margin-inline-start: var(--rc-space-1); }
       .person { flex: none; inline-size: var(--rc-target); padding: 0; } .person rc-avatar { inline-size: 2rem; block-size: 2rem; } .person span { position: absolute; inline-size: 1px; block-size: 1px; clip-path: inset(50%); }
       #rc-nav { display: none; } #rc-nav.open { display: flex; padding-block: var(--rc-space-4); }

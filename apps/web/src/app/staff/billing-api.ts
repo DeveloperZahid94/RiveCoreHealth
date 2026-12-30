@@ -9,7 +9,7 @@ import { idempotencyHeaders } from '@rivecore/web-core';
 import { firstValueFrom } from 'rxjs';
 
 type Id = { id: string };
-export type Period = { from: string; to: string; branchId: string };
+export type Period = { from: string; to: string; branchId: string; /** Attendance: one person. */ personId?: string };
 
 /** Invoices, payments, financial reports. The database calculates every amount. */
 @Injectable({ providedIn: 'root' })

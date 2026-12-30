@@ -49,7 +49,7 @@ export class ClinicStore {
   readonly countsStock = computed(() => this.has('inventory') && this.can('report.stock'));
   /** Branches side by side and trends: a module of its own. */
   readonly compares = computed(() => this.has('reports') && this.can('report.operations'));
-  readonly reports = computed(() => this.finance() || this.countsRx() || this.countsStock() || this.countsVisits() || this.countsPatients());
+  readonly reports = computed(() => this.finance() || this.countsRx() || this.countsStock() || this.countsVisits() || this.countsPatients() || this.leads());
   /** Set for a guest from RiveCoreHealth, who can only look. */
   readonly guestUntil = computed(() => this.clinic()?.supportUntil ?? null);
   readonly readOnly = computed(() => this.clinic()?.status === 'read_only' || !!this.guestUntil());

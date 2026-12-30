@@ -38,7 +38,11 @@ export const DAY_STATUSES = ['none', 'off', 'holiday', 'leave', 'present', 'half
 export type DayStatus = (typeof DAY_STATUSES)[number];
 const dayRow = z.object({ day: z.string(), status: z.enum(DAY_STATUSES), holiday: text, leave: text, halfLeave: z.boolean(), in: text, out: text, minutes: count, open: z.boolean(), missed: z.boolean(), late: count });
 export type TeamDay = z.infer<typeof dayRow>;
-const monthSchema = z.object({ days: z.array(dayRow), totals: z.object({ due: days, worked: days, leavePaid: days, leaveUnpaid: days, absent: days, extra: days, late: count, missed: count, minutes: count, overtime: count }) });
+const totals = z.object({ due: days, worked: days, leavePaid: days, leaveUnpaid: days, absent: days, extra: days, late: count, missed: count, minutes: count, overtime: count });
+const monthSchema = z.object({ days: z.array(dayRow), totals });
+/** `days`: of the one person asked for. */
+export const attendanceReportSchema = z.object({ rows: z.array(totals.extend({ id: z.uuid(), name: z.string(), branch: z.string() })), days: z.array(dayRow).nullable() });
+export type AttendanceReport = z.infer<typeof attendanceReportSchema>;
 export type TeamMonth = z.infer<typeof monthSchema>;
 
 // ---- Leave

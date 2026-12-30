@@ -1,11 +1,12 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
-  API_BASE, type AttendanceCheck, type AttendanceNow, type Holiday, type LeaveAnswer, type LeaveInput, type LeaveList, type LeaveTypeInput, type MyAttendance, type PayExtraInput, type PayInput, type Payroll, type Payslip, type PayslipLine,
+  API_BASE, type AttendanceCheck, type AttendanceNow, type AttendanceReport, type Holiday, type LeaveAnswer, type LeaveInput, type LeaveList, type LeaveTypeInput, type MyAttendance, type PayExtraInput, type PayInput, type Payroll, type Payslip, type PayslipLine,
   type TeamList, type TeamMonths, type TeamPerson, type TeamToday, type WorkInput,
 } from '@rivecore/contracts';
 import { idempotencyHeaders } from '@rivecore/web-core';
 import { firstValueFrom } from 'rxjs';
+import type { Period } from './billing-api';
 
 /** Attendance, leave and salaries (docs 1.7: AT, LV, PY). What a person may see and do is decided by the database. Months are "2027-03". */
 @Injectable({ providedIn: 'root' })
@@ -28,6 +29,7 @@ export class TeamApi {
   team = () => this.get<TeamList>('team');
   day = (branch: string, day: string) => this.get<TeamToday>(`branches/${branch}/attendance/day`, { day });
   month = (branch: string, month: string) => this.get<TeamMonths>(`branches/${branch}/attendance/month`, { month });
+  report = ({ from, to, branchId, personId }: Period) => this.get<AttendanceReport>('reports/attendance', { from, to, ...(branchId ? { branchId } : {}), ...(personId ? { personId } : {}) });
   person = (id: string, month: string) => this.get<TeamPerson>(`team/${id}`, { month });
   savePerson = (id: string, data: WorkInput) => this.put(`team/${id}`, data);
   addShift = (data: { userId: string; day: string; in: string; out: string; reason: string }) => this.post('shifts', data);

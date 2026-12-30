@@ -1,5 +1,5 @@
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
-import { heading, joinAs, modules, newClinic, openClinicFor, openFromMenu, openTab, saved, sound } from './helpers';
+import { heading, joinAs, modules, newClinic, openClinicFor, openFromMenu, openPage, openTab, saved, sound } from './helpers';
 
 // Chromium brings a camera that shows a test picture. WebKit has none here: then a word why.
 test.use({ actionTimeout: 15_000, launchOptions: ({ browserName }, use) => use(browserName === 'chromium' ? { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } : {}) });
@@ -243,4 +243,39 @@ test('from the first check-in to the salary', async ({ page, browser, browserNam
   await openFromMenu(page, 'Expenses');
   await expect(page.getByRole('row', { name: /^Salaries/ })).toContainText('Paid');
   await rosa.context().close();
+
+  // ---- The report: everybody, then her days.
+  await openFromMenu(page, 'Reports');
+  await openPage(page, 'Reports', 'Attendance');
+  await heading(page, 'Attendance');
+  await expect(page.getByRole('row', { name: /^Rosa/ })).toBeVisible();
+  await sound(page);
+  await page.getByLabel('Person').selectOption({ label: 'Rosa Reception' });
+  await expect(page.getByRole('columnheader', { name: 'Late by' })).toBeAttached();
+  await sound(page);
+  const file = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save as CSV' }).click();
+  expect((await file).suggestedFilename()).toMatch(/^team-attendance-.*\.csv$/);
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.getByText(/ · Rosa Reception$/)).toBeVisible();
+});
+
+// On paper: the clinic, the days, the branch and the numbers. No menus, fields or buttons.
+test('a printed report has only its data', async ({ page }) => {
+  test.setTimeout(120_000);
+  const run = await newClinic(page, 'multi_branch');
+  await openClinicFor(run);
+  await modules(run, 'expenses', 'attendance', 'payroll');
+  await page.setViewportSize({ width: 718, height: 1000 }); // A4 between its margins
+  for (const at of ['revenue', 'outstanding', 'profit', 'appointments', 'patients', 'trends', 'branches', 'attendance', 'stock', 'expiry', 'movement', 'purchases', 'prescriptions', 'pharmacy', 'controlled'].map((r) => `/reports/${r}`).concat('/billing/collections', '/expenses/report')) {
+    await page.emulateMedia({ media: 'screen' });
+    await page.goto(at);
+    await expect(page.getByRole('button', { name: 'Print', exact: true })).toBeVisible();
+    await expect(page.getByRole('status', { name: 'Loading' })).toHaveCount(0);
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('h1')).toBeVisible();
+    await expect(page.getByText(new RegExp(`^Test ${run} · `))).toBeVisible();
+    expect(await page.locator('.rc-table').evaluateAll((all) => all.filter((x) => x.getBoundingClientRect().right > innerWidth + 1).length), `${at}: every column is on the page`).toBe(0);
+    await expect(page.locator('input:visible, select:visible, button:visible, nav:visible, header:visible'), at).toHaveCount(0);
+  }
 });

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, resource, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import type { RxReport } from '@rivecore/contracts';
 import { addDays } from '@rivecore/domain';
@@ -14,7 +14,7 @@ import { injectPeriod, ReportFrame, type Table } from '../report-frame';
   imports: [Field, InputDirective, LoadState, Pager, ReportFrame, TableCards, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <rc-report-frame [heading]="'staff.report.prescriptions' | t" kind="prescriptions" [period]="period()" [table]="table">
+    <rc-report-frame [heading]="'staff.report.prescriptions' | t" kind="prescriptions" [period]="period()" [table]="table" [chosen]="chosen()">
     @if (store.can('report.operations')) {<rc-field rcFilter [label]="'staff.report.practitioner' | t"><select #d rcInput (change)="choose(d.value)"><option value="">{{ 'staff.frame.all' | t }}</option>@for (x of people(); track x.id) {<option [value]="x.id" [selected]="x.id === person()">{{ x.name }}</option>}</select></rc-field>}
     <rc-load-state [of]="data" />
     @if (data.hasValue()) {
@@ -59,6 +59,7 @@ export default class PrescriptionReportPage {
       this.people.update((all) => [...all, ...found.filter((p) => !all.some((x) => x.id === p.id))]);
     });
   }
+  protected readonly chosen = computed(() => this.people().find((p) => p.id === this.person())?.name);
   protected choose = (person: string) => void this.router.navigate([], { queryParams: { person: person || null }, queryParamsHandling: 'merge' });
   /** The file holds everyone the person may see, whoever is chosen above. */
   protected readonly table = (r: RxReport): Table => {

@@ -1,6 +1,13 @@
 {
   "staff.report.groupMoney": "Money",
   "staff.report.groupPeople": "Patients and visits",
+  "staff.report.groupTeam": "Team",
+  "staff.report.attendance": "Attendance",
+  "staff.report.workingDays": "Working days",
+  "staff.report.extraDays": "Extra days",
+  "staff.report.everybody": "Everybody",
+  "staff.report.lateBy": "Late by",
+  "staff.report.noTeam": "Nobody checks in here in these days",
   "staff.report.groupStock": "Stock",
   "staff.report.groupMedicine": "Medicines",
   "staff.report.notCollected": "Never collected",

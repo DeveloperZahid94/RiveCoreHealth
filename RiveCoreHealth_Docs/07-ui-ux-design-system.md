@@ -246,7 +246,7 @@ The clinics' websites have looks of their own ([05](05-patient-portal.md) sectio
 
 | Group | Components |
 |---|---|
-| Layout | App shell with side navigation, tablet rail, phone drawer and thumb bar; section menu (`rc-section`); tabs of one page (`rc-tabs`, `rc-tab-page`); page header, two columns (`rc-split`), side panel |
+| Layout | App shell with side navigation (the logo on top of it, the menu button first in the toolbar), tablet rail, phone drawer and thumb bar; section menu (`rc-section`); tabs of one page (`rc-tabs`, `rc-tab-page`); page header, two columns (`rc-split`), side panel |
 | Inputs | Text, number, money, quantity with unit, date, time, date-of-birth with age, phone, select, combobox with type-ahead, segmented control, checkbox, radio, switch, file upload |
 | Data | Table (sort, sticky header, row actions, density), pager (`rc-pager`), list, description list, timeline, stat tile (`rc-stat` in `ul.rc-stats`), avatar with initials (`rc-avatar`), chart wrappers |
 | Feedback | Toast, inline alert, banner, confirm dialog, typed-confirmation dialog for destructive actions, skeleton, empty state, autosave indicator |

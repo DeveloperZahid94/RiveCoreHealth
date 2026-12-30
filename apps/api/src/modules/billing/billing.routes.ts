@@ -1,6 +1,6 @@
 import { type Request, Router } from 'express';
 import {
-  appointmentsReportSchema, branchesReportSchema, patientsReportSchema, trendsReportSchema, billingOptionsSchema, billingTodaySchema, collectionsReportSchema, controlledReportSchema, creditInputSchema, expiryReportSchema, movementReportSchema, pharmacyReportSchema, purchasesReportSchema, stockReportSchema, invoiceCreateSchema, invoicePageSchema, invoiceSavedSchema, invoiceSchema,
+  appointmentsReportSchema, attendanceReportSchema, branchesReportSchema, patientsReportSchema, trendsReportSchema, billingOptionsSchema, billingTodaySchema, collectionsReportSchema, controlledReportSchema, creditInputSchema, expiryReportSchema, movementReportSchema, pharmacyReportSchema, purchasesReportSchema, stockReportSchema, invoiceCreateSchema, invoicePageSchema, invoiceSavedSchema, invoiceSchema,
   invoiceSearchSchema, invoiceUpdateSchema, invoiceVersionSchema, outstandingReportSchema, patientBillingSchema, paymentInputSchema, periodSchema, profitReportSchema, receiptSchema, refundInputSchema,
   type ReportKind, reportExportSchema, revenueReportSchema, rxReportSchema, expenseReportSchema, teamMonthSchema, payrollSchema,
 } from '@rivecore/contracts';
@@ -11,7 +11,7 @@ import type { Call, Database } from '../../infrastructure/database/db';
 
 const REPORTS: Record<ReportKind, z.ZodType> = { revenue: revenueReportSchema, collections: collectionsReportSchema, outstanding: outstandingReportSchema, profit: profitReportSchema, prescriptions: rxReportSchema,
   stock: stockReportSchema, expiry: expiryReportSchema, movement: movementReportSchema, purchases: purchasesReportSchema, pharmacy: pharmacyReportSchema, controlled: controlledReportSchema,
-  appointments: appointmentsReportSchema, patients: patientsReportSchema, branches: branchesReportSchema, trends: trendsReportSchema, expenses: expenseReportSchema, attendance: teamMonthSchema, salaries: payrollSchema };
+  appointments: appointmentsReportSchema, patients: patientsReportSchema, branches: branchesReportSchema, trends: trendsReportSchema, expenses: expenseReportSchema, attendance: teamMonthSchema, team_attendance: attendanceReportSchema, salaries: payrollSchema };
 
 /** Invoices, payments, corrections, financial reports. The database calculates every amount. */
 export function billingRoutes(db: Database) {
@@ -88,6 +88,10 @@ export function billingRoutes(db: Database) {
       res.json(REPORTS[kind].parse(await run(req, (call) => call(fn, branchId ?? null, from, to))));
     });
   }
+  router.get('/reports/attendance', async (req, res) => {
+    const { from, to, branchId, personId } = periodSchema.extend({ personId: reportExportSchema.shape.personId }).parse(req.query);
+    res.json(attendanceReportSchema.parse(await run(req, (call) => call('app.report_attendance', branchId ?? null, from, to, personId ?? null))));
+  });
   router.get('/reports/branches', async (req, res) => {
     const { from, to } = periodSchema.parse(req.query);
     res.json(REPORTS.branches.parse(await run(req, (call) => call('app.report_branches', from, to))));
@@ -100,8 +104,8 @@ export function billingRoutes(db: Database) {
   }
   // The same numbers for a file, written to the audit log (RP-6). A POST, because it leaves a trace.
   router.post('/reports/export', async (req, res) => {
-    const { report, from, to, branchId } = reportExportSchema.parse(req.body);
-    res.json(REPORTS[report].parse(await run(req, (call) => call('app.report_export', report, branchId ?? null, from, to))));
+    const { report, from, to, branchId, personId } = reportExportSchema.parse(req.body);
+    res.json(REPORTS[report].parse(await run(req, (call) => call('app.report_export', report, branchId ?? null, from, to, personId ?? null))));
   });
   return router;
 }

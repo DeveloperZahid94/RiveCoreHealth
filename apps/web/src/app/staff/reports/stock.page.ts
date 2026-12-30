@@ -52,7 +52,7 @@ class StockTable {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <rc-report-frame [heading]="heading[kind()] | t" [kind]="kind()" [period]="period()" [table]="$any(table)" [dates]="kind() !== 'stock' && kind() !== 'expiry'">
-      <p class="rc-muted">{{ text[kind()] | t: { n: days() } }}</p>
+      <p class="rc-muted screen">{{ text[kind()] | t: { n: days() } }}</p>
       <rc-load-state [of]="data" />
       @if (view(); as v) {
         @if (v.facts.length) {<dl class="rc-card rc-facts">@for (f of v.facts; track f[0]) {<div><dt>{{ f[0] | t }}</dt><dd>{{ f[1] }}</dd></div>}</dl>}
@@ -63,7 +63,7 @@ class StockTable {
     </rc-report-frame>
   `,
   providers: [MoneyPipe],
-  styles: `dl { margin: 0; } dd { font-size: var(--rc-text-lg); }`,
+  styles: `dl { margin: 0; } dd { font-size: var(--rc-text-lg); } @media print { .screen { display: none; } }`,
 })
 export default class StockReportPage {
   readonly kind = input.required<Kind>();

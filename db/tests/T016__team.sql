@@ -67,6 +67,7 @@ BEGIN
     ab := app.branch_list() -> 0 ->> 'id'; w := w || jsonb_build_object('branchId', ab);
     m := app.payroll_get(ab, m0) #>> '{methods,0,id}';
     FOREACH f IN ARRAY ARRAY[
+        format('app.report_attendance(%L, %L, %L)', bb, m0, m1), format('app.report_attendance(NULL, %L, %L, %L)', m0, m1, bn),
         format('app.attendance_day_get(%L, %L)', bb, m0), format('app.attendance_month_get(%L, %L)', bb, m0), format('app.attendance_person_get(%L, %L)', bn, m0), format('app.attendance_photo_get(%L, ''in'')', bs), format('app.shift_save(%L, 1, ''{"in":"09:00","out":"10:00","reason":"x"}'')', bs), format('app.shift_cancel(%L, 1, ''x'')', bs),
         format('app.shift_save(NULL, NULL, %L)', jsonb_build_object('userId', bn, 'day', m0, 'in', '09:00', 'out', '10:00', 'reason', 'x')), format('app.team_person_save(%L, 1, %L)', bn, w), format('app.team_person_save(%L, NULL, %L)', ao, w || jsonb_build_object('branchId', bb)), format('app.team_place_set(%L, NULL)', bb),
         format('app.holiday_set(%L, ''X'', ARRAY[%L]::uuid[])', today, bb), format('app.leave_list(%L, 2026)', bb), format('app.leave_add(%L, ''{}'')', bn), format('app.leave_decide(%L, 1, ''approve'', NULL)', bl), format('app.leave_type_save(%L, 1, ''{"name":"X","paid":true}'')', bt), format('app.leave_allowance_set(%L, %L, 2026, 1)', bn, bt), format('app.leave_allowance_set(%L, %L, 2026, 1)', ao, bt),
@@ -80,7 +81,7 @@ BEGIN
     PERFORM sys.t_ok(concat(app.team_list(), app.holiday_list(2026), app.my_payslips_get(), app.my_attendance_get(today)) NOT LIKE '%' || bn || '%', 'people stay in their clinic');
     FOREACH s IN ARRAY ARRAY[b::text, ''] LOOP
         PERFORM set_config('app.tenant_id', s, true);
-        FOREACH f IN ARRAY ARRAY['app.attendance_now_get()', 'app.attendance_check(''in'', ''{}'')', format('app.my_attendance_get(%L)', today), 'app.leave_ask(''{}'')', format('app.leave_withdraw(%L)', bl), format('app.attendance_photo_get(%L, ''in'')', bs), format('app.attendance_day_get(%L, %L)', bb, m0), format('app.attendance_month_get(%L, %L)', bb, m0),
+        FOREACH f IN ARRAY ARRAY[format('app.report_attendance(NULL, %L, %L)', m0, m1), 'app.attendance_now_get()', 'app.attendance_check(''in'', ''{}'')', format('app.my_attendance_get(%L)', today), 'app.leave_ask(''{}'')', format('app.leave_withdraw(%L)', bl), format('app.attendance_photo_get(%L, ''in'')', bs), format('app.attendance_day_get(%L, %L)', bb, m0), format('app.attendance_month_get(%L, %L)', bb, m0),
             format('app.attendance_person_get(%L, %L)', bn, m0), format('app.shift_save(%L, 1, ''{}'')', bs), format('app.shift_cancel(%L, 1, ''x'')', bs), 'app.team_list()', format('app.team_person_save(%L, 1, %L)', bn, w), format('app.team_place_set(%L, NULL)', bb), 'app.holiday_list(2026)', format('app.holiday_set(%L, ''X'', ''{}'')', today),
             format('app.leave_list(%L, 2026)', bb), format('app.leave_add(%L, ''{}'')', bn), format('app.leave_decide(%L, 1, ''approve'', NULL)', bl), 'app.leave_type_save(NULL, NULL, ''{}'')', format('app.leave_allowance_set(%L, %L, 2026, 1)', bn, bt), format('app.payroll_get(%L, %L)', bb, m0), format('app.pay_save(%L, 1, ''{}'')', bn),
             'app.pay_extra_add(gen_random_uuid(), ''{}'')', format('app.pay_extra_cancel(%L)', bx), format('app.payroll_approve(%L, %L)', bb, m0), format('app.payroll_reopen(%L, 1, ''x'')', brun), format('app.payroll_pay(%L, 1, %L, %L)', brun, today, m), format('app.payslip_get(%L)', bslip), 'app.my_payslips_get()'] LOOP
@@ -136,6 +137,14 @@ BEGIN
     PERFORM sys.t_fails(format('SELECT app.shift_save(NULL, NULL, %L)', jsonb_build_object('userId', nina, 'day', dd[9], 'in', '15:00', 'out', '19:00', 'reason', 'x')), 'overlap');
     r := app.attendance_person_get(nina, m0) -> 'totals';
     PERFORM sys.t_is(concat_ws(' ', r ->> 'due', r ->> 'worked', r ->> 'leavePaid', r ->> 'leaveUnpaid', r ->> 'absent', r ->> 'late', r ->> 'overtime'), concat_ws(' ', n - 1, n - 6 - 0.5, 2, 1, 2.5, 1, 60), 'the month');
+    -- The report of the same days says the same; and of one person, day by day.
+    r := app.report_attendance(NULL, m0, m1 - 1, nina);
+    PERFORM sys.t_ok((SELECT app.attendance_person_get(nina, m0) -> 'totals' = x - 'id' - 'name' - 'branch' FROM jsonb_array_elements(r -> 'rows') x WHERE x ->> 'id' = nina::text), 'as the month: ' || (r -> 'rows')::text);
+    PERFORM sys.t_ok(jsonb_array_length(r -> 'rows') = 3 AND jsonb_array_length(r -> 'days') = m1 - m0 AND (SELECT x ->> 'out' FROM jsonb_array_elements(r -> 'days') x WHERE x ->> 'day' = dd[9]::text) = '18:00', 'every day');
+    PERFORM sys.t_ok(app.report_attendance(ab, today, today + 30) -> 'days' = 'null' AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(app.report_attendance(ab, today + 1, today + 30) -> 'rows') x WHERE (x ->> 'due')::numeric > 0), 'days to come do not count');
+    PERFORM sys.t_fails(format('SELECT app.report_attendance(NULL, %L, %L)', today - 400, today), 'invalid_input');
+    PERFORM sys.t_ok(app.report_export('team_attendance', NULL, m0, m1 - 1, nina) = r, 'and as a file');
+    PERFORM sys.t_as(a, nina); PERFORM sys.t_fails(format('SELECT app.report_attendance(NULL, %L, %L)', m0, m1), 'permission_denied'); PERFORM sys.t_as(a, ao);
     PERFORM sys.t_ok(jsonb_array_length(app.attendance_month_get(ab, m0) -> 'people') = 3 AND app.attendance_day_get(ab, dd[9]) #>> '{people,1,name}' = 'nina', 'the team');
     PERFORM sys.t_is((SELECT concat_ws(' ', x ->> 'used', x ->> 'left') FROM jsonb_array_elements(app.leave_list(ab, extract(year FROM m0)::int) -> 'people') p, jsonb_array_elements(p -> 'balances') x WHERE p ->> 'id' = nina::text AND x ->> 'typeId' = paid::text), '2 10.0', 'what is left');
 
