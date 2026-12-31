@@ -18,6 +18,8 @@ export default defineConfig({
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
   },
+  // On GitHub each failure is also shown on the page of the run, with its test and line.
+  ...(isCI ? { reporter: [['list'], ['github']] as [string][] } : {}),
   globalTeardown: './src/clean-up.ts',
   // Needs the database and Mailpit: npm run db:up && npm run db:migrate
   // The options after the project keep Nx from starting the servers itself, which fails when `npm run dev` is open.

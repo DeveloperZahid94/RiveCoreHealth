@@ -42,6 +42,7 @@ const WIDTHS = [32, 48, 64, 80];
         > .rc-stack, > form > .rc-stack, > .rc-stack > form.rc-stack {
           grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); align-items: start;
           > * { grid-column: 1 / -1; }
+          > fieldset { align-self: stretch; } /* Safari forgets the height of its legend otherwise */
           > .rc-fields { display: contents; }
           > rc-field, > rc-combobox, > .rc-check, > .rc-cell, > .rc-fields > * { grid-column: auto; }
           > .rc-check { align-self: end; }
