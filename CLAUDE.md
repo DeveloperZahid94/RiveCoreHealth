@@ -43,4 +43,5 @@ Multi-tenant clinic management. `RiveCoreHealth_Docs/` is the reference: read `0
 - `npm run clinic:restore -- --file …`: brings back a deleted clinic from its backup.
 - `npm run demo`: a demo clinic and accounts on the local database. The sign-in page offers them in development builds only.
 - `npm run backup`, `npm run backup:restore -- --from … --drill`; images and an example server in `deploy/`; load test `node tools/ops/load-test.mjs fill|run|clear` on a trial installation only. All in `RiveCoreHealth_Docs/11-runbooks.md`.
+- `npm run live:status|live:migrate|live:admin|live:check`: the live installation on Neon and Render (docs 11.10). Secrets are in `var/deploy/`: never read them into the conversation, never run tests or the demo against it.
 - `npx nx e2e web-e2e -- --project=chromium` (also `mobile-chrome`, `webkit`). Test clinics use the slug prefix `test-`, test admins `@team.rivecore.test`; both are removed afterwards.

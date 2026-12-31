@@ -181,3 +181,37 @@ node tools/ops/load-test.mjs clear
 | API log, `"level":50` | More than a few in an hour. Each has a request number |
 | Disk | 80% full |
 | Certificate | Less than two weeks left |
+
+## 11.10 Neon and Render
+
+The database is a Neon project (PostgreSQL 18, Ohio); web app and API are **one** container on Render (`deploy/render.Dockerfile`, `render.yaml`). One container, because live updates and videos must not pass a second proxy that holds them back.
+
+A push to `main` runs all tests on GitHub. The last job applies the migrations to Neon, and only then Render starts the new release.
+
+**First time**
+
+1. Neon: a new project, version 18, with an empty database. Put the connection string (Connection pooling off) into `var/deploy/neon-url.txt`.
+2. `node --import ./tools/deploy/public-dns.mjs tools/deploy/neon-setup.mjs` makes the roles and keys. Everything secret goes to `var/deploy/`, which Git ignores. Keep a copy in a password manager: without `DATA_ENCRYPTION_KEY` two-step sign-in and the keys of email services must be set up again.
+3. `npm run live:migrate` creates the tables. Later GitHub does this.
+4. GitHub, Settings, Secrets and variables, Actions: `NEON_DATABASE_MIGRATION_URL`.
+5. Push to `main` and wait until every check is green.
+6. Render, New, Blueprint: choose the repository and paste the values from `var/deploy/paste-into-render-and-github.txt`. If the address is not `rivecorehealth.onrender.com`, correct `APP_URL` and `CORS_ORIGINS` in `render.yaml` and push again.
+7. `npm run live:admin -- --email you@example.com --name "Your Name"` prints the link of the first Super Admin.
+8. `npm run live:check` looks at everything from outside.
+
+| Command | Does |
+|---|---|
+| `npm run live:status` | What would be applied to the live database |
+| `npm run live:migrate` | Applies it |
+| `npm run live:check -- https://address` | Checks the live installation. Only reads |
+
+Never run `npm run demo`, `db:test`, `test:api` or the browser tests against the live database.
+
+**Email.** Render's free plan blocks the ports 25, 465 and 587. Brevo also takes 2525: `smtp://LOGIN:KEY@smtp-relay.brevo.com:2525`, with `%40` for the @ in the login.
+
+**The free plans are for a demonstration only.** The app sleeps after 15 minutes without visitors and then sends no reminders. Uploaded files and the backups of deleted clinics are lost at every restart. Before the first real patient:
+
+1. Render: `plan: starter` and the disk in `render.yaml`. Then upload a file, restart, and see that it is still there.
+2. Neon: a paid plan, because an app that is always on needs more compute hours than the free plan has.
+3. The backup of 11.4 from another machine, with the files, and one restore drill.
+4. A decision about the country where the data lies (6.5).

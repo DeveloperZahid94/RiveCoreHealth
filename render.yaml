@@ -1,0 +1,29 @@
+# Render Blueprint. The database is on Neon (docs 11.10).
+# A release goes live only after every GitHub check on `main` has passed; the last check brings the database up to date.
+# FREE PLAN = DEMO ONLY: uploaded files and the backups of deleted clinics are lost at every restart, and reminders stop while the app sleeps.
+# Before real patients: `plan: starter`, and the disk below.
+services:
+  - type: web
+    name: rivecorehealth
+    runtime: docker
+    plan: free
+    region: ohio # the same as the Neon project; it cannot be changed later
+    branch: main
+    autoDeployTrigger: checksPass
+    dockerfilePath: ./deploy/render.Dockerfile
+    healthCheckPath: /api/v1/health
+    # disk: { name: files, mountPath: /data, sizeGB: 10 }
+    buildFilter:
+      paths: [apps/api/**, apps/web/**, libs/**, deploy/**, db/**, package.json, package-lock.json, nx.json, tsconfig.base.json, render.yaml]
+    envVars:
+      - { key: PORT, value: '8080' }
+      # If the name was taken and Render added letters, put the real address here, in both.
+      - { key: APP_URL, value: 'https://rivecorehealth.onrender.com' }
+      - { key: CORS_ORIGINS, value: 'https://rivecorehealth.onrender.com' }
+      # Secrets: typed into Render once, never stored here.
+      - { key: DATABASE_URL, sync: false }
+      - { key: JWT_PRIVATE_KEY, sync: false }
+      - { key: JWT_PUBLIC_KEY, sync: false }
+      - { key: DATA_ENCRYPTION_KEY, sync: false }
+      - { key: SMTP_URL, sync: false }
+      - { key: MAIL_FROM, sync: false }
