@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { type Browser, type BrowserContextOptions, expect, type Page, test } from '@playwright/test';
+import { type Browser, type BrowserContextOptions, type Download, expect, type Page, test } from '@playwright/test';
 import { accessible, codeMailedTo, heading, joinAs, newClinic, noSideScroll, openClinicFor, openPortal, prescribe, saved, sound } from './helpers';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
@@ -187,10 +187,11 @@ test('a patient keeps the prescription and X-ray of a visit', async ({ page, bro
   await expect(p.getByText('Only for the clinic')).toHaveCount(0);
   await sound(p);
   const keep = async (name: RegExp) => (await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name }).click()]))[0];
+  const nameOf = (file: Download) => file.suggestedFilename().replaceAll('_', ' '); // Safari's engine on Linux writes each space as _
   const rx = await keep(/^Download Prescription/);
-  expect(rx.suggestedFilename()).toMatch(/^Prescription RX-\d+\.pdf$/);
+  expect(nameOf(rx)).toMatch(/^Prescription RX-\d+\.pdf$/);
   expect(readFileSync(await rx.path()).subarray(0, 8).toString()).toBe('%PDF-1.4');
-  expect((await keep(/^Download Plan/)).suggestedFilename()).toBe('Plan for the insurance.png');
+  expect(nameOf(await keep(/^Download Plan/))).toBe('Plan for the insurance.png');
   await p.getByRole('button', { name: 'View Plan for the insurance' }).click();
   await expect(p.getByRole('img', { name: 'Plan for the insurance' })).toBeVisible();
   await sound(p);
@@ -205,7 +206,7 @@ test('a patient keeps the prescription and X-ray of a visit', async ({ page, bro
   await p.getByRole('link', { name: /^View the prescription/ }).click();
   await heading(p, 'Prescription RX-00001');
   await sound(p);
-  expect((await keep(/^Download PDF$/)).suggestedFilename()).toBe('Prescription RX-00001.pdf');
+  expect(nameOf(await keep(/^Download PDF$/))).toBe('Prescription RX-00001.pdf');
 
   // Signed in with one patient: from the time straight to the last step, and back to the patient with a tap.
   await chooseService(p, slug, services[0]);

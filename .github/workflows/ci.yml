@@ -68,13 +68,14 @@ jobs:
       - run: npm run test:api
 
   browsers:
-    name: Browser tests (${{ matrix.project }})
+    name: Browser tests (${{ matrix.project }}, part ${{ matrix.part }} of 2)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         project: [chromium, mobile-chrome, webkit]
+        part: [1, 2]
     services:
       postgres:
         image: postgres:18-alpine
@@ -105,7 +106,7 @@ jobs:
       # Throwaway keys and local addresses; the database addresses above win over the file.
       - run: npm run setup
       - run: npx playwright install --with-deps ${{ matrix.project == 'webkit' && 'webkit' || 'chromium' }}
-      - run: npx nx e2e web-e2e -- --project=${{ matrix.project }}
+      - run: npx nx e2e web-e2e -- --project=${{ matrix.project }} --shard=${{ matrix.part }}/2
 
   image:
     name: Image for Render

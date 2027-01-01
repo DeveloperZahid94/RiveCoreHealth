@@ -18,6 +18,8 @@ export default defineConfig({
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
   },
+  // The machines of GitHub are slow the first time a page is opened.
+  ...(isCI ? { timeout: 60_000, expect: { timeout: 15_000 } } : {}),
   // On GitHub each failure is also shown on the page of the run, with its test and line.
   ...(isCI ? { reporter: [['list'], ['github']] as [string][] } : {}),
   globalTeardown: './src/clean-up.ts',
@@ -28,7 +30,7 @@ export default defineConfig({
     // The development server: the component gallery only exists there.
     { command: 'npx nx serve web --configuration=e2e', url: 'http://localhost:4300' },
     { command: 'npx nx serve api --output-style=stream', url: 'http://localhost:3100/health' },
-  ].map((server) => ({ ...server, reuseExistingServer: !isCI, cwd: workspaceRoot, env: { PLATFORM_TWO_STEP: 'on' }, timeout: 120_000 })),
+  ].map((server) => ({ ...server, reuseExistingServer: !isCI, cwd: workspaceRoot, env: { PLATFORM_TWO_STEP: 'on' }, timeout: 240_000 })),
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'mobile-chrome', use: { ...devices['Pixel 7'] } },

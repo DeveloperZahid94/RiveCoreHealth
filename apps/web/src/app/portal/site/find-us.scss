@@ -1,6 +1,5 @@
 @use './shared';
 
-.find { content-visibility: auto; contain-intrinsic-block-size: auto 760px; }
 .find { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); align-items: start; gap: clamp(2rem, 5vw, 5rem); background: radial-gradient(45% 60% at 0 0, var(--site-tint), transparent 80%), radial-gradient(40% 50% at 100% 60%, var(--site-warm), transparent), var(--rc-surface); }
 .reach { display: grid; gap: var(--rc-space-4); } .reach .over { color: var(--rc-text-muted); } .reach .lead { max-inline-size: 26rem; margin-block-end: var(--rc-space-3); }
 .way { display: flex; align-items: center; gap: var(--rc-space-4); min-block-size: 64px; color: var(--rc-text); text-decoration: none; } .way rc-icon { display: grid; place-items: center; flex: none; inline-size: 52px; block-size: 52px; border: 1px solid var(--rc-border); border-radius: 50%; background: var(--rc-surface-raised); color: var(--rc-brand); padding: 14px; font-size: 1.25rem; box-shadow: var(--rc-shadow-1); transition: background var(--rc-duration), color var(--rc-duration); } .way:hover rc-icon { background: var(--rc-brand); color: var(--rc-text-on-brand); } .way span { display: grid; min-inline-size: 0; } .way small { color: var(--rc-text-muted); font-size: var(--rc-text-sm); } .way strong { font-size: 1.2rem; font-weight: 500; overflow-wrap: anywhere; }

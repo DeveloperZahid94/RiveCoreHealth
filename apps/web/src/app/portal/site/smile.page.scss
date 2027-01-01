@@ -1,8 +1,7 @@
 @use './shared';
 
 :host { overflow-x: clip; }
-// What nobody sees yet is not painted: the first screen comes sooner on a phone.
-.services, .tech, .change, .promise, .team, .closing { content-visibility: auto; contain-intrinsic-block-size: auto 760px; }
+// No content-visibility here: in Safari a button moves away under the tap when a section above it gets its real height.
 .round { display: grid; place-items: center; flex: none; inline-size: var(--rc-target); block-size: var(--rc-target); padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; } .round:hover { background: var(--rc-surface-sunken); } .round svg, .step svg, .hold svg { inline-size: 22px; }
 .closing .over::before { display: none; }
 

@@ -19,8 +19,7 @@ const { width: WIDTH, height: HEIGHT } = PAPER, CARD = 316, QUIET = 4, DARK = '#
 
 /** The squares of the code, without its white edge. `Q`: it can still be read when a quarter of it is dirty or scratched. */
 export async function codeOf(address: string): Promise<{ size: number; dark: (row: number, column: number) => boolean }> {
-  const { create } = await import('qrcode');
-  const { size, data } = create(address, { errorCorrectionLevel: 'Q' }).modules;
+  const { size, data } = (await import('./squares')).squares(address);
   return { size, dark: (row, column) => !!data[row * size + column] };
 }
 

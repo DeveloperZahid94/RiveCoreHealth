@@ -1,6 +1,6 @@
 @use './shared';
 
-section { content-visibility: auto; contain-intrinsic-block-size: auto 760px; background: var(--rc-surface); }
+section { background: var(--rc-surface); }
 .top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--rc-space-4) var(--rc-space-8); margin-block-end: var(--rc-space-8); } .top > div:first-child { display: grid; gap: var(--rc-space-3); max-inline-size: 38rem; }
 .kinds { display: flex; gap: 2px; padding: 4px; border: 1px solid var(--rc-border); border-radius: var(--rc-radius-pill); background: var(--rc-surface-raised); } .kinds button { min-block-size: var(--rc-target); padding-inline: 1.1rem; border: 0; border-radius: var(--rc-radius-pill); background: transparent; color: var(--rc-text); font: inherit; font-size: var(--rc-text-sm); font-weight: 600; cursor: pointer; } .kinds [aria-pressed='true'] { background: var(--rc-brand); color: var(--rc-text-on-brand); }
 ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: var(--rc-space-3); } ul.one { max-inline-size: 60rem; margin-inline: auto; } ul.many { grid-template-columns: repeat(4, minmax(0, 1fr)); } .many li:first-child { grid-area: span 2 / span 2; }
