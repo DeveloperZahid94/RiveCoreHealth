@@ -23,7 +23,7 @@
     <div class="show">
       @if (own()['hero']; as p) {<img class="own" [src]="store.picture(p)" [alt]="c.site.alts[p] ?? ''" fetchpriority="high" />} @else {
       <rc-scene name="hero" [first]="true" [accent]="accent()" [label]="'portal.site.toothPicture' | t" />
-      <p class="note right" aria-hidden="true">{{ 'portal.site.noteScan' | t }}</p><p class="note left" aria-hidden="true">{{ 'portal.site.noteCare' | t }}</p>
+      <p class="note right" aria-hidden="true"><rc-icon name="eye" />{{ 'portal.site.noteScan' | t }}</p><p class="note left" aria-hidden="true"><rc-icon name="check" />{{ 'portal.site.noteCare' | t }}</p>
       <button type="button" class="round still" (click)="motion.toggle()" [attr.aria-label]="(motion.on() ? 'portal.site.stop' : 'portal.site.play') | t"><svg viewBox="0 0 24 24" aria-hidden="true">@if (motion.on()) {<path d="M8 5v14M16 5v14" />} @else {<path d="M8 5l11 7-11 7Z" />}</svg></button>}
     </div>
   </section>
@@ -33,7 +33,7 @@
       @case ('treatments') {
       @if (c.services.length) {
         <section class="services" id="treatments" tabindex="-1" aria-labelledby="treatments-title">
-          <div class="title"><h2 id="treatments-title">{{ site.treatmentsTitle || ('portal.site.treatments' | t) }}</h2><button type="button" class="round" [attr.aria-label]="'portal.site.search' | t" (click)="find()"><rc-icon name="search" /></button></div>
+          <div class="title"><div><p class="over">{{ 'portal.site.treatmentsOver' | t }}</p><h2 id="treatments-title">{{ site.treatmentsTitle || ('portal.site.treatments' | t) }}</h2></div><button type="button" class="round" [attr.aria-label]="'portal.site.search' | t" (click)="find()"><rc-icon name="search" /></button></div>
           @if (searching()) {
             <div class="finder"><label for="site-find">{{ 'portal.site.search' | t }}</label><input #finder id="site-find" type="search" autocomplete="off" [value]="query()" (input)="query.set(finder.value)" /></div>
             <p class="rc-spoken" role="status">{{ 'portal.site.found' | t: { n: found().length } }}</p>
@@ -78,19 +78,20 @@
       @case ('about') {<rc-site-about id="about" tabindex="-1" [team]="has('team')" (meet)="go($event, 'team')" />}
       @case ('change') {
       <section class="change" aria-labelledby="change-title">
-        <h2 id="change-title">{{ site.smileTitle || ('portal.site.change' | t) }}</h2>
-        @if (site.smileText) {<p class="lead">{{ site.smileText }}</p>}
+        <div class="words"><p class="over">{{ 'portal.site.changeOver' | t }}</p><h2 id="change-title">{{ site.smileTitle || ('portal.site.change' | t) }}</h2>
+          @if (site.smileText) {<p class="lead">{{ site.smileText }}</p>}
+          @if (!own()['before'] || !own()['after']) {<p class="small">{{ 'portal.site.drawing' | t }}</p>}</div>
         <div class="compare" [style.--at]="shade() + '%'">
           @if (own()['before'] && own()['after']) {<img class="own" [src]="store.picture(own()['after'])" [alt]="c.site.alts[own()['after']] ?? ''" loading="lazy" /><img class="was own" [src]="store.picture(own()['before'])" [alt]="c.site.alts[own()['before']] ?? ''" loading="lazy" />}
           @else {<img src="/c/site/smile.webp" alt="" width="1200" height="680" loading="lazy" /><img class="was" src="/c/site/smile-before.webp" alt="" width="1200" height="680" loading="lazy" />}
           <span class="tag before" aria-hidden="true">{{ 'portal.site.was' | t }}</span><span class="tag after" aria-hidden="true">{{ 'portal.site.is' | t }}</span><span class="bar" aria-hidden="true"></span>
           <input #range type="range" min="0" max="100" [value]="shade()" (input)="shade.set(+range.value)" [attr.aria-label]="'portal.site.compare' | t" />
         </div>
-        @if (!own()['before'] || !own()['after']) {<p class="small">{{ 'portal.site.drawing' | t }}</p>}
       </section>
       }
       @case ('promises') {
-      <section class="promise" [attr.aria-label]="'portal.site.promise' | t">
+      <section class="promise" aria-labelledby="promise-title">
+        <div class="top"><p class="over">{{ 'portal.site.promiseOver' | t }}</p><h2 id="promise-title">{{ 'portal.site.promise' | t }}</h2></div>
         @for (p of promises(); track $index) {
           <article><h3>{{ p.title }}</h3><p>{{ p.text }}</p>@if (p.own) {<img class="own" [src]="store.picture(p.own)" [alt]="c.site.alts[p.own] ?? ''" loading="lazy" />} @else {<img [src]="'/c/site/' + p.picture + '.webp'" alt="" [attr.width]="p.wide ? 300 : 180" [attr.height]="p.wide ? 170 : 210" [class.lens]="p.lens" loading="lazy" />}
             @if (has('treatments')) {<a [href]="base + '#treatments'" (click)="go($event, 'treatments')" [attr.aria-label]="'portal.site.moreAbout' | t: { name: p.title }">{{ 'portal.site.more' | t }}<span aria-hidden="true" class="more">›</span></a>}</article>
@@ -100,7 +101,7 @@
       @case ('team') {
       @if (c.practitioners.length) {
         <section class="team" id="team" tabindex="-1" aria-labelledby="team-title">
-          <h2 id="team-title">{{ site.teamTitle || ('portal.people' | t) }}</h2>
+          <div class="top"><p class="over">{{ 'portal.site.teamOver' | t }}</p><h2 id="team-title">{{ site.teamTitle || ('portal.people' | t) }}</h2></div>
           <ul>@for (p of c.practitioners; track p.id) {
             <li>@if (p.hasPhoto) {<img [src]="store.photo(p.id)" alt="" loading="lazy" />} @else {<span class="face" aria-hidden="true">{{ short(p.name) }}</span>}
               <div><h3>{{ p.name }}</h3>@if (p.specialties.length) {<p class="what">{{ p.specialties.join(', ') }}</p>}@if (p.about) {<p>{{ p.about }}</p>}

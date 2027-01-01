@@ -169,7 +169,13 @@ The public page of a clinic is a website. The platform offers templates, a clini
 
 A change shows within a minute, because the public page is cached that long.
 
-**The design `smile`**: tooth under glass that opens; treatments with search; scan of a tooth that becomes a smile; before and after with a handle; three promises; about us; team; places and hours; a golden smile that asks to book.
+**The design `smile`**: tooth under glass that opens; treatments with search; scan of a tooth that becomes a smile, in a dark room; before and after with a handle; three promises; about us; team; places and hours; a golden smile that asks to book.
+
+**How it is drawn.** Three rules keep the design `smile` and its parts one piece:
+
+- *Grid of 8*: gaps, sizes, corners and line heights are multiples of 8 px, and of 4 inside small things. The content is 1200 px wide in every part (`--edge`).
+- *Order of reading*: small label, heading, text, one filled button. Other actions are quieter. Sizes of headings go in three steps: phone, tablet, computer.
+- *Light and glass*: soft lamps (`--site-light`, `--site-light-warm`) shine behind the whole page, so the parts have no background of their own, except the two dark ones. Cards (`glass.card`) let the light through; what floats over a picture or over the page (`glass.float`) also blurs it. Blur costs time on phones, so cards never have it. Whoever asks the device for less transparency gets plain cards. Each look has its own lamps, in light and in dark, and booking and the patient's own pages stand in the same light.
 
 **On a phone** the headline, the button and the tooth fit the first screen. Promises and the team are compact rows. A bar at the bottom (call, directions, book) comes when the first button is out of sight.
 

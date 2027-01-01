@@ -118,6 +118,7 @@ test('a clinic rewrites and removes the steps and questions that are there from 
 
   // Other words, one question less, and one that has to stay.
   await step('Patient').click();
+  await expect(page.getByRole('group', { name: 'Step: Patient' })).toBeVisible(); // or the words go to the step that was open
   await page.getByLabel('Name of the step').fill('You');
   await page.getByLabel('Heading on the page').fill('Tell us about yourself');
   await page.getByLabel('Question: name').fill('Name on your ID card');

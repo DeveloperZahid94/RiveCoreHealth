@@ -15,7 +15,7 @@ const KINDS: { kind: Kind; label: string }[] = [{ kind: 'all', label: 'portal.si
   template: `
     @if (store.clinic(); as c) {
       <section aria-labelledby="work-title">
-        <div class="top"><div><h2 id="work-title">{{ c.site.texts.workTitle || ('portal.site.work' | t) }}</h2><p class="lead">{{ c.site.texts.workText || ('portal.site.workText' | t) }}</p></div>
+        <div class="top"><div><p class="over">{{ 'portal.site.workOver' | t }}</p><h2 id="work-title">{{ c.site.texts.workTitle || ('portal.site.work' | t) }}</h2><p class="lead">{{ c.site.texts.workText || ('portal.site.workText' | t) }}</p></div>
           @if (both()) {<div class="kinds" role="group" [attr.aria-label]="'portal.site.workKinds' | t">@for (k of kinds; track k.kind) {<button type="button" [attr.aria-pressed]="kind() === k.kind" (click)="kind.set(k.kind)">{{ k.label | t }}</button>}</div>}</div>
         <ul [class.many]="shown().length > 4" [class.one]="shown().length === 1">
           @for (w of shown(); track w.id) {

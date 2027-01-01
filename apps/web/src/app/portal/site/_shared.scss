@@ -1,13 +1,20 @@
-// What every part of the website shares.
-:host { display: block; font-size: var(--rc-text-md); }
+// What every part of the website shares. Sizes, gaps, corners and line heights are on a grid of 8 (4 inside small things), see docs 5.11.
+// --edge: from the side of the screen to the content. The 1200 px in the middle are the same for every part.
+:host { --edge: max(1rem, calc((100vw - 1200px) / 2)); display: block; font-size: var(--rc-text-md); }
+@media (min-width: 600px) { :host { --edge: max(2rem, calc((100vw - 1200px) / 2)); } }
 h1, h2, h3, h4, p, ul, dl { margin: 0; } ul { padding: 0; list-style: none; }
-h1, h2 { font-weight: 300; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: break-word; }
-h2 { font-size: clamp(1.75rem, 1.2rem + 2.2vw, 2.75rem); line-height: 1.15; } .lead { color: var(--rc-text-muted); font-size: clamp(1rem, 0.95rem + 0.3vw, 1.2rem); line-height: 1.6; text-wrap: pretty; }
-section { scroll-margin-block-start: 72px; outline: none; padding: clamp(3.5rem, 8vw, 7rem) max(1.25rem, calc((100vw - 1200px) / 2)); }
-.pill { display: inline-flex; align-items: center; justify-content: center; gap: var(--rc-space-3); min-block-size: var(--rc-target); padding: 0 1.4rem; border-radius: var(--rc-radius-pill); background: var(--rc-brand); color: var(--rc-text-on-brand); font-weight: 600; text-decoration: none; transition: background var(--rc-duration), transform var(--rc-duration), box-shadow var(--rc-duration); }
-.pill:hover { background: var(--rc-brand-strong); transform: translateY(-2px); box-shadow: var(--rc-shadow-2); } .pill.big { min-block-size: 54px; padding-inline: 1.9rem; } .more { margin-inline-start: 0.4em; } .arrow { transition: transform var(--rc-duration); } .pill:hover .arrow { transform: translateX(4px); }
-.pill.gold { background: linear-gradient(120deg, #f6dfb4, #ddb87c); color: #1d1406; } .pill.gold:hover { background: #f6dfb4; }
+
+// ---- Order of reading: small label, heading, text, one action.
+h1, h2 { font-weight: 500; letter-spacing: -0.03em; text-wrap: balance; overflow-wrap: break-word; }
+h2 { font-size: 1.75rem; line-height: 2rem; } .lead { color: var(--rc-text-muted); font-size: 1rem; line-height: 1.5rem; text-wrap: pretty; }
+.over { display: flex; align-items: center; gap: var(--rc-space-2); color: var(--rc-text-muted); font-size: var(--rc-text-xs); font-weight: 600; letter-spacing: 0.12em; line-height: 1rem; text-transform: uppercase; } .over::before { inline-size: 24px; block-size: 2px; border-radius: 2px; background: var(--site-gold); content: ''; }
+.small { color: var(--rc-text-muted); font-size: var(--rc-text-sm); line-height: 1.5rem; }
+section { scroll-margin-block-start: 88px; outline: none; padding: 48px var(--edge); }
+@media (min-width: 600px) { h2 { font-size: 2.25rem; line-height: 2.5rem; } .lead { font-size: 1.125rem; line-height: 1.75rem; } section { padding-block: 64px; } }
+@media (min-width: 1081px) { h2 { font-size: 3rem; line-height: 3.5rem; } .lead { font-size: 1.25rem; line-height: 2rem; } section { padding-block: 80px; } }
+
+.pill { display: inline-flex; align-items: center; justify-content: center; gap: var(--rc-space-2); min-block-size: 48px; padding: 0 24px; border-radius: var(--rc-radius-pill); background: linear-gradient(180deg, color-mix(in srgb, var(--rc-brand) 88%, #fff), var(--rc-brand) 60%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.24), 0 8px 24px color-mix(in srgb, var(--rc-brand) 24%, transparent); color: var(--rc-text-on-brand); font-weight: 600; text-decoration: none; transition: transform var(--rc-duration), box-shadow var(--rc-duration); }
+.pill:hover { transform: translateY(-2px); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.24), 0 16px 32px color-mix(in srgb, var(--rc-brand) 32%, transparent); } .pill.big { min-block-size: 56px; padding-inline: 32px; } .more { margin-inline-start: 0.4em; } .arrow { transition: transform var(--rc-duration); } .pill:hover .arrow { transform: translateX(4px); }
+.pill.gold { background: linear-gradient(120deg, #f6dfb4, #ddb87c); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), 0 8px 32px rgb(221 184 124 / 0.24); color: #1d1406; }
 svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.over { display: flex; align-items: center; gap: var(--rc-space-3); font-size: var(--rc-text-xs); font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; } .over::before { inline-size: 28px; block-size: 2px; background: var(--site-gold); content: ''; }
-.small { color: var(--rc-text-muted); font-size: var(--rc-text-sm); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
