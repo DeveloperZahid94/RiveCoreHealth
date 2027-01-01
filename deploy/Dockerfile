@@ -36,7 +36,7 @@ RUN sed -i "s/name=\"rc-build\" content=\"0\"/name=\"rc-build\" content=\"${BUIL
 RUN sed -i -E 's/worker_connections +[0-9]+/worker_connections 16384/' /etc/nginx/nginx.conf && grep -q 'worker_connections 16384' /etc/nginx/nginx.conf
 COPY deploy/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY deploy/security-headers.conf /etc/nginx/security-headers.conf
-ENV API_UPSTREAM=api:3100
+ENV API_UPSTREAM=api:3100 HOME_CLINIC=
 USER nginx
 EXPOSE 8080
 

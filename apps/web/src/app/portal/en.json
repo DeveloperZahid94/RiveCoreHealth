@@ -27,6 +27,7 @@
   "portal.services": "Services",
   "portal.allServices": "Show all {n} services",
   "portal.minutes": "{n} minutes",
+  "portal.forStaff": "For clinic staff",
   "portal.people": "Our team",
   "portal.anyone": "Anyone available",
   "portal.findUs": "Find us",

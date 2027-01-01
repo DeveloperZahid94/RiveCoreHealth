@@ -82,11 +82,12 @@ import { SiteWorkView } from './site/work';
             @default {@if (part.block; as b) {<rc-site-block class="plain" [block]="b" [turned]="part.turned" />}}
           }
         }
+        <p class="staff"><a class="rc-btn rc-btn-quiet" routerLink="/login">{{ 'portal.forStaff' | t }}</a></p>
       </div>
     }
   `,
   styles: `
-    .page { gap: var(--rc-space-6); } .hero { justify-items: start; } .hero img { inline-size: 100%; block-size: auto; max-block-size: 26rem; border-radius: var(--rc-radius-card); object-fit: cover; } h1 { font-size: var(--rc-text-2xl); overflow-wrap: anywhere; } h3 { font-size: var(--rc-text-md); }
+    .page { gap: var(--rc-space-6); } .staff { margin: 0; text-align: center; } .hero { justify-items: start; } .hero img { inline-size: 100%; block-size: auto; max-block-size: 26rem; border-radius: var(--rc-radius-card); object-fit: cover; } h1 { font-size: var(--rc-text-2xl); overflow-wrap: anywhere; } h3 { font-size: var(--rc-text-md); }
     .book { min-block-size: 52px; padding-inline: var(--rc-space-6); font-size: var(--rc-text-md); }
     .plain { display: grid; margin: 0; padding: 0; list-style: none; } .line { display: flex; align-items: center; justify-content: space-between; gap: var(--rc-space-3); padding-block: var(--rc-space-3); } .line + .line { border-block-start: 1px solid var(--rc-border); }
     .line .rc-btn { flex: none; } .grow { flex: 1; min-inline-size: 0; } .person img, .face { flex: none; inline-size: 3.5rem; block-size: 3.5rem; border-radius: 50%; object-fit: cover; } .face { display: grid; place-items: center; background: var(--rc-surface-sunken); color: var(--rc-text-muted); }

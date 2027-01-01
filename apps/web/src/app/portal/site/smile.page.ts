@@ -26,7 +26,7 @@ const TURNS = ['tooth', 'open', 'pair', 'implant'];
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.quiet]': '!motion.on()' },
   templateUrl: './smile.page.html',
-  styleUrls: ['./smile.page.scss', './smile.small.scss'],
+  styleUrls: ['./smile.page.scss', './smile.tech.scss', './smile.small.scss'],
 })
 export class SmilePage {
   protected readonly store = inject(PortalStore);
@@ -114,6 +114,8 @@ export class SmilePage {
   // ---- The golden smile is drawn when it comes into view.
   private readonly closing = viewChild<ElementRef<HTMLElement>>('closing');
   protected readonly drawn = signal(false);
+  /** The last part is there, with a button of its own: the bar at the thumb goes. */
+  protected readonly ending = signal(false);
   /** The first button to book is above the screen now. */
   protected readonly past = signal(false);
   private readonly act = viewChild<ElementRef<HTMLElement>>('act');
@@ -128,7 +130,11 @@ export class SmilePage {
         destroyed.onDestroy(() => gone.disconnect());
       }
       const el = this.closing()?.nativeElement;
-      if (!el || this.motion.calm || typeof IntersectionObserver === 'undefined') return this.drawn.set(true);
+      if (!el || typeof IntersectionObserver === 'undefined') return this.drawn.set(true);
+      const near = new IntersectionObserver(([e]) => this.ending.set(e.isIntersecting || e.boundingClientRect.top < 0), { rootMargin: '0px 0px -40% 0px' });
+      near.observe(el);
+      destroyed.onDestroy(() => near.disconnect());
+      if (this.motion.calm) return this.drawn.set(true);
       const seen = new IntersectionObserver(([e]) => this.drawn.set(e.isIntersecting), { threshold: 0.45 });
       seen.observe(el);
       destroyed.onDestroy(() => seen.disconnect());

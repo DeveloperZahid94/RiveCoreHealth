@@ -64,6 +64,8 @@ server {
   location / {
     include /etc/nginx/security-headers.conf;
     add_header Cache-Control "no-cache" always;
+    # The clinic whose website opens at the bare address. Empty: the sign-in page of the staff.
+    sub_filter 'name="rc-home" content=""' 'name="rc-home" content="${HOME_CLINIC}"';
     try_files /index.html =404;
   }
 }

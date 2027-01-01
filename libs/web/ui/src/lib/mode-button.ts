@@ -10,7 +10,7 @@ import { Icon } from './icon';
   template: `<button type="button" [class.named]="named()" [title]="label() | t" [attr.aria-label]="label() | t" (click)="mode.toggle()"><rc-icon [name]="mode.dark() ? 'sun' : 'moon'" />@if (named()) {<span>{{ label() | t }}</span>}</button>`,
   styles: `
     :host { display: inline-flex; flex: none; } button { display: inline-flex; align-items: center; justify-content: center; gap: var(--rc-space-3); min-inline-size: var(--rc-target); min-block-size: var(--rc-target); padding: 0; border: 0; border-radius: var(--rc-radius-pill); background: transparent; color: inherit; font: inherit; cursor: pointer; }
-    button:hover { background: color-mix(in srgb, currentcolor 12%, transparent); } .named { justify-content: flex-start; inline-size: 100%; padding-inline: var(--rc-space-3); border-radius: var(--rc-radius); font-weight: 550; }
+    @media (hover: hover) { button:hover { background: color-mix(in srgb, currentcolor 12%, transparent); } } .named { justify-content: flex-start; inline-size: 100%; padding-inline: var(--rc-space-3); border-radius: var(--rc-radius); font-weight: 550; }
     @media print { :host { display: none; } }
   `,
 })

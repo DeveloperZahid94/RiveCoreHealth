@@ -18,7 +18,7 @@
       <h1>{{ site.headline || c.name }}</h1>
       @if (site.intro) {<p class="lead">{{ site.intro }}</p>}
       <p class="act" #act>@if (c.booking) {<a class="pill big" [routerLink]="base + '/book'">{{ 'portal.book' | t }}<span aria-hidden="true" class="arrow">→</span></a>} @else {{{ 'portal.callToBook' | t }}}
-        @if (c.phone) {<a class="call" [href]="'tel:' + c.phone"><rc-icon name="phone" />{{ 'portal.call' | t: { phone: c.phone } }}</a>}</p>
+        @if (c.phone) {<a class="call" [href]="'tel:' + c.phone"><rc-icon name="phone" /><span>{{ 'portal.call' | t: { phone: c.phone } }}</span></a>}</p>
     </div>
     <div class="show">
       @if (own()['hero']; as p) {<img class="own" [src]="store.picture(p)" [alt]="c.site.alts[p] ?? ''" fetchpriority="high" />} @else {
@@ -127,12 +127,12 @@
 
   <footer>
     <div><strong>{{ c.name }}</strong>@if (c.phone) {<a [href]="'tel:' + c.phone">{{ c.phone }}</a>}@if (c.email) {<a [href]="'mailto:' + c.email">{{ c.email }}</a>}</div>
-    <nav [attr.aria-label]="'portal.site.footer' | t">@for (l of links(); track l.to) {<a [href]="base + '#' + l.to" (click)="go($event, l.to)">{{ l.label | t }}</a>}<a [routerLink]="base + '/login'">{{ 'portal.signIn' | t }}</a></nav>
+    <nav [attr.aria-label]="'portal.site.footer' | t">@for (l of links(); track l.to) {<a [href]="base + '#' + l.to" (click)="go($event, l.to)">{{ l.label | t }}</a>}<a [routerLink]="base + '/login'">{{ 'portal.signIn' | t }}</a><a routerLink="/login">{{ 'portal.forStaff' | t }}</a></nav>
     <small>© {{ year }} {{ c.name }}</small>
   </footer>
   @if (c.phone) {<a class="float" [href]="'tel:' + c.phone" [attr.aria-label]="'portal.call' | t: { phone: c.phone }"><rc-icon name="phone" /></a>}
   <!-- On a phone, once the first button is out of sight: what most people came for, under the thumb. -->
-  <div class="dock" [class.on]="past()">
+  <div class="dock" [class.on]="past() && !ending()">
     @if (c.phone) {<a class="side" [href]="'tel:' + c.phone" [attr.aria-label]="'portal.call' | t: { phone: c.phone }"><rc-icon name="phone" />{{ 'portal.site.dockCall' | t }}</a>}
     @if (address(); as a) {<a class="side" [href]="map(a)" target="_blank" rel="noopener noreferrer"><rc-icon name="pin" />{{ 'portal.directions' | t }}</a>}
     @if (c.booking) {<a class="pill" [routerLink]="base + '/book'">{{ 'portal.book' | t }}</a>}

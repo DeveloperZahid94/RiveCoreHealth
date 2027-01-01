@@ -205,6 +205,8 @@ A push to `main` runs all tests on GitHub. The last job applies the migrations t
 | `npm run live:migrate` | Applies it |
 | `npm run live:check -- https://address` | Checks the live installation. Only reads |
 
+**Which page opens at the bare address.** Staff sign in there, and a clinic's website is at `/c/<short name>`. With `HOME_CLINIC=<short name>` in Render, Environment, visitors see the website of that clinic instead; staff who are signed in still get their work, and the others use `/login` (also linked at the bottom of every website). The clinic must exist and its patient portal must be open. All other clinics keep their own address.
+
 Never run `npm run demo`, `db:test`, `test:api` or the browser tests against the live database.
 
 **Email.** Render's free plan blocks the ports 25, 465 and 587. Brevo also takes 2525: `smtp://LOGIN:KEY@smtp-relay.brevo.com:2525`, with `%40` for the @ in the login.

@@ -5,6 +5,7 @@ export * from './lib/toast.service';
 export * from './lib/update.service';
 export * from './lib/idle.service';
 export * from './lib/realm-auth';
+export * from './lib/home-clinic';
 export * from './lib/session-watch';
 export * from './lib/form-state';
 export * from './lib/draft';

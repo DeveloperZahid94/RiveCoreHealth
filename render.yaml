@@ -20,6 +20,8 @@ services:
       # If the name was taken and Render added letters, put the real address here, in both.
       - { key: APP_URL, value: 'https://rivecorehealth.onrender.com' }
       - { key: CORS_ORIGINS, value: 'https://rivecorehealth.onrender.com' }
+      # Optional: the short name of the clinic whose website opens at the bare address. Typed into Render.
+      - { key: HOME_CLINIC, sync: false }
       # Secrets: typed into Render once, never stored here.
       - { key: DATABASE_URL, sync: false }
       - { key: JWT_PRIVATE_KEY, sync: false }

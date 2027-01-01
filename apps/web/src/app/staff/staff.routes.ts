@@ -2,7 +2,7 @@ import { computed, inject, provideEnvironmentInitializer } from '@angular/core';
 import type { Routes } from '@angular/router';
 import { type NavItem, NotFoundPage, Shell } from '@rivecore/ui';
 import { accountPage, authPages, provideAreaAuth } from '@rivecore/web-auth';
-import { I18n, mayLeave, signedIn, StaffAuth } from '@rivecore/web-core';
+import { I18n, mayLeave, signedIn, StaffAuth, websiteFirst } from '@rivecore/web-core';
 import { AttendanceStore } from './attendance/attendance.store';
 import { ClinicNotices } from './clinic-notices';
 import { allowed, ClinicStore, clinicLoaded } from './clinic.store';
@@ -43,7 +43,7 @@ const routes: Routes = [
       { path: 'suspended', canActivate: [signedIn], loadComponent: () => import('./suspended.page') },
       {
         path: '',
-        canActivate: [signedIn],
+        canActivate: [websiteFirst, signedIn],
         children: [
           {
             path: '',

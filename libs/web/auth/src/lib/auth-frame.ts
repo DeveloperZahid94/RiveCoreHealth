@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, DOCUMENT, effect, inject, input } from '@angular/core';
 import { Avatar, type IconName, Welcome } from '@rivecore/ui';
-import { AREA_AUTH, I18n, TranslatePipe } from '@rivecore/web-core';
+import { AREA_AUTH, HOME_CLINIC, I18n, TranslatePipe } from '@rivecore/web-core';
 import { KnownClinic } from './known-clinic';
 
 const POINTS: Record<'staff' | 'platform', { icon: IconName; text: string }[]> = {
@@ -21,6 +21,7 @@ const POINTS: Record<'staff' | 'platform', { icon: IconName; text: string }[]> =
             @if (c.slug) {<a [href]="'/c/' + c.slug"><rc-avatar [name]="c.name" /><span><strong>{{ c.name }}</strong><small>{{ 'auth.toWebsite' | t }}</small></span></a>}
             @else {<rc-avatar [name]="c.name" /><span><strong>{{ c.name }}</strong><small>{{ 'app.name' | t }}</small></span>}
           }
+          @else if (home) {<a [href]="'/c/' + home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg><span><strong>{{ 'app.name' | t }}</strong><small>{{ 'auth.toWebsite' | t }}</small></span></a>}
           @else {<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg><span><strong>{{ 'app.name' | t }}</strong><small>{{ (platform ? 'auth.area.platform' : 'auth.area.staff') | t }}</small></span>}
         </p>
         @if (clinic()?.teeth) {<img welcomeArt src="/c/site/scan.webp" alt="" width="1100" height="840" />}
@@ -39,6 +40,7 @@ const POINTS: Record<'staff' | 'platform', { icon: IconName; text: string }[]> =
 export class AuthFrame {
   readonly heading = input.required<string>();
   protected readonly platform = inject(AREA_AUTH).realm === 'platform';
+  protected readonly home = this.platform ? null : inject(HOME_CLINIC);
   private readonly known = inject(KnownClinic);
   private readonly i18n = inject(I18n);
   protected readonly clinic = computed(() => (this.platform ? null : this.known.clinic()));

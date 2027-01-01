@@ -27,6 +27,7 @@ The portal is the `/c/:slug` area of the one Angular app. It is a separate lazy 
 
 - Each clinic has a public page at `/c/<clinic-slug>`.
 - The page is a website from a template (section 5.11). It uses the clinic's logo, services, team and hours; the design "Simple" also uses its theme.
+- One installation can show one clinic's page at its bare address (`HOME_CLINIC`, section 11.10).
 - Custom domains per clinic come later.
 - Public pages show only what the clinic marks as public. A practitioner appears only if "show in portal" is on. No staff contact details, no patient data.
 
@@ -177,7 +178,7 @@ A change shows within a minute, because the public page is cached that long.
 - *Order of reading*: small label, heading, text, one filled button. Other actions are quieter. Sizes of headings go in three steps: phone, tablet, computer.
 - *Light and glass*: soft lamps (`--site-light`, `--site-light-warm`) shine behind the whole page, so the parts have no background of their own, except the two dark ones. Cards (`glass.card`) let the light through; what floats over a picture or over the page (`glass.float`) also blurs it. Blur costs time on phones, so cards never have it. Whoever asks the device for less transparency gets plain cards. Each look has its own lamps, in light and in dark, and booking and the patient's own pages stand in the same light.
 
-**On a phone** the headline, the button and the tooth fit the first screen. Promises and the team are compact rows. A bar at the bottom (call, directions, book) comes when the first button is out of sight.
+**On a phone** the headline, the button and the tooth fit the first screen: words in the middle, booking and calling side by side, the tooth without its pane. Promises and the team are compact rows. A bar at the bottom (call, directions, book) comes when the first button is out of sight, and goes at the golden smile, which has a button of its own.
 
 **Light or dark.** A sun or moon in the bar on top switches the website, booking and the patient's own pages. The choice stays on the device (section 7.6).
 

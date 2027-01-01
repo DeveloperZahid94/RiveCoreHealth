@@ -15,6 +15,8 @@
   --site-lift: 0 0 0 1px rgb(15 31 48 / 0.04), 0 2px 4px rgb(15 31 48 / 0.04), 0 16px 32px rgb(15 31 48 / 0.06); --site-lift-2: 0 0 0 1px rgb(15 31 48 / 0.05), 0 8px 16px rgb(15 31 48 / 0.06), 0 32px 64px rgb(15 31 48 / 0.14);
   background: var(--rc-surface); color: var(--rc-text);
 }
+// On a phone the bars lie over the words all the time: nearly solid, or both are hard to read.
+@media (max-width: 860px) { :host([data-look]) { --site-glass-thick: color-mix(in srgb, var(--rc-surface-raised) 94%, transparent); } }
 // For who asked the device for less glass: plain cards.
 @media (prefers-reduced-transparency: reduce) { :host([data-look]) { --site-glass: var(--rc-surface-raised) !important; --site-glass-thick: var(--rc-surface-raised) !important; --site-edge: var(--rc-border) !important; } }
 :host([data-look='mint']) {

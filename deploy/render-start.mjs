@@ -3,11 +3,14 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
 const BUILD_NUMBER = readFileSync('/app/build-number', 'utf8').trim();
+// Goes into a page and into the settings of nginx: only what a clinic's address can look like.
+const wanted = (process.env.HOME_CLINIC ?? '').trim(), HOME_CLINIC = /^[a-z0-9-]{3,50}$/.test(wanted) ? wanted : '';
+if (wanted !== HOME_CLINIC) console.warn('HOME_CLINIC is left out: it is the short name of a clinic, as in its address after /c/');
 const start = (command, args, env) => spawn(command, args, { stdio: 'inherit', env });
 const all = [
   start('node', ['main.js'], { ...process.env, BUILD_NUMBER }),
   // The web server gets none of the secrets.
-  start('/docker-entrypoint.sh', ['nginx', '-g', 'daemon off;'], { PATH: process.env.PATH, API_UPSTREAM: '127.0.0.1:3100', NGINX_ENTRYPOINT_QUIET_LOGS: '1' }),
+  start('/docker-entrypoint.sh', ['nginx', '-g', 'daemon off;'], { PATH: process.env.PATH, API_UPSTREAM: '127.0.0.1:3100', HOME_CLINIC, NGINX_ENTRYPOINT_QUIET_LOGS: '1' }),
 ];
 let code = null;
 const stop = (why) => {

@@ -38,6 +38,34 @@ test('visitors find their way on the website', async ({ page, browser }) => {
   expect(errors).toEqual([]);
 });
 
+test('the bare address is the website of one clinic for visitors, and the work area for staff', async ({ page, browser }) => {
+  test.slow();
+  const run = await newClinic(page);
+  await openClinicFor(run);
+  const { slug } = await openPortal(run);
+  // What the web server does with its setting HOME_CLINIC.
+  const serve = async (p: typeof page) => p.route((url) => url.pathname === '/' || url.pathname === '/login', async (route) => {
+    if (route.request().resourceType() !== 'document') return route.fallback();
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, body: (await answer.text()).replace('name="rc-home" content=""', `name="rc-home" content="${slug}"`) });
+  });
+  const visitor = await (await browser.newContext({ ...test.info().project.use, storageState: undefined })).newPage();
+  await serve(visitor);
+  await visitor.goto('/');
+  await heading(visitor, 'A better smile begins here.');
+  await expect(visitor).toHaveURL(new RegExp(`/c/${slug}$`));
+  await visitor.getByRole('link', { name: 'For clinic staff' }).click();
+  await heading(visitor, 'Sign in');
+  await expect(visitor).toHaveURL(/\/login$/);
+  await sound(visitor);
+  await visitor.getByRole('link', { name: /See the website/ }).click();
+  await heading(visitor, 'A better smile begins here.');
+
+  await serve(page);
+  await page.goto('/');
+  await heading(page, 'Today');
+});
+
 test('the 3D scenes start, and leaving them leaves nothing behind', async ({ page, browser }, info) => {
   test.skip(info.project.name !== 'chromium', 'Drawn by the processor here, which is slow; once is enough.');
   test.slow();
